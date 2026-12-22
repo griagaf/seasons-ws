@@ -12,17 +12,18 @@ use windows::{
                 VK_F10,
             },
             WindowsAndMessaging::{
-                CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
-                HWND_TOPMOST, LWA_ALPHA, MSG, PostQuitMessage, RegisterClassW, SWP_NOACTIVATE,
-                SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowPos,
-                TranslateMessage, UnregisterClassW, WM_CLOSE, WM_HOTKEY, WNDCLASSW, WS_EX_LAYERED,
-                WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-                WS_EX_TRANSPARENT, WS_POPUP,
+                CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, LWA_ALPHA,
+                PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+                SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowPos, UnregisterClassW,
+                WM_CLOSE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
+                WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
             },
         },
     },
     core::{Error as WinError, PCWSTR, w},
 };
+
+mod messages;
 
 const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 const EXIT_HOTKEY_ID: i32 = 1;
@@ -59,7 +60,7 @@ pub fn run_overlay() -> Result<(), OverlayError> {
     let window = Window::create(&class, bounds)?;
     let _hotkey = ExitHotkey::register(&window)?;
     window.show()?;
-    run_message_loop(&window)
+    messages::run(window.0)
 }
 
 fn primary_monitor_bounds() -> Result<RECT, OverlayError> {
@@ -206,34 +207,6 @@ impl Drop for ExitHotkey<'_> {
     fn drop(&mut self) {
         // SAFETY: Registration succeeded, and the borrowed window remains live.
         let _ = unsafe { UnregisterHotKey(Some(self.0.0), EXIT_HOTKEY_ID) };
-    }
-}
-
-fn run_message_loop(window: &Window) -> Result<(), OverlayError> {
-    let mut message = MSG::default();
-    loop {
-        // SAFETY: message is writable, and no HWND or message range limits the queue.
-        match unsafe { GetMessageW(&mut message, None, 0, 0) }.0 {
-            -1 => {
-                return Err(OverlayError {
-                    operation: "GetMessageW",
-                    source: WinError::from_thread(),
-                });
-            }
-            0 => return Ok(()),
-            _ => {}
-        }
-
-        if message.hwnd == window.0
-            && message.message == WM_HOTKEY
-            && message.wParam.0 == EXIT_HOTKEY_ID as usize
-        {
-            return Ok(());
-        }
-        // SAFETY: GetMessageW filled message with a keyboard or window message for this thread.
-        let _ = unsafe { TranslateMessage(&message) };
-        // SAFETY: message came from this thread's queue and is still initialized.
-        unsafe { DispatchMessageW(&message) };
     }
 }
 
