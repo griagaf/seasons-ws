@@ -24,3 +24,6 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod recovery;
