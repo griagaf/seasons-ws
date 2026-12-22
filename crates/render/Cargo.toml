@@ -5,5 +5,17 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[dependencies]
+seasons-core = { path = "../core" }
+seasons-platform = { path = "../platform" }
+windows = { version = "0.101.0", default-features = false, features = [
+    "std",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectComposition",
+    "Win32_Graphics_Dxgi_Common",
+] }
+
 [lints]
 workspace = true

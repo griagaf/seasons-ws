@@ -1,8 +1,10 @@
-use std::{error, fmt, mem};
+use std::{error, fmt, mem, time::Duration};
 
 use windows::{
     Win32::{
-        Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
+        Foundation::{
+            COLORREF, E_INVALIDARG, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
+        },
         Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint},
         System::LibraryLoader::GetModuleHandleW,
         UI::{
@@ -12,17 +14,18 @@ use windows::{
                 VK_F10,
             },
             WindowsAndMessaging::{
-                CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
-                HWND_TOPMOST, LWA_ALPHA, MSG, PostQuitMessage, RegisterClassW, SWP_NOACTIVATE,
-                SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowPos,
-                TranslateMessage, UnregisterClassW, WM_CLOSE, WM_HOTKEY, WNDCLASSW, WS_EX_LAYERED,
-                WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-                WS_EX_TRANSPARENT, WS_POPUP,
+                CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, LWA_ALPHA,
+                PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+                SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowPos, UnregisterClassW,
+                WM_CLOSE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
+                WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
             },
         },
     },
     core::{Error as WinError, PCWSTR, w},
 };
+
+mod messages;
 
 const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 const EXIT_HOTKEY_ID: i32 = 1;
@@ -45,8 +48,33 @@ impl error::Error for OverlayError {
     }
 }
 
-/// Runs the overlay on the calling thread. Call once at process startup, before creating windows.
-pub fn run_overlay() -> Result<(), OverlayError> {
+pub struct Overlay<'window> {
+    window: &'window Window,
+    size: [u32; 2],
+}
+
+impl Overlay<'_> {
+    /// Valid on the window thread for the duration of the callback.
+    pub fn hwnd(&self) -> HWND {
+        self.window.0
+    }
+
+    /// Client width and height in physical pixels.
+    pub fn size(&self) -> [u32; 2] {
+        self.size
+    }
+
+    /// Processes window messages during the wait. Returns false on an exit request.
+    pub fn wait(&self, timeout: Duration) -> Result<bool, OverlayError> {
+        messages::wait(self.hwnd(), timeout)
+    }
+}
+
+/// Shows a composition window and runs the callback on its owning thread.
+/// Call once at process startup, before creating windows.
+pub fn with_overlay<E: From<OverlayError>>(
+    run: impl FnOnce(&Overlay<'_>) -> Result<(), E>,
+) -> Result<(), E> {
     // SAFETY: Sets the process default without dereferencing any pointers.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }.map_err(
         |source| OverlayError {
@@ -55,11 +83,31 @@ pub fn run_overlay() -> Result<(), OverlayError> {
         },
     )?;
     let bounds = primary_monitor_bounds()?;
+    let size = monitor_size(bounds)?;
     let class = WindowClass::register()?;
-    let window = Window::create(&class, bounds)?;
+    let origin = POINT {
+        x: bounds.left,
+        y: bounds.top,
+    };
+    let window = Window::create(&class, origin, size)?;
     let _hotkey = ExitHotkey::register(&window)?;
     window.show()?;
-    run_message_loop(&window)
+    run(&Overlay {
+        window: &window,
+        size: size.map(|extent| extent as u32),
+    })
+}
+
+fn monitor_size(bounds: RECT) -> Result<[i32; 2], OverlayError> {
+    let width = bounds.right.checked_sub(bounds.left);
+    let height = bounds.bottom.checked_sub(bounds.top);
+    match (width, height) {
+        (Some(width), Some(height)) if width > 0 && height > 0 => Ok([width, height]),
+        _ => Err(OverlayError {
+            operation: "Read monitor dimensions",
+            source: WinError::from_hresult(E_INVALIDARG),
+        }),
+    }
 }
 
 fn primary_monitor_bounds() -> Result<RECT, OverlayError> {
@@ -116,7 +164,11 @@ impl Drop for WindowClass {
 struct Window(HWND);
 
 impl Window {
-    fn create(class: &WindowClass, bounds: RECT) -> Result<Self, OverlayError> {
+    fn create(
+        class: &WindowClass,
+        origin: POINT,
+        [width, height]: [i32; 2],
+    ) -> Result<Self, OverlayError> {
         let styles = WS_EX_NOREDIRECTIONBITMAP
             | WS_EX_LAYERED
             | WS_EX_TRANSPARENT
@@ -130,10 +182,10 @@ impl Window {
                 WINDOW_CLASS,
                 w!("Seasons Overlay"),
                 WS_POPUP,
-                bounds.left,
-                bounds.top,
-                bounds.right - bounds.left,
-                bounds.bottom - bounds.top,
+                origin.x,
+                origin.y,
+                width,
+                height,
                 None,
                 None,
                 Some(class.0),
@@ -149,7 +201,7 @@ impl Window {
 
     fn show(&self) -> Result<(), OverlayError> {
         // SAFETY: The owned window has WS_EX_LAYERED and is still hidden.
-        unsafe { SetLayeredWindowAttributes(self.0, COLORREF(0), 0, LWA_ALPHA) }.map_err(
+        unsafe { SetLayeredWindowAttributes(self.0, COLORREF(0), u8::MAX, LWA_ALPHA) }.map_err(
             |source| OverlayError {
                 operation: "SetLayeredWindowAttributes",
                 source,
@@ -206,34 +258,6 @@ impl Drop for ExitHotkey<'_> {
     fn drop(&mut self) {
         // SAFETY: Registration succeeded, and the borrowed window remains live.
         let _ = unsafe { UnregisterHotKey(Some(self.0.0), EXIT_HOTKEY_ID) };
-    }
-}
-
-fn run_message_loop(window: &Window) -> Result<(), OverlayError> {
-    let mut message = MSG::default();
-    loop {
-        // SAFETY: message is writable, and no HWND or message range limits the queue.
-        match unsafe { GetMessageW(&mut message, None, 0, 0) }.0 {
-            -1 => {
-                return Err(OverlayError {
-                    operation: "GetMessageW",
-                    source: WinError::from_thread(),
-                });
-            }
-            0 => return Ok(()),
-            _ => {}
-        }
-
-        if message.hwnd == window.0
-            && message.message == WM_HOTKEY
-            && message.wParam.0 == EXIT_HOTKEY_ID as usize
-        {
-            return Ok(());
-        }
-        // SAFETY: GetMessageW filled message with a keyboard or window message for this thread.
-        let _ = unsafe { TranslateMessage(&message) };
-        // SAFETY: message came from this thread's queue and is still initialized.
-        unsafe { DispatchMessageW(&message) };
     }
 }
 

@@ -1,0 +1,96 @@
+use std::mem::size_of;
+
+use seasons_core::Sprite;
+use windows::{
+    Win32::{
+        Foundation::{E_FAIL, E_INVALIDARG},
+        Graphics::Direct3D11::{
+            D3D11_BIND_VERTEX_BUFFER, D3D11_BUFFER_DESC, D3D11_CPU_ACCESS_WRITE,
+            D3D11_MAP_WRITE_DISCARD, D3D11_MAPPED_SUBRESOURCE, D3D11_USAGE_DYNAMIC, ID3D11Buffer,
+            ID3D11Device, ID3D11DeviceContext,
+        },
+    },
+    core::{Error, Result},
+};
+
+#[repr(C)]
+struct Instance {
+    bounds: [f32; 4],
+    opacity: f32,
+}
+
+pub struct InstanceBuffer {
+    buffer: ID3D11Buffer,
+    capacity: usize,
+}
+
+impl InstanceBuffer {
+    pub fn new(device: &ID3D11Device, capacity: usize) -> Result<Self> {
+        let bytes = capacity
+            .checked_mul(size_of::<Instance>())
+            .and_then(|bytes| u32::try_from(bytes).ok())
+            .filter(|&bytes| bytes != 0)
+            .ok_or_else(|| Error::from_hresult(E_INVALIDARG))?;
+        let desc = D3D11_BUFFER_DESC {
+            ByteWidth: bytes,
+            Usage: D3D11_USAGE_DYNAMIC,
+            BindFlags: D3D11_BIND_VERTEX_BUFFER.0 as u32,
+            CPUAccessFlags: D3D11_CPU_ACCESS_WRITE.0 as u32,
+            ..Default::default()
+        };
+        let mut buffer = None;
+        // SAFETY: The dynamic vertex-buffer descriptor is initialized and buffer is writable.
+        unsafe { device.CreateBuffer(&desc, None, Some(&mut buffer))? };
+        let buffer = buffer.ok_or_else(|| Error::from_hresult(E_FAIL))?;
+        Ok(Self { buffer, capacity })
+    }
+
+    pub fn bind(&self, context: &ID3D11DeviceContext) {
+        let buffer = Some(self.buffer.clone());
+        let stride = size_of::<Instance>() as u32;
+        // SAFETY: Buffer belongs to context's device and the three arrays have one entry each.
+        unsafe { context.IASetVertexBuffers(0, 1, Some(&buffer), Some(&stride), Some(&0)) };
+    }
+
+    pub fn upload(
+        &self,
+        context: &ID3D11DeviceContext,
+        sprites: &[Sprite],
+        [scale_x, scale_y]: [f32; 2],
+    ) -> Result<u32> {
+        if sprites.len() > self.capacity {
+            return Err(Error::new(
+                E_INVALIDARG,
+                "Too many sprites for the instance buffer",
+            ));
+        }
+        let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+        // SAFETY: Buffer belongs to the context, is dynamic and allows CPU writes to subresource 0.
+        unsafe {
+            context.Map(
+                &self.buffer,
+                0,
+                D3D11_MAP_WRITE_DISCARD,
+                0,
+                Some(&mut mapped),
+            )?
+        };
+        let destination = mapped.pData.cast::<Instance>();
+        for (index, sprite) in sprites.iter().enumerate() {
+            let instance = Instance {
+                bounds: [
+                    sprite.x * scale_x - 1.0,
+                    1.0 - sprite.y * scale_y,
+                    sprite.radius * scale_x,
+                    sprite.radius * scale_y,
+                ],
+                opacity: sprite.opacity,
+            };
+            // SAFETY: The live mapping is aligned and holds capacity instances; index is in bounds.
+            unsafe { destination.add(index).write(instance) };
+        }
+        // SAFETY: This subresource is still mapped and no CPU access follows.
+        unsafe { context.Unmap(&self.buffer, 0) };
+        Ok(sprites.len() as u32)
+    }
+}
