@@ -6,7 +6,9 @@ license.workspace = true
 publish = false
 
 [dependencies]
+seasons-core = { path = "../core" }
 seasons-platform = { path = "../platform" }
+seasons-render = { path = "../render" }
 
 [lints]
 workspace = true
