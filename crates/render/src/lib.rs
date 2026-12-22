@@ -1,0 +1,1 @@
+//! Отрисовка спрайтов через Direct3D 11 и DirectComposition.
