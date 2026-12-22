@@ -7,12 +7,17 @@ use windows::{
         System::LibraryLoader::GetModuleHandleW,
         UI::{
             HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext},
+            Input::KeyboardAndMouse::{
+                MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey, UnregisterHotKey,
+                VK_F10,
+            },
             WindowsAndMessaging::{
-                CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, LWA_ALPHA,
-                PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-                SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowPos, UnregisterClassW,
-                WM_CLOSE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
-                WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+                CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
+                HWND_TOPMOST, LWA_ALPHA, MSG, PostQuitMessage, RegisterClassW, SWP_NOACTIVATE,
+                SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowPos,
+                TranslateMessage, UnregisterClassW, WM_CLOSE, WM_HOTKEY, WNDCLASSW, WS_EX_LAYERED,
+                WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+                WS_EX_TRANSPARENT, WS_POPUP,
             },
         },
     },
@@ -20,6 +25,7 @@ use windows::{
 };
 
 const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
+const EXIT_HOTKEY_ID: i32 = 1;
 
 #[derive(Debug)]
 pub struct OverlayError {
@@ -51,7 +57,9 @@ pub fn run_overlay() -> Result<(), OverlayError> {
     let bounds = primary_monitor_bounds()?;
     let class = WindowClass::register()?;
     let window = Window::create(&class, bounds)?;
-    window.show()
+    let _hotkey = ExitHotkey::register(&window)?;
+    window.show()?;
+    run_message_loop(&window)
 }
 
 fn primary_monitor_bounds() -> Result<RECT, OverlayError> {
@@ -170,6 +178,62 @@ impl Drop for Window {
     fn drop(&mut self) {
         // SAFETY: The calling thread owns the live window; WM_CLOSE only ends the loop.
         let _ = unsafe { DestroyWindow(self.0) };
+    }
+}
+
+struct ExitHotkey<'window>(&'window Window);
+
+impl<'window> ExitHotkey<'window> {
+    fn register(window: &'window Window) -> Result<Self, OverlayError> {
+        // SAFETY: The target window belongs to this thread and the ID is in the application range.
+        unsafe {
+            RegisterHotKey(
+                Some(window.0),
+                EXIT_HOTKEY_ID,
+                MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT,
+                u32::from(VK_F10.0),
+            )
+        }
+        .map_err(|source| OverlayError {
+            operation: "RegisterHotKey (Ctrl+Alt+Shift+F10)",
+            source,
+        })?;
+        Ok(Self(window))
+    }
+}
+
+impl Drop for ExitHotkey<'_> {
+    fn drop(&mut self) {
+        // SAFETY: Registration succeeded, and the borrowed window remains live.
+        let _ = unsafe { UnregisterHotKey(Some(self.0.0), EXIT_HOTKEY_ID) };
+    }
+}
+
+fn run_message_loop(window: &Window) -> Result<(), OverlayError> {
+    let mut message = MSG::default();
+    loop {
+        // SAFETY: message is writable, and no HWND or message range limits the queue.
+        match unsafe { GetMessageW(&mut message, None, 0, 0) }.0 {
+            -1 => {
+                return Err(OverlayError {
+                    operation: "GetMessageW",
+                    source: WinError::from_thread(),
+                });
+            }
+            0 => return Ok(()),
+            _ => {}
+        }
+
+        if message.hwnd == window.0
+            && message.message == WM_HOTKEY
+            && message.wParam.0 == EXIT_HOTKEY_ID as usize
+        {
+            return Ok(());
+        }
+        // SAFETY: GetMessageW filled message with a keyboard or window message for this thread.
+        let _ = unsafe { TranslateMessage(&message) };
+        // SAFETY: message came from this thread's queue and is still initialized.
+        unsafe { DispatchMessageW(&message) };
     }
 }
 
