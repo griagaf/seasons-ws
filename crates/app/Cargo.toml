@@ -5,5 +5,8 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[dependencies]
+seasons-platform = { path = "../platform" }
+
 [lints]
 workspace = true

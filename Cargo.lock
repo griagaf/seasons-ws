@@ -5,6 +5,9 @@ version = 4
 [[package]]
 name = "seasons"
 version = "0.1.0"
+dependencies = [
+ "seasons-platform",
+]
 
 [[package]]
 name = "seasons-core"
