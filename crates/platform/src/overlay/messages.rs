@@ -13,13 +13,9 @@ use windows::{
 
 use super::{EXIT_HOTKEY_ID, OverlayError};
 
-const INFINITE: u32 = u32::MAX;
+const MAX_TIMEOUT_MILLISECONDS: u32 = u32::MAX - 1;
 
-pub(super) fn run(window: HWND) -> Result<(), OverlayError> {
-    wait(window, None).map(|_| ())
-}
-
-pub(super) fn wait(window: HWND, timeout: Option<Duration>) -> Result<bool, OverlayError> {
+pub(super) fn wait(window: HWND, timeout: Duration) -> Result<bool, OverlayError> {
     let start = Instant::now();
     let mut message = MSG::default();
     loop {
@@ -29,19 +25,17 @@ pub(super) fn wait(window: HWND, timeout: Option<Duration>) -> Result<bool, Over
                 return Ok(false);
             }
             dispatch(&message);
-            if timeout.is_some_and(|duration| start.elapsed() >= duration) {
+            if start.elapsed() >= timeout {
                 return Ok(true);
             }
             continue;
         }
 
-        let milliseconds = timeout.map_or(INFINITE, |duration| {
-            let remaining = duration.saturating_sub(start.elapsed());
-            remaining
-                .as_nanos()
-                .div_ceil(1_000_000)
-                .min((INFINITE - 1).into()) as u32
-        });
+        let remaining = timeout.saturating_sub(start.elapsed());
+        let milliseconds = remaining
+            .as_nanos()
+            .div_ceil(1_000_000)
+            .min(MAX_TIMEOUT_MILLISECONDS.into()) as u32;
         if milliseconds == 0 {
             return Ok(true);
         }

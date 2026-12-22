@@ -48,19 +48,6 @@ impl error::Error for OverlayError {
     }
 }
 
-/// Runs the overlay on the calling thread. Call once at process startup, before creating windows.
-pub fn run_overlay() -> Result<(), OverlayError> {
-    run_with_alpha(0, |overlay| messages::run(overlay.hwnd()))
-}
-
-/// Shows a composition window and runs the callback on its owning thread.
-/// Call once at process startup, before creating windows.
-pub fn with_overlay<E: From<OverlayError>>(
-    run: impl FnOnce(&Overlay<'_>) -> Result<(), E>,
-) -> Result<(), E> {
-    run_with_alpha(u8::MAX, run)
-}
-
 pub struct Overlay<'window> {
     window: &'window Window,
     size: [u32; 2],
@@ -79,12 +66,13 @@ impl Overlay<'_> {
 
     /// Processes window messages during the wait. Returns false on an exit request.
     pub fn wait(&self, timeout: Duration) -> Result<bool, OverlayError> {
-        messages::wait(self.hwnd(), Some(timeout))
+        messages::wait(self.hwnd(), timeout)
     }
 }
 
-fn run_with_alpha<E: From<OverlayError>>(
-    opacity: u8,
+/// Shows a composition window and runs the callback on its owning thread.
+/// Call once at process startup, before creating windows.
+pub fn with_overlay<E: From<OverlayError>>(
     run: impl FnOnce(&Overlay<'_>) -> Result<(), E>,
 ) -> Result<(), E> {
     // SAFETY: Sets the process default without dereferencing any pointers.
@@ -103,7 +91,7 @@ fn run_with_alpha<E: From<OverlayError>>(
     };
     let window = Window::create(&class, origin, size)?;
     let _hotkey = ExitHotkey::register(&window)?;
-    window.show(opacity)?;
+    window.show()?;
     run(&Overlay {
         window: &window,
         size: size.map(|extent| extent as u32),
@@ -211,9 +199,9 @@ impl Window {
         Ok(Self(hwnd))
     }
 
-    fn show(&self, opacity: u8) -> Result<(), OverlayError> {
+    fn show(&self) -> Result<(), OverlayError> {
         // SAFETY: The owned window has WS_EX_LAYERED and is still hidden.
-        unsafe { SetLayeredWindowAttributes(self.0, COLORREF(0), opacity, LWA_ALPHA) }.map_err(
+        unsafe { SetLayeredWindowAttributes(self.0, COLORREF(0), u8::MAX, LWA_ALPHA) }.map_err(
             |source| OverlayError {
                 operation: "SetLayeredWindowAttributes",
                 source,
