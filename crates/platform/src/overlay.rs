@@ -1,10 +1,21 @@
 use std::{error, fmt, mem};
-use windows::Win32::{
-    Foundation::{POINT, RECT},
-    Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint},
-    UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext},
+use windows::{
+    Win32::{
+        Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
+        Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint},
+        System::LibraryLoader::GetModuleHandleW,
+        UI::{
+            HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext},
+            WindowsAndMessaging::{
+                DefWindowProcW, PostQuitMessage, RegisterClassW, UnregisterClassW, WM_CLOSE,
+                WNDCLASSW,
+            },
+        },
+    },
+    core::{Error as WinError, PCWSTR, w},
 };
-use windows::core::Error as WinError;
+
+const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 
 #[derive(Debug)]
 pub struct OverlayError {
@@ -34,6 +45,7 @@ pub fn run_overlay() -> Result<(), OverlayError> {
         },
     )?;
     let _bounds = primary_monitor_bounds()?;
+    let _class = WindowClass::register()?;
     Ok(())
 }
 
@@ -52,4 +64,53 @@ fn primary_monitor_bounds() -> Result<RECT, OverlayError> {
             source,
         })?;
     Ok(info.rcMonitor)
+}
+
+struct WindowClass(HINSTANCE);
+
+impl WindowClass {
+    fn register() -> Result<Self, OverlayError> {
+        // SAFETY: A null name requests the current executable's module handle.
+        let module =
+            unsafe { GetModuleHandleW(PCWSTR::null()) }.map_err(|source| OverlayError {
+                operation: "GetModuleHandleW",
+                source,
+            })?;
+        let class = WNDCLASSW {
+            hInstance: HINSTANCE(module.0),
+            lpfnWndProc: Some(window_proc),
+            lpszClassName: WINDOW_CLASS,
+            ..Default::default()
+        };
+        // SAFETY: class is initialized, with a static class name and callback.
+        if unsafe { RegisterClassW(&class) } == 0 {
+            return Err(OverlayError {
+                operation: "RegisterClassW",
+                source: WinError::from_thread(),
+            });
+        }
+        Ok(Self(class.hInstance))
+    }
+}
+
+impl Drop for WindowClass {
+    fn drop(&mut self) {
+        // SAFETY: The class was registered with this module and outlives its window.
+        let _ = unsafe { UnregisterClassW(WINDOW_CLASS, Some(self.0)) };
+    }
+}
+
+unsafe extern "system" fn window_proc(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if message == WM_CLOSE {
+        // SAFETY: Posts WM_QUIT to the current thread without touching the owned HWND.
+        unsafe { PostQuitMessage(0) };
+        return LRESULT(0);
+    }
+    // SAFETY: The OS supplied the HWND and message parameters to this window procedure.
+    unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
 }
