@@ -1,0 +1,76 @@
+use seasons_core::{Snow, Sprite};
+
+#[test]
+fn emits_a_thousand_sprites_into_the_callers_buffer() {
+    let snow = Snow::new(1920, 1080);
+    let mut sprites = Vec::with_capacity(1001);
+    let marker = Sprite {
+        x: 0.0,
+        y: 0.0,
+        radius: 0.0,
+        opacity: 0.0,
+    };
+    sprites.push(marker);
+    let pointer = sprites.as_ptr();
+    snow.emit(&mut sprites);
+    assert_eq!(sprites.len(), 1001);
+    assert_eq!(sprites[0], marker);
+    assert_eq!(sprites.as_ptr(), pointer);
+    assert!(
+        sprites
+            .iter()
+            .any(|sprite| sprite.y < 200.0 && sprite.radius > 0.0)
+    );
+    assert!(sprites.iter().any(|sprite| sprite.y > 880.0));
+    assert!(sprites.iter().any(|sprite| sprite.opacity > 0.45));
+}
+
+#[test]
+fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
+    let mut snow = Snow::new(240, 160);
+    let mut first = Vec::with_capacity(1000);
+    let mut current = Vec::with_capacity(1000);
+    snow.emit(&mut first);
+    snow.update(1.0 / 60.0);
+    snow.emit(&mut current);
+    let pointer = current.as_ptr();
+    for upper_y in [20.0, 160.0] {
+        assert!(
+            first
+                .iter()
+                .zip(&current)
+                .any(|(before, after)| before.y < upper_y && after.y > before.y)
+        );
+    }
+    let mut wrapped = false;
+    for _ in 0..180 {
+        first.clear();
+        first.extend_from_slice(&current);
+        snow.update(1.0 / 60.0);
+        current.clear();
+        snow.emit(&mut current);
+        assert!(current.iter().all(|s| s.x >= -s.radius
+            && s.x <= 240.0 + s.radius
+            && s.y >= -s.radius
+            && s.y <= 160.0 + s.radius));
+        wrapped |= first
+            .iter()
+            .zip(&current)
+            .any(|(before, after)| before.y > after.y);
+    }
+    assert!(wrapped);
+    assert_eq!(current.as_ptr(), pointer);
+}
+
+#[test]
+fn invalid_time_steps_do_not_move_snow() {
+    let mut snow = Snow::new(100, 100);
+    let mut expected = Vec::new();
+    snow.emit(&mut expected);
+    for dt in [f32::NAN, f32::INFINITY, -1.0, 0.0] {
+        snow.update(dt);
+    }
+    let mut actual = Vec::new();
+    snow.emit(&mut actual);
+    assert_eq!(actual, expected);
+}
