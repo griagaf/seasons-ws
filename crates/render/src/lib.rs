@@ -9,3 +9,5 @@ pub mod device;
 pub mod target;
 
 pub mod instances;
+
+pub mod pipeline;
