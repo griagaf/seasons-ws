@@ -7,3 +7,5 @@ pub mod atlas;
 pub mod device;
 
 pub mod target;
+
+pub mod instances;
