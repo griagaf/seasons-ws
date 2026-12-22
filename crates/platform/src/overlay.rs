@@ -1,5 +1,7 @@
 use std::{error, fmt, mem, time::Duration};
 
+use crate::{ActiveEdge, active_window};
+
 use windows::{
     Win32::{
         Foundation::{
@@ -51,6 +53,7 @@ impl error::Error for OverlayError {
 pub struct Overlay<'window> {
     window: &'window Window,
     size: [u32; 2],
+    bounds: RECT,
 }
 
 impl Overlay<'_> {
@@ -62,6 +65,11 @@ impl Overlay<'_> {
     /// Client width and height in physical pixels.
     pub fn size(&self) -> [u32; 2] {
         self.size
+    }
+
+    /// Samples the foreground window's top edge within this overlay.
+    pub fn active_edge(&self) -> Option<ActiveEdge> {
+        active_window::edge(self.hwnd(), self.bounds)
     }
 
     /// Processes window messages during the wait. Returns false on an exit request.
@@ -95,6 +103,7 @@ pub fn with_overlay<E: From<OverlayError>>(
     run(&Overlay {
         window: &window,
         size: size.map(|extent| extent as u32),
+        bounds,
     })
 }
 
