@@ -2,4 +2,4 @@
 
 mod overlay;
 
-pub use overlay::OverlayError;
+pub use overlay::{OverlayError, run_overlay};
