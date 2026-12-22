@@ -52,9 +52,10 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --release --locked
-.\target\release\seasons.exe
+.\target\release\seasons.exe --version
 ```
 
-Для отладки используй `cargo run -p seasons`, для форматирования — `cargo fmt --all`.
+Для интерактивного запуска используй `cargo run -p seasons` в открытом терминале.
+Оверлей закрывается по Ctrl+Alt+Shift+F10. Для форматирования используй `cargo fmt --all`.
 GitHub Actions проверяет изменения на windows-latest. Отправка тега v* запускает
 публикацию ZIP в GitHub Releases. Не отправляй тег без поручения пользователя.
