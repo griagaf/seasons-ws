@@ -23,21 +23,35 @@ pub struct ActiveEdge {
 }
 
 pub(crate) fn edge(overlay: HWND, monitor: RECT) -> Option<ActiveEdge> {
-    // SAFETY: These queries return handles or inspect them without retaining them.
-    let window = unsafe {
-        let window = GetForegroundWindow();
-        if window.is_invalid()
-            || window == overlay
+    // SAFETY: These queries return handles without retaining them.
+    let window = unsafe { GetForegroundWindow() };
+    if window == overlay {
+        return None;
+    }
+    let [x_start, x_end, y] = clip_top(visible_bounds(window)?, monitor)?;
+    // SAFETY: Re-read activation after the DWM queries.
+    if unsafe { GetForegroundWindow() } != window {
+        return None;
+    }
+    Some(ActiveEdge {
+        window: ActiveWindowId(window.0 as usize),
+        x_start,
+        x_end,
+        y,
+    })
+}
+
+fn visible_bounds(window: HWND) -> Option<RECT> {
+    // SAFETY: These queries inspect handles without retaining them.
+    if unsafe {
+        window.is_invalid()
             || window == GetDesktopWindow()
             || window == GetShellWindow()
             || !IsWindowVisible(window).as_bool()
             || IsIconic(window).as_bool()
-        {
-            return None;
-        }
-        window
-    };
-
+    } {
+        return None;
+    }
     let mut cloaked = 0u32;
     let mut bounds = RECT::default();
     // SAFETY: Each output points to a writable value of the type and size required by DWM.
@@ -56,19 +70,12 @@ pub(crate) fn edge(overlay: HWND, monitor: RECT) -> Option<ActiveEdge> {
             size_of::<RECT>() as u32,
         )
         .ok()?;
-        if cloaked != 0 || GetForegroundWindow() != window {
-            return None;
-        }
     }
-
-    let [x_start, x_end, y] = clip_top(bounds, monitor)?;
-    Some(ActiveEdge {
-        window: ActiveWindowId(window.0 as usize),
-        x_start,
-        x_end,
-        y,
-    })
+    (cloaked == 0).then_some(bounds)
 }
+
+#[cfg(test)]
+mod tests;
 
 fn clip_top(window: RECT, monitor: RECT) -> Option<[i32; 3]> {
     let start = window.left.max(monitor.left);
