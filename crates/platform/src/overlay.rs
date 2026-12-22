@@ -1,5 +1,5 @@
 use std::{error, fmt};
-use windows_core::Error as WinError;
+use windows::core::Error as WinError;
 
 #[derive(Debug)]
 pub struct OverlayError {
