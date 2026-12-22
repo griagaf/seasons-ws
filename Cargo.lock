@@ -23,6 +23,11 @@ dependencies = [
 [[package]]
 name = "seasons-render"
 version = "0.1.0"
+dependencies = [
+ "seasons-core",
+ "seasons-platform",
+ "windows",
+]
 
 [[package]]
 name = "windows"
