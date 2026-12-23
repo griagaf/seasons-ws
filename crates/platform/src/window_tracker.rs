@@ -124,3 +124,6 @@ fn affects_snapshot(event: u32, object: i32, child: i32) -> bool {
         EVENT_SYSTEM_FOREGROUND | EVENT_SYSTEM_MINIMIZESTART | EVENT_SYSTEM_MINIMIZEEND
     ) || (object == OBJID_WINDOW.0 && child == 0)
 }
+
+#[cfg(test)]
+mod event_tests;
