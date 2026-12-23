@@ -59,6 +59,14 @@ impl WindowDrifts {
         }
     }
 
+    pub(super) fn smooth(&mut self, dt: f32) {
+        for profile in &mut self.profiles {
+            if !profile.exposed.is_empty() {
+                profile.drift.smooth(dt);
+            }
+        }
+    }
+
     /// Deposits at the first exposed crossing. Returns true if the flake should respawn.
     pub fn settle(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
         self.profiles

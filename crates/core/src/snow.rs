@@ -1,4 +1,4 @@
-use crate::Drift;
+use crate::{Drift, WindowDrifts};
 
 const PARTICLE_COUNT: usize = 1000;
 
@@ -46,15 +46,22 @@ impl Snow {
     }
 
     pub fn update(&mut self, dt: f32) {
-        self.advance(dt, None);
+        self.advance(dt, |_, _| false);
     }
 
     pub fn update_with_drift(&mut self, dt: f32, drift: &mut Drift) {
-        self.advance(dt, Some(drift));
+        self.advance(dt, |from, to| {
+            drift.catch(from, to) && !drift.covers_width()
+        });
         drift.smooth(dt);
     }
 
-    fn advance(&mut self, dt: f32, mut drift: Option<&mut Drift>) {
+    pub fn update_with_windows(&mut self, dt: f32, windows: &mut WindowDrifts) {
+        self.advance(dt, |from, to| windows.settle(from, to));
+        windows.smooth(dt);
+    }
+
+    fn advance(&mut self, dt: f32, mut settle: impl FnMut([f32; 2], [f32; 2]) -> bool) {
         if dt <= 0.0 || !dt.is_finite() {
             return;
         }
@@ -68,10 +75,7 @@ impl Snow {
             let dy = (13.0 + 15.0 * radius_y) * dt;
             let x = sprite.x + dx;
             let y = sprite.y + dy;
-            if let Some(drift) = drift.as_deref_mut()
-                && drift.catch([sprite.x, sprite.y + radius_y], [x, y + radius_y])
-                && !drift.covers_width()
-            {
+            if settle([sprite.x, sprite.y + radius_y], [x, y + radius_y]) {
                 sprite.x = unit_sample(&mut self.seed) * self.width;
                 sprite.y = -radius_y;
                 continue;
