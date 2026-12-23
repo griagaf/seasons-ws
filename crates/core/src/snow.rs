@@ -4,7 +4,7 @@ const PARTICLE_COUNT: usize = 1000;
 pub struct Sprite {
     pub x: f32,
     pub y: f32,
-    pub radius: f32,
+    pub radii: [f32; 2],
     pub opacity: f32,
 }
 
@@ -29,7 +29,7 @@ impl Snow {
             Sprite {
                 x: unit_sample(&mut seed) * width,
                 y: unit_sample(&mut seed) * height,
-                radius: radius * (0.8 + 0.4 * unit_sample(&mut seed)),
+                radii: [radius * (0.8 + 0.4 * unit_sample(&mut seed)); 2],
                 opacity: opacity * (0.82 + 0.18 * unit_sample(&mut seed)),
             }
         });
@@ -50,10 +50,11 @@ impl Snow {
         self.wind_time = (self.wind_time + dt) % (std::f32::consts::TAU * 8.0);
         let wind = 10.0 * (self.wind_time * 0.25).sin() + 5.0 * (self.wind_time * 0.875).sin();
         for sprite in &mut self.sprites {
-            let dx = wind * sprite.radius * 0.58 * dt;
-            let dy = (13.0 + 15.0 * sprite.radius) * dt;
-            sprite.x = wrapped(sprite.x + dx, self.width, sprite.radius);
-            sprite.y = wrapped(sprite.y + dy, self.height, sprite.radius);
+            let [radius_x, radius_y] = sprite.radii;
+            let dx = wind * radius_x * 0.58 * dt;
+            let dy = (13.0 + 15.0 * radius_y) * dt;
+            sprite.x = wrapped(sprite.x + dx, self.width, radius_x);
+            sprite.y = wrapped(sprite.y + dy, self.height, radius_y);
         }
     }
 
