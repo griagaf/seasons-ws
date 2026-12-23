@@ -43,11 +43,16 @@ impl Drift {
     }
 
     pub(super) fn catch(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
-        if self.edge.is_empty() || !(from[1] < self.y && to[1] >= self.y) {
+        let contact_y = self.y.max(1.0);
+        if self.edge.is_empty() || !(from[1] < contact_y && to[1] >= contact_y) {
             return false;
         }
-        let fraction = (self.y - from[1]) / (to[1] - from[1]);
+        let fraction = (contact_y - from[1]) / (to[1] - from[1]);
         self.deposit(from[0] + (to[0] - from[0]) * fraction)
+    }
+
+    pub(super) fn covers_width(&self) -> bool {
+        self.edge.len() == self.width as usize
     }
 
     pub fn emit(&self, out: &mut Vec<Sprite>) {
@@ -64,7 +69,7 @@ impl Drift {
             let radius_y = (height + 1.0) * 0.5;
             out.push(Sprite {
                 x,
-                y: self.y + 1.0 - radius_y,
+                y: (self.y - height).max(0.0) + radius_y,
                 radii: [radius_x, radius_y],
                 opacity: (0.25 + height * 0.12).min(0.82),
             });

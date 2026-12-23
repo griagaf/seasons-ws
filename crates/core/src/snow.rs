@@ -70,6 +70,7 @@ impl Snow {
             let y = sprite.y + dy;
             if let Some(drift) = drift.as_deref_mut()
                 && drift.catch([sprite.x, sprite.y + radius_y], [x, y + radius_y])
+                && !drift.covers_width()
             {
                 sprite.x = unit_sample(&mut self.seed) * self.width;
                 sprite.y = -radius_y;
