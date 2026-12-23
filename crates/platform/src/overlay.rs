@@ -73,9 +73,12 @@ impl Overlay<'_> {
     }
 
     /// Writes the snapshot in Z order. Returns false if the window set changed during traversal.
-    pub fn window_bounds(&self, out: &mut Vec<WindowBounds>) -> Result<bool, OverlayError> {
-        WindowScan::default()
-            .collect(self.hwnd(), self.bounds, out)
+    pub(crate) fn window_bounds(
+        &self,
+        scan: &mut WindowScan,
+        out: &mut Vec<WindowBounds>,
+    ) -> Result<bool, OverlayError> {
+        scan.collect(self.hwnd(), self.bounds, out)
             .map_err(|source| OverlayError {
                 operation: "EnumWindows",
                 source,
