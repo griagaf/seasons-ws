@@ -1,0 +1,75 @@
+use seasons_core::Drift;
+
+#[test]
+fn deposits_only_on_the_half_open_edge_and_caps_height() {
+    let mut drift = Drift::new(20);
+    drift.set_edge(0..20, 10);
+    for outside in [-0.1, 20.0, f32::NAN] {
+        assert!(!drift.deposit(outside));
+    }
+    assert!(drift.deposit(0.0));
+    assert!((0.0..14.0).contains(&drift.heights()[0]) && drift.heights()[0] > 0.0);
+    for _ in 0..100 {
+        assert!(drift.deposit(0.0));
+    }
+    assert_eq!(drift.heights(), &[14.0, 0.0, 0.0, 0.0]);
+}
+
+#[test]
+fn smoothing_spreads_snow_to_neighbours_without_losing_height() {
+    for x in [0.0, 6.0] {
+        let mut drift = Drift::new(18);
+        drift.set_edge(0..18, 10);
+        assert!(drift.deposit(x));
+        let before: f32 = drift.heights().iter().sum();
+        drift.smooth(0.05);
+        let after = drift.heights();
+        assert!(after[1] > 0.0 && after[1] < before);
+        assert!((after.iter().sum::<f32>() - before).abs() < 0.0001);
+        if x == 6.0 {
+            assert_eq!(after[0], after[2]);
+            assert!(after[0] > 0.0);
+        }
+    }
+}
+
+#[test]
+fn profile_follows_the_edge_and_stays_inside_both_ends() {
+    let mut drift = Drift::new(40);
+    drift.set_edge(2..15, 20);
+    for x in [2.0, 8.0, 14.0] {
+        assert!(drift.deposit(x));
+    }
+    let mut before = Vec::with_capacity(drift.max_sprites());
+    drift.emit(&mut before);
+    assert_eq!(before.len(), 3);
+    for sprite in &before {
+        assert!(sprite.x - sprite.radii[0] >= 2.0 && sprite.x + sprite.radii[0] <= 15.0);
+        assert!(sprite.y - sprite.radii[1] < 20.0);
+        assert!((0.0..1.0).contains(&sprite.opacity));
+    }
+    drift.set_edge(12..25, 30);
+    let mut after = Vec::new();
+    drift.emit(&mut after);
+    assert_eq!(after.len(), before.len());
+    for (before, after) in before.iter().zip(&after) {
+        assert_eq!(after.x - before.x, 10.0);
+        assert_eq!(after.y - before.y, 10.0);
+        assert_eq!(after.radii, before.radii);
+    }
+}
+
+#[test]
+fn clearing_or_resizing_discards_the_profile() {
+    let mut drift = Drift::new(20);
+    drift.set_edge(2..18, 10);
+    assert!(drift.deposit(3.0));
+    drift.clear();
+    assert!(drift.heights().iter().all(|&height| height == 0.0));
+    assert!(drift.deposit(3.0));
+    drift.set_edge(2..19, 10);
+    assert!(drift.heights().iter().all(|&height| height == 0.0));
+    drift.set_edge(0..0, 0);
+    assert!(!drift.deposit(0.0));
+    assert!(drift.heights().is_empty());
+}

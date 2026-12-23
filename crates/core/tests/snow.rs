@@ -7,7 +7,7 @@ fn emits_a_thousand_sprites_into_the_callers_buffer() {
     let marker = Sprite {
         x: 0.0,
         y: 0.0,
-        radius: 0.0,
+        radii: [0.0; 2],
         opacity: 0.0,
     };
     sprites.push(marker);
@@ -19,7 +19,7 @@ fn emits_a_thousand_sprites_into_the_callers_buffer() {
     assert!(
         sprites
             .iter()
-            .any(|sprite| sprite.y < 200.0 && sprite.radius > 0.0)
+            .any(|sprite| sprite.y < 200.0 && sprite.radii[0] > 0.0)
     );
     assert!(sprites.iter().any(|sprite| sprite.y > 880.0));
     assert!(sprites.iter().any(|sprite| sprite.opacity > 0.45));
@@ -49,10 +49,10 @@ fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
         snow.update(1.0 / 60.0);
         current.clear();
         snow.emit(&mut current);
-        assert!(current.iter().all(|s| s.x >= -s.radius
-            && s.x <= 240.0 + s.radius
-            && s.y >= -s.radius
-            && s.y <= 160.0 + s.radius));
+        assert!(current.iter().all(|s| s.x >= -s.radii[0]
+            && s.x <= 240.0 + s.radii[0]
+            && s.y >= -s.radii[1]
+            && s.y <= 160.0 + s.radii[1]));
         wrapped |= first
             .iter()
             .zip(&current)

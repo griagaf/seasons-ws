@@ -1,0 +1,108 @@
+use std::ops::Range;
+
+use crate::Sprite;
+
+const CELL_WIDTH: u32 = 6;
+const MAX_HEIGHT: f32 = 14.0;
+const DEPOSIT_HEIGHT: f32 = 1.6;
+
+pub struct Drift {
+    width: u32,
+    edge: Range<u32>,
+    y: f32,
+    heights: Vec<f32>,
+}
+
+impl Drift {
+    pub fn new(width: u32) -> Self {
+        Self {
+            width,
+            edge: 0..0,
+            y: 0.0,
+            heights: vec![0.0; width.div_ceil(CELL_WIDTH) as usize],
+        }
+    }
+
+    /// Places the profile in overlay pixels, clearing it when its width changes.
+    pub fn set_edge(&mut self, x: Range<i32>, y: i32) {
+        let start = (x.start.max(0) as u32).min(self.width);
+        let end = (x.end.max(0) as u32).clamp(start, self.width);
+        if self.edge.len() != (start..end).len() {
+            self.clear();
+        }
+        self.edge = start..end;
+        self.y = y as f32;
+    }
+
+    pub fn clear(&mut self) {
+        self.heights.fill(0.0);
+    }
+
+    pub fn max_sprites(&self) -> usize {
+        self.heights.len()
+    }
+
+    pub(super) fn catch(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
+        let contact_y = self.y.max(1.0);
+        if self.edge.is_empty() || !(from[1] < contact_y && to[1] >= contact_y) {
+            return false;
+        }
+        let fraction = (contact_y - from[1]) / (to[1] - from[1]);
+        self.deposit(from[0] + (to[0] - from[0]) * fraction)
+    }
+
+    pub(super) fn covers_width(&self) -> bool {
+        self.edge.len() == self.width as usize
+    }
+
+    pub fn emit(&self, out: &mut Vec<Sprite>) {
+        let start = self.edge.start as f32;
+        let end = self.edge.end as f32;
+        for (index, &height) in self.heights().iter().enumerate() {
+            if height < 0.25 {
+                continue;
+            }
+            let left = start + (index as u32 * CELL_WIDTH) as f32;
+            let right = (left + CELL_WIDTH as f32).min(end);
+            let x = (left + right) * 0.5;
+            let radius_x = (CELL_WIDTH as f32 * 1.4).min(x - start).min(end - x);
+            let radius_y = (height + 1.0) * 0.5;
+            out.push(Sprite {
+                x,
+                y: (self.y - height).max(0.0) + radius_y,
+                radii: [radius_x, radius_y],
+                opacity: (0.25 + height * 0.12).min(0.82),
+            });
+        }
+    }
+
+    /// Returns true on contact, including when the cell has reached its height limit.
+    pub fn deposit(&mut self, x: f32) -> bool {
+        if !(f64::from(self.edge.start)..f64::from(self.edge.end)).contains(&f64::from(x)) {
+            return false;
+        }
+        let index = (x as u32 - self.edge.start) / CELL_WIDTH;
+        let height = &mut self.heights[index as usize];
+        *height = (*height + DEPOSIT_HEIGHT).min(MAX_HEIGHT);
+        true
+    }
+
+    pub fn heights(&self) -> &[f32] {
+        &self.heights[..self.edge.len().div_ceil(CELL_WIDTH as usize)]
+    }
+
+    pub fn smooth(&mut self, dt: f32) {
+        if !dt.is_finite() || dt <= 0.0 {
+            return;
+        }
+        let count = self.heights().len();
+        let weight = (dt * 5.0).min(0.25);
+        let mut left = self.heights.first().copied().unwrap_or_default();
+        for index in 0..count {
+            let center = self.heights[index];
+            let right = self.heights[(index + 1).min(count - 1)];
+            self.heights[index] = center + weight * (left + right - 2.0 * center);
+            left = center;
+        }
+    }
+}

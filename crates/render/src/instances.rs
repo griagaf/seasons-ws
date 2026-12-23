@@ -81,8 +81,8 @@ impl InstanceBuffer {
                 bounds: [
                     sprite.x * scale_x - 1.0,
                     1.0 - sprite.y * scale_y,
-                    sprite.radius * scale_x,
-                    sprite.radius * scale_y,
+                    sprite.radii[0] * scale_x,
+                    sprite.radii[1] * scale_y,
                 ],
                 opacity: sprite.opacity,
             };
