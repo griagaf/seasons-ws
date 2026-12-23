@@ -1,6 +1,24 @@
 use seasons_core::Drift;
 
 #[test]
+fn clipping_keeps_partial_cells_and_never_draws_under_the_cover() {
+    let mut drift = Drift::new(20);
+    drift.set_edge(0..20, 10);
+    for x in [0.0, 6.0, 12.0, 18.0] {
+        assert!(drift.deposit(x));
+    }
+
+    let mut sprites = Vec::new();
+    drift.emit_segment(5..8, &mut sprites);
+    assert_eq!(sprites.len(), 2);
+    for sprite in sprites {
+        assert!(sprite.radii[0] > 0.0);
+        assert!(sprite.x - sprite.radii[0] >= 5.0);
+        assert!(sprite.x + sprite.radii[0] <= 8.0);
+    }
+}
+
+#[test]
 fn deposits_only_on_the_half_open_edge_and_caps_height() {
     let mut drift = Drift::new(20);
     drift.set_edge(0..20, 10);
