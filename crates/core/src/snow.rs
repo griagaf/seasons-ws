@@ -1,3 +1,5 @@
+use crate::Drift;
+
 const PARTICLE_COUNT: usize = 1000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -13,6 +15,7 @@ pub struct Snow {
     width: f32,
     height: f32,
     wind_time: f32,
+    seed: u32,
 }
 
 impl Snow {
@@ -38,10 +41,20 @@ impl Snow {
             width,
             height,
             wind_time: 0.0,
+            seed,
         }
     }
 
     pub fn update(&mut self, dt: f32) {
+        self.advance(dt, None);
+    }
+
+    pub fn update_with_drift(&mut self, dt: f32, drift: &mut Drift) {
+        self.advance(dt, Some(drift));
+        drift.smooth(dt);
+    }
+
+    fn advance(&mut self, dt: f32, mut drift: Option<&mut Drift>) {
         if dt <= 0.0 || !dt.is_finite() {
             return;
         }
@@ -53,8 +66,17 @@ impl Snow {
             let [radius_x, radius_y] = sprite.radii;
             let dx = wind * radius_x * 0.58 * dt;
             let dy = (13.0 + 15.0 * radius_y) * dt;
-            sprite.x = wrapped(sprite.x + dx, self.width, radius_x);
-            sprite.y = wrapped(sprite.y + dy, self.height, radius_y);
+            let x = sprite.x + dx;
+            let y = sprite.y + dy;
+            if let Some(drift) = drift.as_deref_mut()
+                && drift.catch([sprite.x, sprite.y + radius_y], [x, y + radius_y])
+            {
+                sprite.x = unit_sample(&mut self.seed) * self.width;
+                sprite.y = -radius_y;
+                continue;
+            }
+            sprite.x = wrapped(x, self.width, radius_x);
+            sprite.y = wrapped(y, self.height, radius_y);
         }
     }
 

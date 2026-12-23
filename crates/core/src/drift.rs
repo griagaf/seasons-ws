@@ -42,6 +42,14 @@ impl Drift {
         self.heights.len()
     }
 
+    pub(super) fn catch(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
+        if self.edge.is_empty() || !(from[1] < self.y && to[1] >= self.y) {
+            return false;
+        }
+        let fraction = (self.y - from[1]) / (to[1] - from[1]);
+        self.deposit(from[0] + (to[0] - from[0]) * fraction)
+    }
+
     pub fn emit(&self, out: &mut Vec<Sprite>) {
         let start = self.edge.start as f32;
         let end = self.edge.end as f32;
