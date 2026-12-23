@@ -83,6 +83,10 @@ impl Snow {
     pub fn emit(&self, out: &mut Vec<Sprite>) {
         out.extend_from_slice(&self.sprites);
     }
+
+    pub fn sprite_count(&self) -> usize {
+        self.sprites.len()
+    }
 }
 
 fn unit_sample(seed: &mut u32) -> f32 {
