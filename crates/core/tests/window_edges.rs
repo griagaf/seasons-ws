@@ -1,4 +1,4 @@
-use seasons_core::{Rect, Window};
+use seasons_core::{Rect, Window, WindowDrifts};
 
 fn window(id: usize, [left, top, right, bottom]: [i32; 4]) -> Window {
     Window {
@@ -32,4 +32,39 @@ fn only_rectangles_intersecting_the_top_row_can_hide_it() {
     assert_eq!(visible.as_slice(), std::slice::from_ref(&(5..50)));
     source.exposed_top([100, 60], &[covering], &mut visible);
     assert!(visible.is_empty());
+}
+
+#[test]
+fn covered_snow_stays_hidden_and_returns_when_revealed() {
+    let back = window(1, [5, 15, 50, 30]);
+    let front = window(2, [10, -5, 25, 30]);
+    let mut scene = WindowDrifts::new(100, 60);
+    scene.sync(&[back]);
+    assert!(scene.settle([16.0, 14.0], [16.0, 16.0]));
+    let mut before = Vec::new();
+    scene.emit(&mut before);
+    assert!(!before.is_empty());
+
+    scene.sync(&[front, back]);
+    assert!(!scene.settle([16.0, 14.0], [16.0, 16.0]));
+    let mut after = Vec::new();
+    scene.emit(&mut after);
+    assert!(after.is_empty());
+
+    scene.sync(&[back, front]);
+    scene.emit(&mut after);
+    assert_eq!(before, after);
+}
+
+#[test]
+fn a_flake_hits_the_first_edge_along_its_path() {
+    let front = window(1, [5, 12, 50, 30]);
+    let back = window(2, [5, 10, 50, 30]);
+    let mut scene = WindowDrifts::new(100, 60);
+    scene.sync(&[front, back]);
+    assert!(scene.settle([16.0, 9.0], [16.0, 13.0]));
+    let mut sprites = Vec::new();
+    scene.emit(&mut sprites);
+    assert_eq!(sprites.len(), 1);
+    assert!(sprites[0].y < 10.0);
 }

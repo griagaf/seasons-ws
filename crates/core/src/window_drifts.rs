@@ -58,4 +58,19 @@ impl WindowDrifts {
             }
         }
     }
+
+    /// Deposits at the first exposed crossing. Returns true if the flake should respawn.
+    pub fn settle(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
+        self.profiles
+            .iter_mut()
+            .filter_map(|profile| {
+                let (fraction, x) = profile.drift.crossing(from, to)?;
+                let visible = profile.exposed.iter().any(|span| {
+                    (f64::from(span.start)..f64::from(span.end)).contains(&f64::from(x))
+                });
+                visible.then_some((fraction, x, &mut profile.drift))
+            })
+            .min_by(|left, right| left.0.total_cmp(&right.0))
+            .is_some_and(|(_, x, drift)| drift.deposit(x) && !drift.covers_width())
+    }
 }

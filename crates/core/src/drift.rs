@@ -43,12 +43,17 @@ impl Drift {
     }
 
     pub(super) fn catch(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
+        self.crossing(from, to)
+            .is_some_and(|(_, x)| self.deposit(x))
+    }
+
+    pub(super) fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32)> {
         let contact_y = self.y.max(1.0);
         if self.edge.is_empty() || !(from[1] < contact_y && to[1] >= contact_y) {
-            return false;
+            return None;
         }
         let fraction = (contact_y - from[1]) / (to[1] - from[1]);
-        self.deposit(from[0] + (to[0] - from[0]) * fraction)
+        Some((fraction, from[0] + (to[0] - from[0]) * fraction))
     }
 
     pub(super) fn covers_width(&self) -> bool {
