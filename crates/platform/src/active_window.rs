@@ -1,5 +1,7 @@
 use std::mem::size_of;
 
+use crate::window_snapshot;
+
 use windows::Win32::{
     Foundation::{HWND, RECT},
     Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute},
@@ -41,7 +43,7 @@ pub(crate) fn edge(overlay: HWND, monitor: RECT) -> Option<ActiveEdge> {
     })
 }
 
-fn visible_bounds(window: HWND) -> Option<RECT> {
+pub(crate) fn visible_bounds(window: HWND) -> Option<RECT> {
     // SAFETY: These queries inspect handles without retaining them.
     if unsafe {
         window.is_invalid()
@@ -78,17 +80,14 @@ fn visible_bounds(window: HWND) -> Option<RECT> {
 mod tests;
 
 fn clip_top(window: RECT, monitor: RECT) -> Option<[i32; 3]> {
-    let start = window.left.max(monitor.left);
-    let end = window.right.min(monitor.right);
-    if end <= start
-        || window.bottom <= window.top
-        || !(monitor.top..monitor.bottom).contains(&window.top)
-    {
+    let bounds = window_snapshot::relative_bounds(HWND::default(), window, monitor)?;
+    let height = monitor.bottom.checked_sub(monitor.top)?;
+    if !(0..height).contains(&bounds.top) {
         return None;
     }
     Some([
-        start.checked_sub(monitor.left)?,
-        end.checked_sub(monitor.left)?,
-        window.top.checked_sub(monitor.top)?,
+        bounds.left.max(0),
+        bounds.right.min(monitor.right.checked_sub(monitor.left)?),
+        bounds.top,
     ])
 }
