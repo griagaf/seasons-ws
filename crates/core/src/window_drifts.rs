@@ -1,0 +1,61 @@
+use std::ops::Range;
+
+use crate::{Drift, Sprite, Window};
+
+struct WindowDrift {
+    id: usize,
+    drift: Drift,
+    exposed: Vec<Range<i32>>,
+}
+
+pub struct WindowDrifts {
+    size: [i32; 2],
+    profiles: Vec<WindowDrift>,
+}
+
+impl WindowDrifts {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            size: [
+                width.min(i32::MAX as u32) as i32,
+                height.min(i32::MAX as u32) as i32,
+            ],
+            profiles: Vec::new(),
+        }
+    }
+
+    /// Updates profiles from a front-to-back snapshot in overlay-local physical pixels.
+    pub fn sync(&mut self, windows: &[Window]) {
+        let mut used = 0;
+        for (index, window) in windows.iter().enumerate() {
+            let edge = window.bounds.top_edge(self.size);
+            if edge.is_empty() {
+                continue;
+            }
+            if let Some(position) = self.profiles[used..].iter().position(|p| p.id == window.id) {
+                self.profiles.swap(used, used + position);
+            } else {
+                self.profiles.push(WindowDrift {
+                    id: window.id,
+                    drift: Drift::new(self.size[0] as u32),
+                    exposed: Vec::new(),
+                });
+                let last = self.profiles.len() - 1;
+                self.profiles.swap(used, last);
+            }
+            let profile = &mut self.profiles[used];
+            profile.drift.set_edge(edge, window.bounds.top);
+            window.exposed_top(self.size, &windows[..index], &mut profile.exposed);
+            used += 1;
+        }
+        self.profiles.truncate(used);
+    }
+
+    pub fn emit(&self, out: &mut Vec<Sprite>) {
+        for profile in self.profiles.iter().rev() {
+            for segment in &profile.exposed {
+                profile.drift.emit_segment(segment.clone(), out);
+            }
+        }
+    }
+}
