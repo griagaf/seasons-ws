@@ -34,8 +34,8 @@ const EXIT_HOTKEY_ID: i32 = 1;
 
 #[derive(Debug)]
 pub struct OverlayError {
-    operation: &'static str,
-    source: WinError,
+    pub(crate) operation: &'static str,
+    pub(crate) source: WinError,
 }
 
 impl fmt::Display for OverlayError {
