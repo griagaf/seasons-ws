@@ -22,7 +22,7 @@ pub(super) fn enumerate() -> Result<Vec<RECT>, OverlayError> {
     Ok(bounds)
 }
 
-pub(super) fn unavailable() -> OverlayError {
+fn unavailable() -> OverlayError {
     OverlayError {
         operation: "EnumDisplayMonitors",
         source: Error::from_hresult(E_FAIL),
@@ -36,4 +36,15 @@ unsafe extern "system" fn collect(_: HMONITOR, _: HDC, rect: *mut RECT, data: LP
         bounds.push(rect);
     }
     true.into()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn enumeration_returns_unique_nonempty_screens_with_primary() {
+        let bounds = super::enumerate().expect("Windows desktop");
+        assert!(bounds.iter().any(|r| r.left == 0 && r.top == 0));
+        assert!(bounds.iter().all(|r| r.left < r.right && r.top < r.bottom));
+        assert!(bounds.windows(2).all(|pair| pair[0] != pair[1]));
+    }
 }

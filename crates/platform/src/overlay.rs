@@ -78,6 +78,7 @@ impl Overlay<'_> {
             .filter_map(|&bounds| window_snapshot::relative_bounds(bounds, self.bounds))
     }
 }
+
 pub use messages::wait;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -101,8 +102,16 @@ pub fn with_overlays<E: From<OverlayError>>(
     let class = WindowClass::register()?;
     let _hotkey = ExitHotkey::register()?;
     loop {
-        messages::reset_display_change();
-        let bounds = monitors::enumerate()?;
+        let bounds = match monitors::enumerate() {
+            Ok(bounds) => bounds,
+            Err(_) => {
+                // A topology transition can briefly leave the desktop without a display.
+                if wait(std::time::Duration::from_millis(250))? == Some(SessionEnd::Exit) {
+                    return Ok(());
+                }
+                continue;
+            }
+        };
         if session(&class, bounds, &mut run)? == SessionEnd::Exit {
             return Ok(());
         }

@@ -1,5 +1,7 @@
-use std::cell::Cell;
-use std::time::{Duration, Instant};
+use std::{
+    cell::Cell,
+    time::{Duration, Instant},
+};
 
 use windows::{
     Win32::{
@@ -24,8 +26,10 @@ pub(super) fn display_changed() {
     let _ = DISPLAY_CHANGED.try_with(|flag| flag.set(true));
 }
 
-pub(super) fn reset_display_change() {
-    DISPLAY_CHANGED.set(false);
+fn pending_change() -> Option<SessionEnd> {
+    DISPLAY_CHANGED
+        .replace(false)
+        .then_some(SessionEnd::DisplaysChanged)
 }
 
 /// Dispatches messages on the overlay thread until timeout, shutdown or reconfiguration.
@@ -40,7 +44,7 @@ pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
             }
             dispatch(&message);
             if start.elapsed() >= timeout {
-                return Ok(DISPLAY_CHANGED.get().then_some(SessionEnd::DisplaysChanged));
+                return Ok(pending_change());
             }
             continue;
         }
@@ -51,7 +55,7 @@ pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
             .div_ceil(1_000_000)
             .min(MAX_TIMEOUT_MILLISECONDS.into()) as u32;
         if milliseconds == 0 {
-            return Ok(DISPLAY_CHANGED.get().then_some(SessionEnd::DisplaysChanged));
+            return Ok(pending_change());
         }
         // SAFETY: No handles are passed. Windows waits on the calling thread's message queue.
         match unsafe {
@@ -80,4 +84,12 @@ fn dispatch(message: &MSG) {
     let _ = unsafe { TranslateMessage(message) };
     // SAFETY: PeekMessageW retrieved an initialized message from the calling thread's queue.
     unsafe { DispatchMessageW(message) };
+}
+
+#[test]
+fn repeated_display_notifications_request_one_rebuild() {
+    display_changed();
+    display_changed();
+    assert_eq!(pending_change(), Some(SessionEnd::DisplaysChanged));
+    assert_eq!(pending_change(), None);
 }
