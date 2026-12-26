@@ -17,6 +17,7 @@ mod tests;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WindowBounds {
     pub id: usize,
+    pub corner: i32,
     pub left: i32,
     pub top: i32,
     pub right: i32,
@@ -60,6 +61,7 @@ impl WindowScan {
             {
                 out.push(WindowBounds {
                     id: window.0 as usize,
+                    corner: window_visibility::corner_inset(window),
                     left: bounds.left,
                     top: bounds.top,
                     right: bounds.right,
@@ -89,6 +91,7 @@ pub(crate) fn relative_bounds(bounds: WindowBounds, monitor: RECT) -> Option<Win
     }
     Some(WindowBounds {
         id: bounds.id,
+        corner: bounds.corner,
         left: bounds.left.saturating_sub(monitor.left),
         top: bounds.top.saturating_sub(monitor.top),
         right: bounds.right.saturating_sub(monitor.left),

@@ -17,6 +17,7 @@ fn bounds_use_local_coordinates_without_clipping_occluder() {
         .expect("overlap with the monitor");
     assert_eq!((bounds.id, bounds.left, bounds.top), (0x1234, 70, -20));
     assert_eq!((bounds.right, bounds.bottom), (250, 50));
+    assert_eq!(bounds.corner, 8);
 }
 
 #[test]
@@ -37,6 +38,7 @@ fn rejects_empty_and_touching_rectangles() {
 fn window(r: RECT) -> WindowBounds {
     WindowBounds {
         id: 0x1234,
+        corner: 8,
         left: r.left,
         top: r.top,
         right: r.right,

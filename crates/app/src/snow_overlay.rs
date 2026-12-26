@@ -40,6 +40,7 @@ impl<'a> Screen<'a> {
         self.windows
             .extend(self.overlay.local_windows(snapshot).map(|window| Window {
                 id: window.id,
+                corner: window.corner,
                 bounds: Rect {
                     left: window.left,
                     top: window.top,

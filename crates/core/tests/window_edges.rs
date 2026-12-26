@@ -3,12 +3,29 @@ use seasons_core::{Rect, Snow, Window, WindowDrifts};
 fn window(id: usize, [left, top, right, bottom]: [i32; 4]) -> Window {
     Window {
         id,
+        corner: 0,
         bounds: Rect {
             left,
             top,
             right,
             bottom,
         },
+    }
+}
+
+#[test]
+fn rounded_support_ends_at_physical_corners_only() {
+    let mut source = window(1, [-20, 10, 90, 40]);
+    source.corner = 8;
+    assert_eq!(source.support(), -12..82);
+    let mut visible = Vec::new();
+    source.exposed_top([100, 60], &[], &mut visible);
+    assert_eq!(visible.as_slice(), std::slice::from_ref(&(0..82)));
+    for width in [15, 16, 17] {
+        source.bounds.left = 5;
+        source.bounds.right = 5 + width;
+        source.exposed_top([100, 60], &[], &mut visible);
+        assert_eq!(visible.is_empty(), width <= 16);
     }
 }
 
