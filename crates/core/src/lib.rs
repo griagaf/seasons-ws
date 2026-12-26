@@ -3,12 +3,16 @@
 //! Симуляция эффектов и общие типы сцены.
 
 mod drift;
+mod effect;
 mod snow;
 mod sprite;
 mod window;
 mod window_drifts;
+mod world;
+pub use world::{Edge, World};
 
 pub use drift::Drift;
+pub use effect::{Effect, Effects};
 pub use snow::Snow;
 pub use sprite::{Region, Sprite};
 pub use window::{Rect, Window};

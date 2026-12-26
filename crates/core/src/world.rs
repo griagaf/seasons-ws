@@ -1,0 +1,96 @@
+use std::ops::Range;
+
+use crate::Window;
+
+pub struct Edge {
+    pub window: Window,
+    pub exposed: Vec<Range<i32>>,
+    pub free: [bool; 2],
+}
+
+impl Edge {
+    /// Returns the fraction, contact X and exposed span for a downward crossing.
+    pub fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32, Range<i32>)> {
+        let (fraction, x) = crossing(self.window.bounds.top as f32, from, to)?;
+        Some((fraction, x, self.segment_at(x)?))
+    }
+
+    pub fn segment_at(&self, x: f32) -> Option<Range<i32>> {
+        self.exposed
+            .iter()
+            .find(|span| (f64::from(span.start)..f64::from(span.end)).contains(&f64::from(x)))
+            .cloned()
+    }
+}
+
+pub struct World {
+    size: [u32; 2],
+    windows: Vec<Window>,
+    edges: Vec<Edge>,
+}
+
+impl World {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            size: [width, height],
+            windows: Vec::new(),
+            edges: Vec::new(),
+        }
+    }
+
+    pub fn size(&self) -> [u32; 2] {
+        self.size
+    }
+
+    pub fn windows(&self) -> &[Window] {
+        &self.windows
+    }
+
+    pub fn edges(&self) -> &[Edge] {
+        &self.edges
+    }
+
+    pub fn sync(&mut self, snapshot: impl IntoIterator<Item = Window>) {
+        self.windows.clear();
+        self.windows.extend(snapshot);
+        let windows = &self.windows;
+        let size = self.size.map(|v| v.min(i32::MAX as u32) as i32);
+        let mut used = 0;
+        for (index, window) in windows.iter().enumerate() {
+            let support = window.support();
+            let clip = window.bounds.top_edge(size);
+            if support.start.max(clip.start) >= support.end.min(clip.end) {
+                continue;
+            }
+            if self.edges.len() == used {
+                self.edges.push(Edge {
+                    window: *window,
+                    exposed: Vec::new(),
+                    free: [false; 2],
+                });
+            }
+            let edge = &mut self.edges[used];
+            edge.window = *window;
+            edge.free = [support.start, support.end].map(|end| {
+                (1..size[0]).contains(&end)
+                    && !windows[..index].iter().any(|front| {
+                        let rect = front.bounds;
+                        (rect.top..rect.bottom).contains(&window.bounds.top)
+                            && (rect.left..=rect.right).contains(&end)
+                    })
+            });
+            window.exposed_top(size, &windows[..index], &mut edge.exposed);
+            used += 1;
+        }
+        self.edges.truncate(used);
+    }
+}
+
+pub(super) fn crossing(y: f32, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32)> {
+    let contact_y = y.max(1.0);
+    if !(from[1] < contact_y && to[1] >= contact_y) {
+        return None;
+    }
+    let fraction = (contact_y - from[1]) / (to[1] - from[1]);
+    Some((fraction, from[0] + (to[0] - from[0]) * fraction))
+}

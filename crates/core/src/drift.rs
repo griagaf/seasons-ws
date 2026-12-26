@@ -55,12 +55,10 @@ impl Drift {
     }
 
     pub(super) fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32)> {
-        let contact_y = self.y.max(1.0);
-        if self.edge.is_empty() || !(from[1] < contact_y && to[1] >= contact_y) {
+        if self.edge.is_empty() {
             return None;
         }
-        let fraction = (contact_y - from[1]) / (to[1] - from[1]);
-        Some((fraction, from[0] + (to[0] - from[0]) * fraction))
+        crate::world::crossing(self.y, from, to)
     }
 
     pub(super) fn covers_width(&self) -> bool {
