@@ -2,6 +2,46 @@ use std::time::Duration;
 
 use seasons_core::{Effect, Effects, Motion, Rect, Sprite, Window, World};
 
+#[test]
+fn interval_velocities_are_compared_at_their_midpoints() {
+    let mut world = World::new(200, 200);
+    world.sync_at([window(1, 0, 0)], Duration::ZERO);
+    world.sync_at([window(1, 5, 0)], Duration::from_millis(25));
+    world.sync_at([window(1, 0, 5)], Duration::from_millis(75));
+    assert_eq!(
+        world.motion(1),
+        Some(Motion {
+            velocity: [-100.0, 100.0],
+            acceleration: [-8000.0, (100.0_f64 / 0.0375) as f32],
+        })
+    );
+}
+
+#[test]
+fn short_intervals_preserve_constant_velocity() {
+    let mut world = World::new(200, 200);
+    for ms in [0, 7, 20, 37, 46, 62] {
+        world.sync_at([window(1, ms, 0)], Duration::from_millis(ms as u64));
+        assert_eq!(world.motion(1).map(|m| m.acceleration), Some([0.0; 2]));
+    }
+}
+
+#[test]
+fn gaps_clock_resets_and_disappearance_discard_old_velocity() {
+    let mut world = World::new(200, 200);
+    for (ms, x) in [(0, 0), (10, 5), (200, 80), (200, 81), (100, 82)] {
+        world.sync_at([window(1, x, 0)], Duration::from_millis(ms));
+        if ms != 10 {
+            assert_eq!(world.motion(1), Some(Motion::default()));
+        }
+    }
+    world.sync_at([window(1, 85, 0)], Duration::from_millis(120));
+    world.sync_at([], Duration::from_millis(130));
+    assert_eq!(world.motion(1), None);
+    world.sync_at([window(1, 0, 0)], Duration::from_millis(140));
+    assert_eq!(world.motion(1), Some(Motion::default()));
+}
+
 fn window(id: usize, left: i32, top: i32) -> Window {
     Window {
         id,

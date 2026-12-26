@@ -15,7 +15,7 @@ pub(super) struct Track {
     id: usize,
     origin: [i32; 2],
     time: Duration,
-    velocity: Option<[f32; 2]>,
+    previous: Option<(Duration, [f32; 2])>,
     pub motion: Motion,
 }
 
@@ -25,7 +25,7 @@ impl Track {
             id: window.id,
             origin: [window.bounds.left, window.bounds.top],
             time,
-            velocity: None,
+            previous: None,
             motion: Motion::default(),
         }
     }
@@ -44,13 +44,16 @@ impl Track {
         }
         for axis in 0..2 {
             let delta = i64::from(next.origin[axis]) - i64::from(self.origin[axis]);
-            next.motion.velocity[axis] = delta as f32 / dt.as_secs_f32();
-            if let Some(previous) = self.velocity {
+            let velocity = (delta as f64 / dt.as_secs_f64()) as f32;
+            next.motion.velocity[axis] = velocity;
+            if let Some((interval, previous)) = self.previous {
+                // Each velocity is the mean over its sampling interval.
+                let separation = (dt + interval).as_secs_f64() * 0.5;
                 next.motion.acceleration[axis] =
-                    (next.motion.velocity[axis] - previous[axis]) / dt.as_secs_f32();
+                    (f64::from(velocity - previous[axis]) / separation) as f32;
             }
         }
-        next.velocity = Some(next.motion.velocity);
+        next.previous = Some((dt, next.motion.velocity));
         *self = next;
     }
 }
