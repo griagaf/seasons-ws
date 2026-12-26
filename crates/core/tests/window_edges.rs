@@ -1,5 +1,34 @@
 use seasons_core::{Rect, Snow, Window, WindowDrifts};
 
+#[test]
+fn loose_snow_falls_outward_then_fades_away() {
+    let mut scene = WindowDrifts::new(120, 100000);
+    scene.sync(&[window(1, [10, 15, 110, 40])]);
+    for _ in 0..20 {
+        scene.settle([11.0, 14.0], [11.0, 16.0]);
+    }
+    let particles = |scene: &WindowDrifts| {
+        let mut sprites = Vec::new();
+        scene.emit(&mut sprites);
+        sprites.retain(|s| s.profile.is_none());
+        sprites
+    };
+    let mut snow = Snow::new(120, 100000);
+    let initial = particles(&scene);
+    assert!(!initial.is_empty());
+    for dt in [0.0, -0.1, f32::NAN] {
+        snow.update_with_windows(dt, &mut scene);
+        assert_eq!(particles(&scene), initial);
+    }
+    snow.update_with_windows(0.05, &mut scene);
+    let falling = particles(&scene);
+    assert!(falling[0].x < initial[0].x && falling[0].y > initial[0].y);
+    for _ in 0..20 {
+        snow.update_with_windows(0.05, &mut scene);
+    }
+    assert!(particles(&scene).is_empty());
+}
+
 fn spills(windows: &[Window], x: f32) -> Vec<f32> {
     let mut scene = WindowDrifts::new(120, 60);
     scene.sync(windows);

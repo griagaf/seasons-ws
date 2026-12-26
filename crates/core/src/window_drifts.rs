@@ -3,6 +3,38 @@ use std::ops::Range;
 use crate::{Drift, Sprite, Window};
 
 const MAX_SPILLS: usize = 64;
+
+struct Spill {
+    sprite: Sprite,
+    velocity: [f32; 2],
+}
+
+impl Spill {
+    fn new([x, y]: [f32; 2], impact: f32, variation: f32) -> Self {
+        let outward = (x - impact).signum();
+        let radius = 1.4 + variation;
+        Self {
+            sprite: Sprite {
+                x,
+                y,
+                radii: [radius; 2],
+                opacity: 0.75,
+                profile: None,
+                inverted: false,
+            },
+            velocity: [outward * (12.0 + 14.0 * variation), 4.0 + 9.0 * variation],
+        }
+    }
+
+    fn advance(&mut self, dt: f32) -> bool {
+        self.velocity[1] += 130.0 * dt;
+        self.sprite.x += self.velocity[0] * dt;
+        self.sprite.y += self.velocity[1] * dt;
+        self.sprite.opacity -= dt;
+        self.sprite.opacity > 0.0
+    }
+}
+
 struct WindowDrift {
     id: usize,
     drift: Drift,
@@ -13,7 +45,7 @@ struct WindowDrift {
 pub struct WindowDrifts {
     size: [i32; 2],
     profiles: Vec<WindowDrift>,
-    spills: Vec<Sprite>,
+    spills: Vec<Spill>,
 }
 
 impl WindowDrifts {
@@ -73,11 +105,14 @@ impl WindowDrifts {
                 profile.drift.emit_segment(segment.clone(), out);
             }
         }
-        out.extend_from_slice(&self.spills);
+        out.extend(self.spills.iter().map(|spill| spill.sprite));
     }
 
     pub(super) fn smooth(&mut self, dt: f32) {
-        self.spills.clear();
+        if !dt.is_finite() || dt <= 0.0 {
+            return;
+        }
+        self.spills.retain_mut(|spill| spill.advance(dt));
         for profile in &mut self.profiles {
             if !profile.exposed.is_empty() {
                 profile.drift.smooth(dt);
@@ -109,14 +144,8 @@ impl WindowDrifts {
             && let Some((origin, y)) = drift.overflow(x, span)
             && profile.free[usize::from(origin > x)]
         {
-            self.spills.push(Sprite {
-                x: origin,
-                y,
-                radii: [1.8; 2],
-                opacity: 0.75,
-                profile: None,
-                inverted: false,
-            });
+            let variation = (x + self.spills.len() as f32 * 0.618).fract();
+            self.spills.push(Spill::new([origin, y], x, variation));
         }
         true
     }
