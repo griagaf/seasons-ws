@@ -52,7 +52,7 @@ impl Snow {
 
     pub fn update_with_windows(&mut self, dt: f32, windows: &mut WindowDrifts) {
         self.advance(dt, |from, to| windows.settle(from, to));
-        windows.smooth(dt);
+        windows.drifts.smooth(&windows.world, dt);
     }
 
     fn advance(&mut self, dt: f32, mut settle: impl FnMut([f32; 2], [f32; 2]) -> bool) {

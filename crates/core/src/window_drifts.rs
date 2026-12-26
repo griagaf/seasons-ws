@@ -39,31 +39,54 @@ struct WindowDrift {
 }
 
 pub struct WindowDrifts {
-    world: World,
-    profiles: Vec<WindowDrift>,
-    spills: Vec<Spill>,
+    pub(super) world: World,
+    pub(super) drifts: Profiles,
 }
 
 impl WindowDrifts {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             world: World::new(width, height),
+            drifts: Profiles::new(),
+        }
+    }
+
+    pub fn sync(&mut self, windows: &[Window]) {
+        self.world.sync(windows.iter().copied());
+        self.drifts.sync(&self.world);
+    }
+
+    pub fn emit(&self, out: &mut Vec<Sprite>) {
+        self.drifts.emit(&self.world, out);
+    }
+
+    pub fn settle(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
+        self.drifts.settle(&self.world, from, to)
+    }
+}
+
+pub(super) struct Profiles {
+    profiles: Vec<WindowDrift>,
+    spills: Vec<Spill>,
+}
+
+impl Profiles {
+    pub fn new() -> Self {
+        Self {
             profiles: Vec::new(),
             spills: Vec::with_capacity(MAX_SPILLS),
         }
     }
 
-    /// Updates profiles from a front-to-back snapshot in overlay-local physical pixels.
-    pub fn sync(&mut self, windows: &[Window]) {
-        self.world.sync(windows.iter().copied());
-        for (used, edge) in self.world.edges().iter().enumerate() {
+    pub fn sync(&mut self, world: &World) {
+        for (used, edge) in world.edges().iter().enumerate() {
             let window = edge.window;
             if let Some(position) = self.profiles[used..].iter().position(|p| p.id == window.id) {
                 self.profiles.swap(used, used + position);
             } else {
                 self.profiles.push(WindowDrift {
                     id: window.id,
-                    drift: Drift::new(self.world.size()[0]),
+                    drift: Drift::new(world.size()[0]),
                 });
                 let last = self.profiles.len() - 1;
                 self.profiles.swap(used, last);
@@ -73,11 +96,11 @@ impl WindowDrifts {
             profile.drift.corner = window.corner;
             profile.drift.phase = (window.id % 997) as f32;
         }
-        self.profiles.truncate(self.world.edges().len());
+        self.profiles.truncate(world.edges().len());
     }
 
-    pub fn emit(&self, out: &mut Vec<Sprite>) {
-        for (profile, edge) in self.profiles.iter().zip(self.world.edges()).rev() {
+    pub fn emit(&self, world: &World, out: &mut Vec<Sprite>) {
+        for (profile, edge) in self.profiles.iter().zip(world.edges()).rev() {
             for segment in &edge.exposed {
                 profile.drift.emit_segment(segment.clone(), out);
             }
@@ -85,12 +108,12 @@ impl WindowDrifts {
         out.extend(self.spills.iter().map(|spill| spill.sprite));
     }
 
-    pub(super) fn smooth(&mut self, dt: f32) {
+    pub(super) fn smooth(&mut self, world: &World, dt: f32) {
         if !dt.is_finite() || dt <= 0.0 {
             return;
         }
         self.spills.retain_mut(|spill| spill.advance(dt));
-        for (profile, edge) in self.profiles.iter_mut().zip(self.world.edges()) {
+        for (profile, edge) in self.profiles.iter_mut().zip(world.edges()) {
             if !edge.exposed.is_empty() {
                 profile.drift.smooth(dt);
             }
@@ -98,11 +121,11 @@ impl WindowDrifts {
     }
 
     /// Deposits at the first exposed crossing. Returns true if the flake should respawn.
-    pub fn settle(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
+    pub fn settle(&mut self, world: &World, from: [f32; 2], to: [f32; 2]) -> bool {
         let contact = self
             .profiles
             .iter_mut()
-            .zip(self.world.edges())
+            .zip(world.edges())
             .filter_map(|(profile, edge)| {
                 let (fraction, x) = profile.drift.crossing(from, to)?;
                 let span = edge.segment_at(x)?;
