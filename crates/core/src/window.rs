@@ -11,6 +11,7 @@ pub struct Rect {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Window {
     pub id: usize,
+    pub corner: i32,
     pub bounds: Rect,
 }
 
@@ -25,10 +26,18 @@ impl Rect {
 }
 
 impl Window {
+    /// Physical support before monitor clipping or occlusion.
+    pub fn support(self) -> Range<i32> {
+        let inset = self.corner.max(0);
+        self.bounds.left.saturating_add(inset)..self.bounds.right.saturating_sub(inset)
+    }
+
     /// Replaces the output with visible intervals. All rectangles are overlay-local pixels.
     pub fn exposed_top(self, size: [i32; 2], front: &[Self], out: &mut Vec<Range<i32>>) {
         out.clear();
-        let edge = self.bounds.top_edge(size);
+        let support = self.support();
+        let clip = self.bounds.top_edge(size);
+        let edge = support.start.max(clip.start)..support.end.min(clip.end);
         if edge.is_empty() {
             return;
         }

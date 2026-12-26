@@ -1,14 +1,150 @@
 use seasons_core::{Rect, Snow, Window, WindowDrifts};
 
+#[test]
+fn loose_snow_falls_outward_then_fades_away() {
+    let mut scene = WindowDrifts::new(120, 100000);
+    scene.sync(&[window(1, [10, 15, 110, 40])]);
+    for _ in 0..20 {
+        scene.settle([11.0, 14.0], [11.0, 16.0]);
+    }
+    let particles = |scene: &WindowDrifts| {
+        let mut sprites = Vec::new();
+        scene.emit(&mut sprites);
+        sprites.retain(|s| s.profile.is_none());
+        sprites
+    };
+    let mut snow = Snow::new(120, 100000);
+    let initial = particles(&scene);
+    assert!(!initial.is_empty());
+    for dt in [0.0, -0.1, f32::NAN] {
+        snow.update_with_windows(dt, &mut scene);
+        assert_eq!(particles(&scene), initial);
+    }
+    snow.update_with_windows(0.05, &mut scene);
+    let falling = particles(&scene);
+    assert!(falling[0].x < initial[0].x && falling[0].y > initial[0].y);
+    for _ in 0..20 {
+        snow.update_with_windows(0.05, &mut scene);
+    }
+    assert!(particles(&scene).is_empty());
+}
+
+fn spills(windows: &[Window], x: f32) -> Vec<f32> {
+    let mut scene = WindowDrifts::new(120, 60);
+    scene.sync(windows);
+    for _ in 0..20 {
+        scene.settle([x, 14.0], [x, 16.0]);
+    }
+    let mut sprites = Vec::new();
+    scene.emit(&mut sprites);
+    sprites
+        .iter()
+        .filter(|s| s.profile.is_none())
+        .map(|s| s.x)
+        .collect()
+}
+
+#[test]
+fn only_exposed_physical_ends_shed_excess_snow() {
+    let back = window(1, [10, 15, 110, 40]);
+    let narrow_cover = window(2, [13, 5, 15, 40]);
+    assert!(spills(&[narrow_cover, back], 15.5).is_empty());
+    assert!(spills(&[back], 11.0).iter().any(|&x| x < 10.0));
+    assert!(spills(&[back], 109.0).iter().any(|&x| x >= 110.0));
+    assert!(spills(&[back], 60.0).is_empty());
+    let spanning = window(1, [-30, 15, 150, 40]);
+    for x in [1.0, 119.0] {
+        assert!(spills(&[spanning], x).is_empty());
+    }
+    for right in [10, 11, 50] {
+        let front = window(2, [0, 5, right, 40]);
+        assert!(spills(&[front, back], right as f32 + 0.5).is_empty());
+    }
+}
+
+fn filled(window: Window) -> WindowDrifts {
+    let mut scene = WindowDrifts::new(120, 60);
+    scene.sync(&[window]);
+    for x in (0..120).cycle().take(1200) {
+        scene.settle([x as f32, 14.0], [x as f32, 16.0]);
+    }
+    scene
+}
+
+#[test]
+fn rounded_support_tapers_on_both_sides_including_a_partial_cell() {
+    let mut source = window(1, [5, 15, 115, 40]);
+    let mut straight = Vec::new();
+    filled(source).emit(&mut straight);
+    straight.retain(|s| s.profile.is_some());
+    assert!(
+        straight
+            .iter()
+            .all(|s| s.profile.expect("profile")[0] > 5.0)
+    );
+    source.corner = 8;
+    let mut rounded = Vec::new();
+    filled(source).emit(&mut rounded);
+    rounded.retain(|s| s.profile.is_some());
+    let crest: Vec<_> = rounded
+        .iter()
+        .map(|s| s.profile.expect("profile"))
+        .collect();
+    assert_eq!(rounded[0].x - rounded[0].radii[0], 13.0);
+    let last = rounded.last().expect("right corner");
+    assert_eq!(last.x + last.radii[0], 107.0);
+    assert!(crest[0][0] == 0.0 && crest[0][1] > 0.0 && crest[0][1] < crest[1][1]);
+    let [prev, end] = crest.last_chunk().expect("two cells");
+    assert!(end[1] == 0.0 && end[0] > 0.0 && end[0] < prev[0]);
+}
+
+#[test]
+fn screen_and_occluder_clip_without_tapering_snow() {
+    let mut back = window(1, [-45, 15, 160, 40]);
+    back.corner = 8;
+    let mut scene = filled(back);
+    let mut full = Vec::new();
+    scene.emit(&mut full);
+    scene.sync(&[window(2, [41, 5, 83, 40]), back]);
+    let mut cut = Vec::new();
+    scene.emit(&mut cut);
+    assert!(!cut.is_empty());
+    for cell in cut {
+        assert!(cell.x + cell.radii[0] <= 41.0 || cell.x - cell.radii[0] >= 83.0);
+        assert!(cell.profile.expect("profile").iter().all(|&h| h > 5.0));
+    }
+    scene.sync(&[back]);
+    let mut restored = Vec::new();
+    scene.emit(&mut restored);
+    assert_eq!(restored, full);
+}
+
 fn window(id: usize, [left, top, right, bottom]: [i32; 4]) -> Window {
     Window {
         id,
+        corner: 0,
         bounds: Rect {
             left,
             top,
             right,
             bottom,
         },
+    }
+}
+
+#[test]
+fn rounded_support_ends_at_physical_corners_only() {
+    let mut source = window(1, [-20, 10, 90, 40]);
+    source.corner = 8;
+    assert_eq!(source.support(), -12..82);
+    let mut visible = Vec::new();
+    source.exposed_top([100, 60], &[], &mut visible);
+    assert_eq!(visible.as_slice(), std::slice::from_ref(&(0..82)));
+    for width in [15, 16, 17] {
+        source.bounds.left = 5;
+        source.bounds.right = 5 + width;
+        source.exposed_top([100, 60], &[], &mut visible);
+        assert_eq!(visible.is_empty(), width <= 16);
     }
 }
 

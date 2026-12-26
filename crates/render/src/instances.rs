@@ -20,6 +20,7 @@ mod tests;
 struct Instance {
     bounds: [f32; 4],
     opacity: f32,
+    profile: [f32; 2],
 }
 
 const MAX_CAPACITY: usize = u32::MAX as usize / size_of::<Instance>();
@@ -104,7 +105,13 @@ impl InstanceBuffer {
                     sprite.radii[0] * scale_x,
                     sprite.radii[1] * scale_y,
                 ],
-                opacity: sprite.opacity,
+                // Negative opacity encodes a strip anchored to the viewport ceiling.
+                opacity: if sprite.inverted {
+                    -sprite.opacity
+                } else {
+                    sprite.opacity
+                },
+                profile: sprite.profile.unwrap_or([-1.0; 2]),
             };
             // SAFETY: The live mapping is aligned and holds capacity instances; index is in bounds.
             unsafe { destination.add(index).write(instance) };

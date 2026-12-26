@@ -9,6 +9,9 @@ const DEPOSIT_HEIGHT: f32 = 1.6;
 pub struct Drift {
     width: u32,
     edge: Range<u32>,
+    support: Range<i32>,
+    pub(super) corner: i32,
+    pub(super) phase: f32,
     y: f32,
     heights: Vec<f32>,
 }
@@ -18,6 +21,9 @@ impl Drift {
         Self {
             width,
             edge: 0..0,
+            support: 0..0,
+            corner: 0,
+            phase: 0.0,
             y: 0.0,
             heights: vec![0.0; width.div_ceil(CELL_WIDTH) as usize],
         }
@@ -31,6 +37,7 @@ impl Drift {
             self.clear();
         }
         self.edge = start..end;
+        self.support = x;
         self.y = y as f32;
     }
 
@@ -60,6 +67,20 @@ impl Drift {
         self.edge.len() == self.width as usize
     }
 
+    pub(super) fn overflow(&self, x: f32, span: Range<i32>) -> Option<(f32, f32)> {
+        let index = (x as u32).checked_sub(self.edge.start)? / CELL_WIDTH;
+        let left = x - self.support.start as f32;
+        let right = self.support.end as f32 - x;
+        if *self.heights().get(index as usize)? < MAX_HEIGHT || left.min(right) > CELL_WIDTH as f32
+        {
+            return None;
+        }
+        if left <= right {
+            return (span.start == self.support.start).then_some((span.start as f32 - 1.0, self.y));
+        }
+        (span.end == self.support.end).then_some((span.end as f32 + 1.0, self.y))
+    }
+
     pub fn emit(&self, out: &mut Vec<Sprite>) {
         self.emit_span(self.edge.clone(), out);
     }
@@ -79,21 +100,57 @@ impl Drift {
         let start = span.start as f32;
         let end = span.end as f32;
         for (offset, &height) in self.heights()[first..end_cell].iter().enumerate() {
-            if height < 0.25 {
+            if height == 0.0 {
                 continue;
             }
-            let cell = self.edge.start + (first + offset) as u32 * CELL_WIDTH;
-            let left = cell as f32;
-            let right = (left + CELL_WIDTH as f32).min(end);
-            let x = (left.max(start) + right) * 0.5;
-            let radius_x = (CELL_WIDTH as f32 * 1.4).min(x - start).min(end - x);
-            let radius_y = (height + 1.0) * 0.5;
+            let index = first + offset;
+            let cell = self.edge.start + index as u32 * CELL_WIDTH;
+            let limit = (cell + CELL_WIDTH).min(self.edge.end) as f32;
+            let left = (cell as f32).max(start);
+            let right = limit.min(end);
+            let lo = self.crest(index);
+            let hi = self.crest(index + 1);
+            let sample = |x: f32| {
+                if x == limit {
+                    hi
+                } else {
+                    lo + (hi - lo) * ((x - cell as f32) / (limit - cell as f32))
+                }
+            };
+            let profile = [sample(left), sample(right)];
+            let height = profile[0].max(profile[1]);
+            let radius_y = height * 0.5;
             out.push(Sprite {
-                x,
-                y: (self.y - height).max(0.0) + radius_y,
-                radii: [radius_x, radius_y],
-                opacity: (0.25 + height * 0.12).min(0.82),
+                x: (left + right) * 0.5,
+                y: self.y.max(height) - radius_y,
+                radii: [(right - left) * 0.5, radius_y],
+                opacity: 0.85,
+                profile: Some(profile),
+                inverted: self.y == 0.0,
             });
+        }
+    }
+
+    fn crest(&self, index: usize) -> f32 {
+        let heights = self.heights();
+        let left = heights[index.saturating_sub(1)];
+        let right = heights[index.min(heights.len() - 1)];
+        let phase = index as f32 + self.phase;
+        let swell = 0.81
+            + 0.10 * (phase * 0.37).sin()
+            + 0.06 * (phase * 0.79 + 1.8).sin()
+            + 0.03 * (phase * 1.15).sin();
+        let mut height = (left + right) * 0.5 * swell;
+        if self.corner > 0 {
+            let x = (self.edge.start + index as u32 * CELL_WIDTH).min(self.edge.end) as f32;
+            let inset = (x - self.support.start as f32).min(self.support.end as f32 - x);
+            let taper = (inset / 20.0).clamp(0.0, 1.0);
+            height *= taper * taper * (3.0 - 2.0 * taper);
+        }
+        if self.y > 0.0 {
+            height.min(self.y)
+        } else {
+            height
         }
     }
 

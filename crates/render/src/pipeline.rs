@@ -9,7 +9,9 @@ use windows::{
                 D3D11_INPUT_PER_INSTANCE_DATA, D3D11_RENDER_TARGET_BLEND_DESC, D3D11_VIEWPORT,
                 ID3D11BlendState, ID3D11Device, ID3D11DeviceContext,
             },
-            Dxgi::Common::{DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32G32B32A32_FLOAT},
+            Dxgi::Common::{
+                DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32G32_FLOAT, DXGI_FORMAT_R32G32B32A32_FLOAT,
+            },
         },
     },
     core::{Error, Result, s},
@@ -56,7 +58,7 @@ pub fn bind(
     Ok(())
 }
 
-fn layout_elements() -> [D3D11_INPUT_ELEMENT_DESC; 2] {
+fn layout_elements() -> [D3D11_INPUT_ELEMENT_DESC; 3] {
     [
         D3D11_INPUT_ELEMENT_DESC {
             SemanticName: s!("BOUNDS"),
@@ -69,6 +71,14 @@ fn layout_elements() -> [D3D11_INPUT_ELEMENT_DESC; 2] {
             SemanticName: s!("OPACITY"),
             Format: DXGI_FORMAT_R32_FLOAT,
             AlignedByteOffset: 16,
+            InputSlotClass: D3D11_INPUT_PER_INSTANCE_DATA,
+            InstanceDataStepRate: 1,
+            ..Default::default()
+        },
+        D3D11_INPUT_ELEMENT_DESC {
+            SemanticName: s!("PROFILE"),
+            Format: DXGI_FORMAT_R32G32_FLOAT,
+            AlignedByteOffset: 20,
             InputSlotClass: D3D11_INPUT_PER_INSTANCE_DATA,
             InstanceDataStepRate: 1,
             ..Default::default()
