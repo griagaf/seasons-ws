@@ -127,6 +127,7 @@ impl Drift {
                 opacity: 0.85,
                 profile: Some(profile),
                 inverted: self.y == 0.0,
+                ..Sprite::default()
             });
         }
     }

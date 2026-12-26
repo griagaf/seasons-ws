@@ -20,7 +20,7 @@ impl Spill {
                 radii: [radius; 2],
                 opacity: 0.75,
                 profile: None,
-                inverted: false,
+                ..Sprite::default()
             },
             velocity: [outward * (12.0 + 14.0 * variation), 4.0 + 9.0 * variation],
         }

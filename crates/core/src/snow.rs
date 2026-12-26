@@ -1,17 +1,6 @@
-use crate::{Drift, WindowDrifts};
+use crate::{Drift, Sprite, WindowDrifts};
 
 const PARTICLE_COUNT: usize = 1000;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sprite {
-    pub x: f32,
-    pub y: f32,
-    pub radii: [f32; 2],
-    pub opacity: f32,
-    /// Crest heights in pixels above the lower left and right corners, or None for a flake.
-    pub profile: Option<[f32; 2]>,
-    pub inverted: bool,
-}
 
 pub struct Snow {
     sprites: [Sprite; PARTICLE_COUNT],
@@ -38,7 +27,7 @@ impl Snow {
                 radii: [radius * (0.8 + 0.4 * unit_sample(&mut seed)); 2],
                 opacity: opacity * (0.82 + 0.18 * unit_sample(&mut seed)),
                 profile: None,
-                inverted: false,
+                ..Sprite::default()
             }
         });
         Self {
