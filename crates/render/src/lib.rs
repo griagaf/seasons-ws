@@ -7,6 +7,8 @@ mod pipeline;
 mod shader;
 mod target;
 
+pub use windows::core::Error as RenderError;
+
 use seasons_core::Sprite;
 use seasons_platform::Overlay;
 use windows::{
