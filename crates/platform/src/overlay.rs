@@ -1,4 +1,4 @@
-use std::{error, fmt, mem, time::Duration};
+use std::{error, fmt, time::Duration};
 
 use crate::{WindowBounds, window_snapshot::WindowScan};
 
@@ -7,7 +7,6 @@ use windows::{
         Foundation::{
             COLORREF, E_INVALIDARG, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
         },
-        Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint},
         System::LibraryLoader::GetModuleHandleW,
         UI::{
             HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext},
@@ -28,6 +27,7 @@ use windows::{
 };
 
 mod messages;
+mod monitors;
 
 const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 const EXIT_HOTKEY_ID: i32 = 1;
@@ -98,7 +98,10 @@ pub fn with_overlay<E: From<OverlayError>>(
             source,
         },
     )?;
-    let bounds = primary_monitor_bounds()?;
+    let bounds = monitors::enumerate()?
+        .into_iter()
+        .find(|r| r.left == 0 && r.top == 0)
+        .ok_or_else(monitors::unavailable)?;
     let size = monitor_size(bounds)?;
     let class = WindowClass::register()?;
     let origin = POINT {
@@ -125,23 +128,6 @@ fn monitor_size(bounds: RECT) -> Result<[i32; 2], OverlayError> {
             source: WinError::from_hresult(E_INVALIDARG),
         }),
     }
-}
-
-fn primary_monitor_bounds() -> Result<RECT, OverlayError> {
-    // SAFETY: An origin point selects the primary monitor, with a primary fallback.
-    let monitor = unsafe { MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY) };
-    let mut info = MONITORINFO {
-        cbSize: mem::size_of::<MONITORINFO>() as u32,
-        ..Default::default()
-    };
-    // SAFETY: info is writable and advertises the size of MONITORINFO.
-    unsafe { GetMonitorInfoW(monitor, &mut info) }
-        .ok()
-        .map_err(|source| OverlayError {
-            operation: "GetMonitorInfoW (primary monitor)",
-            source,
-        })?;
-    Ok(info.rcMonitor)
 }
 
 struct WindowClass(HINSTANCE);
