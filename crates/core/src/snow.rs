@@ -8,6 +8,8 @@ pub struct Sprite {
     pub y: f32,
     pub radii: [f32; 2],
     pub opacity: f32,
+    /// Crest heights in pixels above the lower left and right corners, or None for a flake.
+    pub profile: Option<[f32; 2]>,
 }
 
 pub struct Snow {
@@ -34,6 +36,7 @@ impl Snow {
                 y: unit_sample(&mut seed) * height,
                 radii: [radius * (0.8 + 0.4 * unit_sample(&mut seed)); 2],
                 opacity: opacity * (0.82 + 0.18 * unit_sample(&mut seed)),
+                profile: None,
             }
         });
         Self {

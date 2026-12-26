@@ -1,6 +1,24 @@
 use seasons_core::Drift;
 
 #[test]
+fn saturated_cells_tile_the_frame_including_the_partial_end() {
+    let mut drift = Drift::new(30);
+    drift.set_edge(3..22, 25);
+    for x in (3..22).cycle().take(190) {
+        assert!(drift.deposit(x as f32));
+    }
+    let mut sprites = Vec::new();
+    drift.emit(&mut sprites);
+    let mut left = 3.0;
+    for sprite in sprites {
+        assert!(sprite.profile.is_some() && sprite.y + sprite.radii[1] == 25.0);
+        assert_eq!(sprite.x - sprite.radii[0], left);
+        left = sprite.x + sprite.radii[0];
+    }
+    assert_eq!(left, 22.0);
+}
+
+#[test]
 fn clipping_keeps_partial_cells_and_never_draws_under_the_cover() {
     let mut drift = Drift::new(20);
     drift.set_edge(0..20, 10);

@@ -83,16 +83,15 @@ impl Drift {
                 continue;
             }
             let cell = self.edge.start + (first + offset) as u32 * CELL_WIDTH;
-            let left = cell as f32;
-            let right = (left + CELL_WIDTH as f32).min(end);
-            let x = (left.max(start) + right) * 0.5;
-            let radius_x = (CELL_WIDTH as f32 * 1.4).min(x - start).min(end - x);
-            let radius_y = (height + 1.0) * 0.5;
+            let left = (cell as f32).max(start);
+            let right = (cell as f32 + CELL_WIDTH as f32).min(end);
+            let radius_y = height * 0.5;
             out.push(Sprite {
-                x,
-                y: (self.y - height).max(0.0) + radius_y,
-                radii: [radius_x, radius_y],
-                opacity: (0.25 + height * 0.12).min(0.82),
+                x: (left + right) * 0.5,
+                y: self.y.max(height) - radius_y,
+                radii: [(right - left) * 0.5, radius_y],
+                opacity: 0.85,
+                profile: Some([height; 2]),
             });
         }
     }
