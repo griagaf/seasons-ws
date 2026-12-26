@@ -20,7 +20,32 @@ mod tests;
 struct Instance {
     bounds: [f32; 4],
     opacity: f32,
-    profile: [f32; 2],
+    shape: [f32; 2],
+    material: [u8; 4],
+}
+
+impl Instance {
+    fn pack(sprite: &Sprite, [scale_x, scale_y]: [f32; 2]) -> Self {
+        let [red, green, blue] = sprite.tint;
+        Self {
+            bounds: [
+                sprite.x * scale_x - 1.0,
+                1.0 - sprite.y * scale_y,
+                sprite.radii[0] * scale_x,
+                sprite.radii[1] * scale_y,
+            ],
+            // Negative opacity encodes a strip anchored to the viewport ceiling.
+            opacity: if sprite.inverted {
+                -sprite.opacity
+            } else {
+                sprite.opacity
+            },
+            shape: sprite
+                .profile
+                .unwrap_or([sprite.rotation, -scale_x / scale_y]),
+            material: [red, green, blue, sprite.region as u8],
+        }
+    }
 }
 
 const MAX_CAPACITY: usize = u32::MAX as usize / size_of::<Instance>();
@@ -98,21 +123,7 @@ impl InstanceBuffer {
         };
         let destination = mapped.pData.cast::<Instance>();
         for (index, sprite) in sprites.iter().enumerate() {
-            let instance = Instance {
-                bounds: [
-                    sprite.x * scale_x - 1.0,
-                    1.0 - sprite.y * scale_y,
-                    sprite.radii[0] * scale_x,
-                    sprite.radii[1] * scale_y,
-                ],
-                // Negative opacity encodes a strip anchored to the viewport ceiling.
-                opacity: if sprite.inverted {
-                    -sprite.opacity
-                } else {
-                    sprite.opacity
-                },
-                profile: sprite.profile.unwrap_or([-1.0; 2]),
-            };
+            let instance = Instance::pack(sprite, [scale_x, scale_y]);
             // SAFETY: The live mapping is aligned and holds capacity instances; index is in bounds.
             unsafe { destination.add(index).write(instance) };
         }
