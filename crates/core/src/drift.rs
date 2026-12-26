@@ -9,6 +9,9 @@ const DEPOSIT_HEIGHT: f32 = 1.6;
 pub struct Drift {
     width: u32,
     edge: Range<u32>,
+    pub(super) support: Range<i32>,
+    pub(super) corner: i32,
+    pub(super) phase: f32,
     y: f32,
     heights: Vec<f32>,
 }
@@ -18,6 +21,9 @@ impl Drift {
         Self {
             width,
             edge: 0..0,
+            support: 0..0,
+            corner: 0,
+            phase: 0.0,
             y: 0.0,
             heights: vec![0.0; width.div_ceil(CELL_WIDTH) as usize],
         }
@@ -31,6 +37,7 @@ impl Drift {
             self.clear();
         }
         self.edge = start..end;
+        self.support = x;
         self.y = y as f32;
     }
 
@@ -79,7 +86,7 @@ impl Drift {
         let start = span.start as f32;
         let end = span.end as f32;
         for (offset, &height) in self.heights()[first..end_cell].iter().enumerate() {
-            if height < 0.25 {
+            if height == 0.0 {
                 continue;
             }
             let index = first + offset;
@@ -114,12 +121,18 @@ impl Drift {
         let heights = self.heights();
         let left = heights[index.saturating_sub(1)];
         let right = heights[index.min(heights.len() - 1)];
-        let phase = index as f32;
+        let phase = index as f32 + self.phase;
         let swell = 0.81
             + 0.10 * (phase * 0.37).sin()
             + 0.06 * (phase * 0.79 + 1.8).sin()
             + 0.03 * (phase * 1.15).sin();
-        let height = (left + right) * 0.5 * swell;
+        let mut height = (left + right) * 0.5 * swell;
+        if self.corner > 0 {
+            let x = (self.edge.start + index as u32 * CELL_WIDTH).min(self.edge.end) as f32;
+            let inset = (x - self.support.start as f32).min(self.support.end as f32 - x);
+            let taper = (inset / 20.0).clamp(0.0, 1.0);
+            height *= taper * taper * (3.0 - 2.0 * taper);
+        }
         if self.y > 0.0 {
             height.min(self.y)
         } else {

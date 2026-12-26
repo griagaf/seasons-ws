@@ -28,8 +28,9 @@ impl WindowDrifts {
     pub fn sync(&mut self, windows: &[Window]) {
         let mut used = 0;
         for (index, window) in windows.iter().enumerate() {
-            let edge = window.bounds.top_edge(self.size);
-            if edge.is_empty() {
+            let support = window.support();
+            let clip = window.bounds.top_edge(self.size);
+            if support.start.max(clip.start) >= support.end.min(clip.end) {
                 continue;
             }
             if let Some(position) = self.profiles[used..].iter().position(|p| p.id == window.id) {
@@ -44,7 +45,9 @@ impl WindowDrifts {
                 self.profiles.swap(used, last);
             }
             let profile = &mut self.profiles[used];
-            profile.drift.set_edge(edge, window.bounds.top);
+            profile.drift.set_edge(support, window.bounds.top);
+            profile.drift.corner = window.corner;
+            profile.drift.phase = (window.id % 997) as f32;
             window.exposed_top(self.size, &windows[..index], &mut profile.exposed);
             used += 1;
         }

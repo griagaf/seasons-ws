@@ -1,5 +1,60 @@
 use seasons_core::{Rect, Snow, Window, WindowDrifts};
 
+fn filled(window: Window) -> WindowDrifts {
+    let mut scene = WindowDrifts::new(120, 60);
+    scene.sync(&[window]);
+    for x in (0..120).cycle().take(1200) {
+        scene.settle([x as f32, 14.0], [x as f32, 16.0]);
+    }
+    scene
+}
+
+#[test]
+fn rounded_support_tapers_on_both_sides_including_a_partial_cell() {
+    let mut source = window(1, [5, 15, 115, 40]);
+    let mut straight = Vec::new();
+    filled(source).emit(&mut straight);
+    assert!(
+        straight
+            .iter()
+            .all(|s| s.profile.expect("profile")[0] > 5.0)
+    );
+    source.corner = 8;
+    let mut rounded = Vec::new();
+    filled(source).emit(&mut rounded);
+    let crest: Vec<_> = rounded
+        .iter()
+        .map(|s| s.profile.expect("profile"))
+        .collect();
+    assert_eq!(rounded[0].x - rounded[0].radii[0], 13.0);
+    let last = rounded.last().expect("right corner");
+    assert_eq!(last.x + last.radii[0], 107.0);
+    assert!(crest[0][0] == 0.0 && crest[0][1] > 0.0 && crest[0][1] < crest[1][1]);
+    let [prev, end] = crest.last_chunk().expect("two cells");
+    assert!(end[1] == 0.0 && end[0] > 0.0 && end[0] < prev[0]);
+}
+
+#[test]
+fn screen_and_occluder_clip_without_tapering_snow() {
+    let mut back = window(1, [-45, 15, 160, 40]);
+    back.corner = 8;
+    let mut scene = filled(back);
+    let mut full = Vec::new();
+    scene.emit(&mut full);
+    scene.sync(&[window(2, [41, 5, 83, 40]), back]);
+    let mut cut = Vec::new();
+    scene.emit(&mut cut);
+    assert!(!cut.is_empty());
+    for cell in cut {
+        assert!(cell.x + cell.radii[0] <= 41.0 || cell.x - cell.radii[0] >= 83.0);
+        assert!(cell.profile.expect("profile").iter().all(|&h| h > 5.0));
+    }
+    scene.sync(&[back]);
+    let mut restored = Vec::new();
+    scene.emit(&mut restored);
+    assert_eq!(restored, full);
+}
+
 fn window(id: usize, [left, top, right, bottom]: [i32; 4]) -> Window {
     Window {
         id,
