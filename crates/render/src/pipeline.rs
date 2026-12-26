@@ -10,7 +10,8 @@ use windows::{
                 ID3D11BlendState, ID3D11Device, ID3D11DeviceContext,
             },
             Dxgi::Common::{
-                DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32G32_FLOAT, DXGI_FORMAT_R32G32B32A32_FLOAT,
+                DXGI_FORMAT_R8G8B8A8_UINT, DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32G32_FLOAT,
+                DXGI_FORMAT_R32G32B32A32_FLOAT,
             },
         },
     },
@@ -58,7 +59,7 @@ pub fn bind(
     Ok(())
 }
 
-fn layout_elements() -> [D3D11_INPUT_ELEMENT_DESC; 3] {
+pub(super) fn layout_elements() -> [D3D11_INPUT_ELEMENT_DESC; 4] {
     [
         D3D11_INPUT_ELEMENT_DESC {
             SemanticName: s!("BOUNDS"),
@@ -76,9 +77,17 @@ fn layout_elements() -> [D3D11_INPUT_ELEMENT_DESC; 3] {
             ..Default::default()
         },
         D3D11_INPUT_ELEMENT_DESC {
-            SemanticName: s!("PROFILE"),
+            SemanticName: s!("SHAPE"),
             Format: DXGI_FORMAT_R32G32_FLOAT,
             AlignedByteOffset: 20,
+            InputSlotClass: D3D11_INPUT_PER_INSTANCE_DATA,
+            InstanceDataStepRate: 1,
+            ..Default::default()
+        },
+        D3D11_INPUT_ELEMENT_DESC {
+            SemanticName: s!("MATERIAL"),
+            Format: DXGI_FORMAT_R8G8B8A8_UINT,
+            AlignedByteOffset: 28,
             InputSlotClass: D3D11_INPUT_PER_INSTANCE_DATA,
             InstanceDataStepRate: 1,
             ..Default::default()

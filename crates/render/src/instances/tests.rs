@@ -16,3 +16,51 @@ fn bounds_geometric_growth_without_truncating_the_request() {
         MAX_CAPACITY + 1
     );
 }
+
+#[test]
+fn layout_matches_shader_input_and_preserves_strip_precision() {
+    use super::Instance;
+    use std::mem::{offset_of, size_of};
+    assert_eq!(size_of::<Instance>(), 32);
+    let offsets = crate::pipeline::layout_elements().map(|e| e.AlignedByteOffset as usize);
+    assert_eq!(
+        offsets,
+        [
+            offset_of!(Instance, bounds),
+            offset_of!(Instance, opacity),
+            offset_of!(Instance, shape),
+            offset_of!(Instance, material),
+        ]
+    );
+    let strip = seasons_core::Sprite {
+        profile: Some([0.0, 3.125]),
+        opacity: 0.85,
+        inverted: true,
+        ..Default::default()
+    };
+    let packed = Instance::pack(&strip, [0.1, 0.2]);
+    assert_eq!(packed.shape, [0.0, 3.125]);
+    assert_eq!(packed.opacity, -0.85);
+}
+
+#[test]
+fn atlas_layers_cover_exactly_the_available_indices() {
+    use seasons_core::{Region, Sprite};
+    let layers = [Region::Flake, Region::Drop, Region::Leaf, Region::Light];
+    assert_eq!(layers.len(), Region::COUNT);
+    for (index, region) in layers.into_iter().enumerate() {
+        let sprite = Sprite {
+            radii: [3.0, 7.0],
+            tint: [9, 17, 234],
+            rotation: -1.25,
+            opacity: 0.376,
+            region,
+            ..Default::default()
+        };
+        let packed = super::Instance::pack(&sprite, [0.25, 0.5]);
+        assert_eq!(packed.bounds, [-1.0, 1.0, 0.75, 3.5]);
+        assert_eq!(packed.material, [9, 17, 234, index as u8]);
+        assert_eq!(packed.shape, [-1.25, -0.5]);
+        assert_eq!(packed.opacity, sprite.opacity);
+    }
+}

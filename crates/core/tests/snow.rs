@@ -10,7 +10,7 @@ fn emits_a_thousand_sprites_into_the_callers_buffer() {
         radii: [0.0; 2],
         opacity: 0.0,
         profile: None,
-        inverted: false,
+        ..Sprite::default()
     };
     sprites.push(marker);
     let pointer = sprites.as_ptr();
