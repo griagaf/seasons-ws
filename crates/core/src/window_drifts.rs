@@ -2,15 +2,18 @@ use std::ops::Range;
 
 use crate::{Drift, Sprite, Window};
 
+const MAX_SPILLS: usize = 64;
 struct WindowDrift {
     id: usize,
     drift: Drift,
     exposed: Vec<Range<i32>>,
+    free: [bool; 2],
 }
 
 pub struct WindowDrifts {
     size: [i32; 2],
     profiles: Vec<WindowDrift>,
+    spills: Vec<Sprite>,
 }
 
 impl WindowDrifts {
@@ -21,6 +24,7 @@ impl WindowDrifts {
                 height.min(i32::MAX as u32) as i32,
             ],
             profiles: Vec::new(),
+            spills: Vec::with_capacity(MAX_SPILLS),
         }
     }
 
@@ -40,11 +44,20 @@ impl WindowDrifts {
                     id: window.id,
                     drift: Drift::new(self.size[0] as u32),
                     exposed: Vec::new(),
+                    free: [false; 2],
                 });
                 let last = self.profiles.len() - 1;
                 self.profiles.swap(used, last);
             }
             let profile = &mut self.profiles[used];
+            profile.free = [support.start, support.end].map(|end| {
+                (1..self.size[0]).contains(&end)
+                    && !windows[..index].iter().any(|front| {
+                        let rect = front.bounds;
+                        (rect.top..rect.bottom).contains(&window.bounds.top)
+                            && (rect.left..=rect.right).contains(&end)
+                    })
+            });
             profile.drift.set_edge(support, window.bounds.top);
             profile.drift.corner = window.corner;
             profile.drift.phase = (window.id % 997) as f32;
@@ -60,9 +73,11 @@ impl WindowDrifts {
                 profile.drift.emit_segment(segment.clone(), out);
             }
         }
+        out.extend_from_slice(&self.spills);
     }
 
     pub(super) fn smooth(&mut self, dt: f32) {
+        self.spills.clear();
         for profile in &mut self.profiles {
             if !profile.exposed.is_empty() {
                 profile.drift.smooth(dt);
@@ -72,16 +87,37 @@ impl WindowDrifts {
 
     /// Deposits at the first exposed crossing. Returns true if the flake should respawn.
     pub fn settle(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
-        self.profiles
+        let contact = self
+            .profiles
             .iter_mut()
             .filter_map(|profile| {
                 let (fraction, x) = profile.drift.crossing(from, to)?;
-                let visible = profile.exposed.iter().any(|span| {
+                let span = profile.exposed.iter().find(|span| {
                     (f64::from(span.start)..f64::from(span.end)).contains(&f64::from(x))
-                });
-                visible.then_some((fraction, x, &mut profile.drift))
+                })?;
+                Some((fraction, x, span.clone(), profile))
             })
-            .min_by(|left, right| left.0.total_cmp(&right.0))
-            .is_some_and(|(_, x, drift)| drift.deposit(x) && !drift.covers_width())
+            .min_by(|left, right| left.0.total_cmp(&right.0));
+        let Some((_, x, span, profile)) = contact else {
+            return false;
+        };
+        let drift = &mut profile.drift;
+        if !drift.deposit(x) || drift.covers_width() {
+            return false;
+        }
+        if self.spills.len() < MAX_SPILLS
+            && let Some((origin, y)) = drift.overflow(x, span)
+            && profile.free[usize::from(origin > x)]
+        {
+            self.spills.push(Sprite {
+                x: origin,
+                y,
+                radii: [1.8; 2],
+                opacity: 0.75,
+                profile: None,
+                inverted: false,
+            });
+        }
+        true
     }
 }

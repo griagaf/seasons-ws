@@ -9,7 +9,7 @@ const DEPOSIT_HEIGHT: f32 = 1.6;
 pub struct Drift {
     width: u32,
     edge: Range<u32>,
-    pub(super) support: Range<i32>,
+    support: Range<i32>,
     pub(super) corner: i32,
     pub(super) phase: f32,
     y: f32,
@@ -65,6 +65,20 @@ impl Drift {
 
     pub(super) fn covers_width(&self) -> bool {
         self.edge.len() == self.width as usize
+    }
+
+    pub(super) fn overflow(&self, x: f32, span: Range<i32>) -> Option<(f32, f32)> {
+        let index = (x as u32).checked_sub(self.edge.start)? / CELL_WIDTH;
+        let left = x - self.support.start as f32;
+        let right = self.support.end as f32 - x;
+        if *self.heights().get(index as usize)? < MAX_HEIGHT || left.min(right) > CELL_WIDTH as f32
+        {
+            return None;
+        }
+        if left <= right {
+            return (span.start == self.support.start).then_some((span.start as f32 - 1.0, self.y));
+        }
+        (span.end == self.support.end).then_some((span.end as f32 + 1.0, self.y))
     }
 
     pub fn emit(&self, out: &mut Vec<Sprite>) {

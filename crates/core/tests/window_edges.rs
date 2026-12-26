@@ -1,5 +1,38 @@
 use seasons_core::{Rect, Snow, Window, WindowDrifts};
 
+fn spills(windows: &[Window], x: f32) -> Vec<f32> {
+    let mut scene = WindowDrifts::new(120, 60);
+    scene.sync(windows);
+    for _ in 0..20 {
+        scene.settle([x, 14.0], [x, 16.0]);
+    }
+    let mut sprites = Vec::new();
+    scene.emit(&mut sprites);
+    sprites
+        .iter()
+        .filter(|s| s.profile.is_none())
+        .map(|s| s.x)
+        .collect()
+}
+
+#[test]
+fn only_exposed_physical_ends_shed_excess_snow() {
+    let back = window(1, [10, 15, 110, 40]);
+    let narrow_cover = window(2, [13, 5, 15, 40]);
+    assert!(spills(&[narrow_cover, back], 15.5).is_empty());
+    assert!(spills(&[back], 11.0).iter().any(|&x| x < 10.0));
+    assert!(spills(&[back], 109.0).iter().any(|&x| x >= 110.0));
+    assert!(spills(&[back], 60.0).is_empty());
+    let spanning = window(1, [-30, 15, 150, 40]);
+    for x in [1.0, 119.0] {
+        assert!(spills(&[spanning], x).is_empty());
+    }
+    for right in [10, 11, 50] {
+        let front = window(2, [0, 5, right, 40]);
+        assert!(spills(&[front, back], right as f32 + 0.5).is_empty());
+    }
+}
+
 fn filled(window: Window) -> WindowDrifts {
     let mut scene = WindowDrifts::new(120, 60);
     scene.sync(&[window]);
@@ -14,6 +47,7 @@ fn rounded_support_tapers_on_both_sides_including_a_partial_cell() {
     let mut source = window(1, [5, 15, 115, 40]);
     let mut straight = Vec::new();
     filled(source).emit(&mut straight);
+    straight.retain(|s| s.profile.is_some());
     assert!(
         straight
             .iter()
@@ -22,6 +56,7 @@ fn rounded_support_tapers_on_both_sides_including_a_partial_cell() {
     source.corner = 8;
     let mut rounded = Vec::new();
     filled(source).emit(&mut rounded);
+    rounded.retain(|s| s.profile.is_some());
     let crest: Vec<_> = rounded
         .iter()
         .map(|s| s.profile.expect("profile"))
