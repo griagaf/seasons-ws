@@ -1,6 +1,35 @@
 use std::time::Duration;
 
-use seasons_core::{Effect, Effects, Motion, Rect, Sprite, Window, World};
+use seasons_core::{Effect, Effects, Motion, Rect, Snow, Sprite, Window, World};
+
+#[test]
+fn uniform_translation_carries_the_drift_without_releasing_particles() {
+    let mut world = World::new(200, 200);
+    let mut snow = Snow::new(200, 200);
+    world.sync_at([window(1, 50, 80)], Duration::ZERO);
+    snow.on_windows(&world);
+    for _ in 0..15 {
+        Effect::update(&mut snow, 0.05, &world);
+    }
+    let mut expected = Vec::new();
+    Effect::emit(&snow, &world, &mut expected);
+    assert!(expected.iter().any(|s| s.profile.is_some()));
+
+    for step in 1..=8 {
+        let time = Duration::from_millis(step * 20);
+        world.sync_at([window(1, 50 + step as i32 * 4, 80)], time);
+        snow.on_windows(&world);
+        for sprite in &mut expected {
+            if sprite.profile.is_some() {
+                sprite.x += 4.0;
+            }
+        }
+        let mut actual = Vec::new();
+        Effect::emit(&snow, &world, &mut actual);
+        assert_eq!(actual.len(), expected.len());
+        assert!(actual == expected);
+    }
+}
 
 #[test]
 fn interval_velocities_are_compared_at_their_midpoints() {
