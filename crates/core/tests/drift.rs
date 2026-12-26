@@ -1,6 +1,49 @@
 use seasons_core::Drift;
 
 #[test]
+fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {
+    let mut drift = Drift::new(240);
+    drift.set_edge(0..240, 10);
+    for x in (0..240).step_by(6).cycle().take(400) {
+        assert!(drift.deposit(x as f32));
+    }
+    let mut full = Vec::new();
+    drift.emit(&mut full);
+    let mut repeated = Vec::new();
+    drift.emit(&mut repeated);
+    assert_eq!(full, repeated);
+    let heights: Vec<_> = full
+        .iter()
+        .map(|s| s.profile.expect("bank profile"))
+        .collect();
+    assert!(heights.windows(2).all(|pair| pair[0][1] == pair[1][0]));
+    assert!(heights.iter().flatten().all(|&h| h > 0.0 && h <= 14.0));
+    let mut distinct: Vec<_> = heights.iter().map(|pair| pair[0]).collect();
+    distinct.sort_by(f32::total_cmp);
+    distinct.dedup();
+    assert!(distinct.len() > 3);
+    for (sprite, [left, right]) in full.iter().zip(heights) {
+        let x = sprite.x as i32;
+        let mut clipped = Vec::new();
+        drift.emit_segment(x..x + 3, &mut clipped);
+        let [middle, end] = clipped[0].profile.expect("bank profile");
+        assert!((middle - (left + right) * 0.5).abs() < 0.0001 && end == right);
+    }
+    drift.set_edge(0..240, 0);
+    let mut top = Vec::new();
+    drift.emit(&mut top);
+    assert!(top.iter().all(|s| s.inverted));
+    assert!(full.iter().all(|s| !s.inverted));
+    assert!(top.iter().all(|s| s.y - s.radii[1] == 0.0));
+    let crest: Vec<_> = top
+        .iter()
+        .map(|s| s.profile.expect("bank profile"))
+        .collect();
+    assert!(crest.windows(2).all(|pair| pair[0][1] == pair[1][0]));
+    assert!(crest.iter().any(|pair| pair[0] != pair[1]));
+}
+
+#[test]
 fn saturated_cells_tile_the_frame_including_the_partial_end() {
     let mut drift = Drift::new(30);
     drift.set_edge(3..22, 25);

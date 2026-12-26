@@ -82,17 +82,48 @@ impl Drift {
             if height < 0.25 {
                 continue;
             }
-            let cell = self.edge.start + (first + offset) as u32 * CELL_WIDTH;
+            let index = first + offset;
+            let cell = self.edge.start + index as u32 * CELL_WIDTH;
+            let limit = (cell + CELL_WIDTH).min(self.edge.end) as f32;
             let left = (cell as f32).max(start);
-            let right = (cell as f32 + CELL_WIDTH as f32).min(end);
+            let right = limit.min(end);
+            let lo = self.crest(index);
+            let hi = self.crest(index + 1);
+            let sample = |x: f32| {
+                if x == limit {
+                    hi
+                } else {
+                    lo + (hi - lo) * ((x - cell as f32) / (limit - cell as f32))
+                }
+            };
+            let profile = [sample(left), sample(right)];
+            let height = profile[0].max(profile[1]);
             let radius_y = height * 0.5;
             out.push(Sprite {
                 x: (left + right) * 0.5,
                 y: self.y.max(height) - radius_y,
                 radii: [(right - left) * 0.5, radius_y],
                 opacity: 0.85,
-                profile: Some([height; 2]),
+                profile: Some(profile),
+                inverted: self.y == 0.0,
             });
+        }
+    }
+
+    fn crest(&self, index: usize) -> f32 {
+        let heights = self.heights();
+        let left = heights[index.saturating_sub(1)];
+        let right = heights[index.min(heights.len() - 1)];
+        let phase = index as f32;
+        let swell = 0.81
+            + 0.10 * (phase * 0.37).sin()
+            + 0.06 * (phase * 0.79 + 1.8).sin()
+            + 0.03 * (phase * 1.15).sin();
+        let height = (left + right) * 0.5 * swell;
+        if self.y > 0.0 {
+            height.min(self.y)
+        } else {
+            height
         }
     }
 

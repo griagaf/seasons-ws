@@ -16,7 +16,9 @@ Vertex vertex_main(uint vertex_id : SV_VertexID, float4 bounds : BOUNDS,
     Vertex output;
     output.position = float4(bounds.xy + offset, 0.0, 1.0);
     output.uv = corner;
-    output.opacity = opacity;
+    if (opacity < 0.0)
+        output.uv.y = 1.0 - corner.y;
+    output.opacity = abs(opacity);
     output.profile = profile;
     return output;
 }

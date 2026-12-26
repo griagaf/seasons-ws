@@ -105,7 +105,12 @@ impl InstanceBuffer {
                     sprite.radii[0] * scale_x,
                     sprite.radii[1] * scale_y,
                 ],
-                opacity: sprite.opacity,
+                // Negative opacity encodes a strip anchored to the viewport ceiling.
+                opacity: if sprite.inverted {
+                    -sprite.opacity
+                } else {
+                    sprite.opacity
+                },
                 profile: sprite.profile.unwrap_or([-1.0; 2]),
             };
             // SAFETY: The live mapping is aligned and holds capacity instances; index is in bounds.
