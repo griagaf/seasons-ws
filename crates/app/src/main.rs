@@ -8,7 +8,7 @@ mod snow_overlay;
 fn main() -> ExitCode {
     let mut args = env::args_os().skip(1);
     match (args.next(), args.next()) {
-        (None, None) => match seasons_platform::with_overlay(snow_overlay::run) {
+        (None, None) => match seasons_platform::with_overlays(snow_overlay::run) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 let _ = writeln!(io::stderr(), "Seasons: {error}");

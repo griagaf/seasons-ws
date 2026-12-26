@@ -1,13 +1,12 @@
-use std::{error, fmt, mem, time::Duration};
+use std::{error, fmt};
 
-use crate::{WindowBounds, window_snapshot::WindowScan};
+use crate::{WindowBounds, window_snapshot};
 
 use windows::{
     Win32::{
         Foundation::{
             COLORREF, E_INVALIDARG, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
         },
-        Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint},
         System::LibraryLoader::GetModuleHandleW,
         UI::{
             HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext},
@@ -17,10 +16,11 @@ use windows::{
             },
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, LWA_ALPHA,
-                PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-                SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowPos, UnregisterClassW,
-                WM_CLOSE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
-                WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+                PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+                SetLayeredWindowAttributes, SetWindowPos, UnregisterClassW, WM_CLOSE,
+                WM_DISPLAYCHANGE, WM_DPICHANGED, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+                WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+                WS_POPUP,
             },
         },
     },
@@ -28,6 +28,7 @@ use windows::{
 };
 
 mod messages;
+mod monitors;
 
 const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 const EXIT_HOTKEY_ID: i32 = 1;
@@ -67,29 +68,29 @@ impl Overlay<'_> {
         self.size
     }
 
-    /// Writes the snapshot in Z order. Returns false if the window set changed during traversal.
-    pub(crate) fn window_bounds(
-        &self,
-        scan: &mut WindowScan,
-        out: &mut Vec<WindowBounds>,
-    ) -> Result<bool, OverlayError> {
-        scan.collect(self.hwnd(), self.bounds, out)
-            .map_err(|source| OverlayError {
-                operation: "EnumWindows",
-                source,
-            })
-    }
-
-    /// Processes window messages during the wait. Returns false on an exit request.
-    pub fn wait(&self, timeout: Duration) -> Result<bool, OverlayError> {
-        messages::wait(self.hwnd(), timeout)
+    /// Converts intersecting desktop rectangles to local physical pixels in Z order.
+    pub fn local_windows<'a>(
+        &'a self,
+        snapshot: &'a [WindowBounds],
+    ) -> impl Iterator<Item = WindowBounds> + 'a {
+        snapshot
+            .iter()
+            .filter_map(|&bounds| window_snapshot::relative_bounds(bounds, self.bounds))
     }
 }
 
-/// Shows a composition window and runs the callback on its owning thread.
+pub use messages::wait;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum SessionEnd {
+    Exit,
+    DisplaysChanged,
+}
+
+/// Shows one composition window per monitor and runs the callback on its owning thread.
 /// Call once at process startup, before creating windows.
-pub fn with_overlay<E: From<OverlayError>>(
-    run: impl FnOnce(&Overlay<'_>) -> Result<(), E>,
+pub fn with_overlays<E: From<OverlayError>>(
+    mut run: impl FnMut(&[Overlay<'_>]) -> Result<SessionEnd, E>,
 ) -> Result<(), E> {
     // SAFETY: Sets the process default without dereferencing any pointers.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }.map_err(
@@ -98,21 +99,49 @@ pub fn with_overlay<E: From<OverlayError>>(
             source,
         },
     )?;
-    let bounds = primary_monitor_bounds()?;
-    let size = monitor_size(bounds)?;
     let class = WindowClass::register()?;
-    let origin = POINT {
-        x: bounds.left,
-        y: bounds.top,
-    };
-    let window = Window::create(&class, origin, size)?;
-    let _hotkey = ExitHotkey::register(&window)?;
-    window.show()?;
-    run(&Overlay {
-        window: &window,
-        size: size.map(|extent| extent as u32),
-        bounds,
-    })
+    let _hotkey = ExitHotkey::register()?;
+    loop {
+        let bounds = match monitors::enumerate() {
+            Ok(bounds) => bounds,
+            Err(_) => {
+                // A topology transition can briefly leave the desktop without a display.
+                if wait(std::time::Duration::from_millis(250))? == Some(SessionEnd::Exit) {
+                    return Ok(());
+                }
+                continue;
+            }
+        };
+        if session(&class, bounds, &mut run)? == SessionEnd::Exit {
+            return Ok(());
+        }
+    }
+}
+
+fn session<E: From<OverlayError>>(
+    class: &WindowClass,
+    bounds: Vec<RECT>,
+    run: &mut impl FnMut(&[Overlay<'_>]) -> Result<SessionEnd, E>,
+) -> Result<SessionEnd, E> {
+    let mut windows = Vec::with_capacity(bounds.len());
+    for &rect in &bounds {
+        let size = monitor_size(rect)?;
+        let origin = POINT {
+            x: rect.left,
+            y: rect.top,
+        };
+        windows.push((Window::create(class, origin, size)?, size));
+    }
+    let mut overlays = Vec::with_capacity(windows.len());
+    for ((window, size), bounds) in windows.iter().zip(bounds) {
+        window.show(bounds, *size)?;
+        overlays.push(Overlay {
+            window,
+            size: size.map(|extent| extent as u32),
+            bounds,
+        });
+    }
+    run(&overlays)
 }
 
 fn monitor_size(bounds: RECT) -> Result<[i32; 2], OverlayError> {
@@ -125,23 +154,6 @@ fn monitor_size(bounds: RECT) -> Result<[i32; 2], OverlayError> {
             source: WinError::from_hresult(E_INVALIDARG),
         }),
     }
-}
-
-fn primary_monitor_bounds() -> Result<RECT, OverlayError> {
-    // SAFETY: An origin point selects the primary monitor, with a primary fallback.
-    let monitor = unsafe { MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY) };
-    let mut info = MONITORINFO {
-        cbSize: mem::size_of::<MONITORINFO>() as u32,
-        ..Default::default()
-    };
-    // SAFETY: info is writable and advertises the size of MONITORINFO.
-    unsafe { GetMonitorInfoW(monitor, &mut info) }
-        .ok()
-        .map_err(|source| OverlayError {
-            operation: "GetMonitorInfoW (primary monitor)",
-            source,
-        })?;
-    Ok(info.rcMonitor)
 }
 
 struct WindowClass(HINSTANCE);
@@ -216,7 +228,7 @@ impl Window {
         Ok(Self(hwnd))
     }
 
-    fn show(&self) -> Result<(), OverlayError> {
+    fn show(&self, bounds: RECT, [width, height]: [i32; 2]) -> Result<(), OverlayError> {
         // SAFETY: The owned window has WS_EX_LAYERED and is still hidden.
         unsafe { SetLayeredWindowAttributes(self.0, COLORREF(0), u8::MAX, LWA_ALPHA) }.map_err(
             |source| OverlayError {
@@ -224,16 +236,16 @@ impl Window {
                 source,
             },
         )?;
-        // SAFETY: The HWND belongs to the calling thread. Its position and size are already set.
+        // SAFETY: The HWND belongs to the calling thread. PMv2 uses physical pixels.
         unsafe {
             SetWindowPos(
                 self.0,
                 Some(HWND_TOPMOST),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                bounds.left,
+                bounds.top,
+                width,
+                height,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
             )
         }
         .map_err(|source| OverlayError {
@@ -250,14 +262,14 @@ impl Drop for Window {
     }
 }
 
-struct ExitHotkey<'window>(&'window Window);
+struct ExitHotkey;
 
-impl<'window> ExitHotkey<'window> {
-    fn register(window: &'window Window) -> Result<Self, OverlayError> {
-        // SAFETY: The target window belongs to this thread and the ID is in the application range.
+impl ExitHotkey {
+    fn register() -> Result<Self, OverlayError> {
+        // SAFETY: The hotkey targets this thread and the ID is in the application range.
         unsafe {
             RegisterHotKey(
-                Some(window.0),
+                None,
                 EXIT_HOTKEY_ID,
                 MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT,
                 u32::from(VK_F10.0),
@@ -267,14 +279,14 @@ impl<'window> ExitHotkey<'window> {
             operation: "RegisterHotKey (Ctrl+Alt+Shift+F10)",
             source,
         })?;
-        Ok(Self(window))
+        Ok(Self)
     }
 }
 
-impl Drop for ExitHotkey<'_> {
+impl Drop for ExitHotkey {
     fn drop(&mut self) {
-        // SAFETY: Registration succeeded, and the borrowed window remains live.
-        let _ = unsafe { UnregisterHotKey(Some(self.0.0), EXIT_HOTKEY_ID) };
+        // SAFETY: Registration succeeded, and the registering thread is still live.
+        let _ = unsafe { UnregisterHotKey(None, EXIT_HOTKEY_ID) };
     }
 }
 
@@ -284,6 +296,10 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if matches!(message, WM_DISPLAYCHANGE | WM_DPICHANGED) {
+        messages::display_changed();
+        return LRESULT(0);
+    }
     if message == WM_CLOSE {
         // SAFETY: Posts WM_QUIT to the current thread without touching the owned HWND.
         unsafe { PostQuitMessage(0) };

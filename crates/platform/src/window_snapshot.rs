@@ -8,12 +8,12 @@ use windows::{
     core::{BOOL, Result},
 };
 
-use crate::window_visibility;
+use crate::{Overlay, window_visibility};
 
 #[cfg(test)]
 mod tests;
 
-/// Window bounds in physical pixels relative to the overlay origin.
+/// Window bounds in physical pixels on the virtual desktop.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WindowBounds {
     pub id: usize,
@@ -31,8 +31,7 @@ pub(crate) struct WindowScan {
 impl WindowScan {
     pub(crate) fn collect(
         &mut self,
-        overlay: HWND,
-        monitor: RECT,
+        overlays: &[Overlay<'_>],
         out: &mut Vec<WindowBounds>,
     ) -> Result<bool> {
         self.candidates.clear();
@@ -56,11 +55,16 @@ impl WindowScan {
                 break;
             };
             if self.candidates.remove(&(window.0 as usize))
-                && window != overlay
+                && !overlays.iter().any(|overlay| overlay.hwnd() == window)
                 && let Some(bounds) = window_visibility::visible_bounds(window)
-                && let Some(bounds) = relative_bounds(window, bounds, monitor)
             {
-                out.push(bounds);
+                out.push(WindowBounds {
+                    id: window.0 as usize,
+                    left: bounds.left,
+                    top: bounds.top,
+                    right: bounds.right,
+                    bottom: bounds.bottom,
+                });
             }
             // SAFETY: GetWindow only queries the handle and reports a vanished window as failure.
             next = unsafe { GetWindow(window, GW_HWNDNEXT) }.ok();
@@ -77,14 +81,14 @@ unsafe extern "system" fn remember_window(window: HWND, context: LPARAM) -> BOOL
     true.into()
 }
 
-fn relative_bounds(window: HWND, bounds: RECT, monitor: RECT) -> Option<WindowBounds> {
+pub(crate) fn relative_bounds(bounds: WindowBounds, monitor: RECT) -> Option<WindowBounds> {
     if bounds.left.max(monitor.left) >= bounds.right.min(monitor.right)
         || bounds.top.max(monitor.top) >= bounds.bottom.min(monitor.bottom)
     {
         return None;
     }
     Some(WindowBounds {
-        id: window.0 as usize,
+        id: bounds.id,
         left: bounds.left.saturating_sub(monitor.left),
         top: bounds.top.saturating_sub(monitor.top),
         right: bounds.right.saturating_sub(monitor.left),

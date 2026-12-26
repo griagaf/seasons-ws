@@ -29,7 +29,7 @@ thread_local! {
 
 /// Caches window bounds on the overlay thread.
 pub struct WindowTracker<'a> {
-    overlay: &'a Overlay<'a>,
+    overlays: &'a [Overlay<'a>],
     _hooks: [Owned<HWINEVENTHOOK>; 5],
     scan: WindowScan,
     current: Vec<WindowBounds>,
@@ -39,9 +39,9 @@ pub struct WindowTracker<'a> {
 }
 
 impl<'a> WindowTracker<'a> {
-    pub fn new(overlay: &'a Overlay<'a>) -> Result<Self, OverlayError> {
+    pub fn new(overlays: &'a [Overlay<'a>]) -> Result<Self, OverlayError> {
         Ok(Self {
-            overlay,
+            overlays,
             _hooks: [
                 install_hook(EVENT_OBJECT_CREATE, EVENT_OBJECT_REORDER)?,
                 install_hook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE)?,
@@ -64,8 +64,12 @@ impl<'a> WindowTracker<'a> {
             return Ok(None);
         }
         if !self
-            .overlay
-            .window_bounds(&mut self.scan, &mut self.pending)?
+            .scan
+            .collect(self.overlays, &mut self.pending)
+            .map_err(|source| OverlayError {
+                operation: "EnumWindows",
+                source,
+            })?
         {
             self.next_scan = now + SCAN_INTERVAL;
             return Ok(None);
