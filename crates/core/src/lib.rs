@@ -7,6 +7,8 @@ mod snow;
 mod sprite;
 mod window;
 mod window_drifts;
+mod world;
+pub use world::{Edge, World};
 
 pub use drift::Drift;
 pub use snow::Snow;
