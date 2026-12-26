@@ -55,6 +55,21 @@ fn window(id: usize, left: i32, top: i32) -> Window {
     }
 }
 
+#[test]
+fn dragging_a_resize_handle_resets_translation_history() {
+    let mut world = World::new(200, 200);
+    world.sync_at([window(1, 0, 0)], Duration::ZERO);
+    world.sync_at([window(1, 10, 0)], Duration::from_millis(20));
+    let mut resized = window(1, 10, 0);
+    resized.bounds.left = 0;
+    world.sync_at([resized], Duration::from_millis(40));
+    assert_eq!(world.motion(1), Some(Motion::default()));
+    resized.bounds.left += 4;
+    resized.bounds.right += 4;
+    world.sync_at([resized], Duration::from_millis(60));
+    assert_eq!(world.motion(1).map(|m| m.acceleration), Some([0.0; 2]));
+}
+
 struct Probe(std::vec::IntoIter<Motion>);
 
 impl Effect for Probe {

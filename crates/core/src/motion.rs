@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use crate::Window;
+use crate::{Rect, Window};
 
 const MAX_GAP: Duration = Duration::from_millis(100);
 
@@ -13,7 +13,7 @@ pub struct Motion {
 
 pub(super) struct Track {
     id: usize,
-    origin: [i32; 2],
+    bounds: Rect,
     time: Duration,
     previous: Option<(Duration, [f32; 2])>,
     pub motion: Motion,
@@ -23,7 +23,7 @@ impl Track {
     fn new(window: Window, time: Duration) -> Self {
         Self {
             id: window.id,
-            origin: [window.bounds.left, window.bounds.top],
+            bounds: window.bounds,
             time,
             previous: None,
             motion: Motion::default(),
@@ -33,18 +33,22 @@ impl Track {
     fn sample(&mut self, window: Window, time: Duration) {
         let mut next = Self::new(window, time);
         let dt = time.saturating_sub(self.time);
-        if dt.is_zero() || dt > MAX_GAP {
+        let delta = |new: i32, old: i32| i64::from(new) - i64::from(old);
+        let dx = delta(next.bounds.left, self.bounds.left);
+        let dy = delta(next.bounds.top, self.bounds.top);
+        let resized = dx != delta(next.bounds.right, self.bounds.right)
+            || dy != delta(next.bounds.bottom, self.bounds.bottom);
+        if dt.is_zero() || dt > MAX_GAP || resized {
             *self = next;
             return;
         }
         // A Z-order change should not split another window's movement interval.
-        if self.origin == next.origin {
+        if dx == 0 && dy == 0 {
             self.motion = Motion::default();
             return;
         }
-        for axis in 0..2 {
-            let delta = i64::from(next.origin[axis]) - i64::from(self.origin[axis]);
-            let velocity = (delta as f64 / dt.as_secs_f64()) as f32;
+        for (axis, distance) in [dx, dy].into_iter().enumerate() {
+            let velocity = (distance as f64 / dt.as_secs_f64()) as f32;
             next.motion.velocity[axis] = velocity;
             if let Some((interval, previous)) = self.previous {
                 // Each velocity is the mean over its sampling interval.
