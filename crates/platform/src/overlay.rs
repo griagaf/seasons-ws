@@ -1,6 +1,6 @@
 use std::{error, fmt, time::Duration};
 
-use crate::{WindowBounds, window_snapshot::WindowScan};
+use crate::{WindowBounds, window_snapshot};
 
 use windows::{
     Win32::{
@@ -67,17 +67,14 @@ impl Overlay<'_> {
         self.size
     }
 
-    /// Writes the snapshot in Z order. Returns false if the window set changed during traversal.
-    pub(crate) fn window_bounds(
-        &self,
-        scan: &mut WindowScan,
-        out: &mut Vec<WindowBounds>,
-    ) -> Result<bool, OverlayError> {
-        scan.collect(self.hwnd(), self.bounds, out)
-            .map_err(|source| OverlayError {
-                operation: "EnumWindows",
-                source,
-            })
+    /// Converts intersecting desktop rectangles to local physical pixels in Z order.
+    pub fn local_windows<'a>(
+        &'a self,
+        snapshot: &'a [WindowBounds],
+    ) -> impl Iterator<Item = WindowBounds> + 'a {
+        snapshot
+            .iter()
+            .filter_map(|&bounds| window_snapshot::relative_bounds(bounds, self.bounds))
     }
 
     /// Processes window messages during the wait. Returns false on an exit request.

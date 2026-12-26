@@ -15,7 +15,7 @@ const DEVICE_RETRY: Duration = Duration::from_millis(250);
 pub fn run(overlay: &Overlay<'_>) -> Result<(), Box<dyn Error>> {
     let [width, height] = overlay.size();
     let mut snow = Snow::new(width, height);
-    let mut tracker = WindowTracker::new(overlay)?;
+    let mut tracker = WindowTracker::new(std::slice::from_ref(overlay))?;
     let mut windows = Vec::new();
     let mut drifts = WindowDrifts::new(width, height);
     let mut sprites = Vec::with_capacity(snow.sprite_count());
@@ -33,7 +33,7 @@ pub fn run(overlay: &Overlay<'_>) -> Result<(), Box<dyn Error>> {
 
         if let Some(snapshot) = tracker.refresh()? {
             windows.clear();
-            windows.extend(snapshot.iter().map(|window| Window {
+            windows.extend(overlay.local_windows(snapshot).map(|window| Window {
                 id: window.id,
                 bounds: Rect {
                     left: window.left,
