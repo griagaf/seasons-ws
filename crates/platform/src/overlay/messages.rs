@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use windows::{
@@ -11,22 +12,35 @@ use windows::{
     core::Error as WinError,
 };
 
-use super::{EXIT_HOTKEY_ID, OverlayError};
+use super::{EXIT_HOTKEY_ID, OverlayError, SessionEnd};
 
 const MAX_TIMEOUT_MILLISECONDS: u32 = u32::MAX - 1;
 
-pub(super) fn wait(timeout: Duration) -> Result<bool, OverlayError> {
+thread_local! {
+    static DISPLAY_CHANGED: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(super) fn display_changed() {
+    let _ = DISPLAY_CHANGED.try_with(|flag| flag.set(true));
+}
+
+pub(super) fn reset_display_change() {
+    DISPLAY_CHANGED.set(false);
+}
+
+/// Dispatches messages on the overlay thread until timeout, shutdown or reconfiguration.
+pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
     let start = Instant::now();
     let mut message = MSG::default();
     loop {
         // SAFETY: message is writable, and no HWND or message range limits the queue.
         if unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
             if is_exit(&message) {
-                return Ok(false);
+                return Ok(Some(SessionEnd::Exit));
             }
             dispatch(&message);
             if start.elapsed() >= timeout {
-                return Ok(true);
+                return Ok(DISPLAY_CHANGED.get().then_some(SessionEnd::DisplaysChanged));
             }
             continue;
         }
@@ -37,7 +51,7 @@ pub(super) fn wait(timeout: Duration) -> Result<bool, OverlayError> {
             .div_ceil(1_000_000)
             .min(MAX_TIMEOUT_MILLISECONDS.into()) as u32;
         if milliseconds == 0 {
-            return Ok(true);
+            return Ok(DISPLAY_CHANGED.get().then_some(SessionEnd::DisplaysChanged));
         }
         // SAFETY: No handles are passed. Windows waits on the calling thread's message queue.
         match unsafe {

@@ -4,7 +4,7 @@ use std::{
 };
 
 use seasons_core::{Rect, Snow, Sprite, Window, WindowDrifts};
-use seasons_platform::{Overlay, WindowBounds, WindowTracker};
+use seasons_platform::{Overlay, SessionEnd, WindowBounds, WindowTracker};
 use seasons_render::{RenderError, Renderer, is_device_lost};
 
 use crate::recovery;
@@ -63,17 +63,16 @@ impl<'a> Screen<'a> {
     }
 }
 
-pub fn run(overlays: &[Overlay<'_>]) -> Result<(), Box<dyn Error>> {
-    let Some(first) = overlays.first() else {
-        return Ok(());
-    };
+pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
     let mut screens: Vec<_> = overlays.iter().map(Screen::new).collect();
     let mut tracker = WindowTracker::new(overlays)?;
     let mut last_frame = Instant::now();
     let mut next_frame = last_frame;
     loop {
-        if !first.wait(next_frame.saturating_duration_since(Instant::now()))? {
-            return Ok(());
+        if let Some(end) =
+            seasons_platform::wait(next_frame.saturating_duration_since(Instant::now()))?
+        {
+            return Ok(end);
         }
         let now = Instant::now();
         if now < next_frame {

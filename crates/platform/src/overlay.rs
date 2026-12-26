@@ -1,4 +1,4 @@
-use std::{error, fmt, time::Duration};
+use std::{error, fmt};
 
 use crate::{WindowBounds, window_snapshot};
 
@@ -17,9 +17,10 @@ use windows::{
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, LWA_ALPHA,
                 PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_SHOWWINDOW,
-                SetLayeredWindowAttributes, SetWindowPos, UnregisterClassW, WM_CLOSE, WNDCLASSW,
-                WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
-                WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+                SetLayeredWindowAttributes, SetWindowPos, UnregisterClassW, WM_CLOSE,
+                WM_DISPLAYCHANGE, WM_DPICHANGED, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+                WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+                WS_POPUP,
             },
         },
     },
@@ -76,17 +77,19 @@ impl Overlay<'_> {
             .iter()
             .filter_map(|&bounds| window_snapshot::relative_bounds(bounds, self.bounds))
     }
+}
+pub use messages::wait;
 
-    /// Processes window messages during the wait. Returns false on an exit request.
-    pub fn wait(&self, timeout: Duration) -> Result<bool, OverlayError> {
-        messages::wait(timeout)
-    }
+#[derive(Debug, PartialEq, Eq)]
+pub enum SessionEnd {
+    Exit,
+    DisplaysChanged,
 }
 
 /// Shows one composition window per monitor and runs the callback on its owning thread.
 /// Call once at process startup, before creating windows.
 pub fn with_overlays<E: From<OverlayError>>(
-    run: impl FnOnce(&[Overlay<'_>]) -> Result<(), E>,
+    mut run: impl FnMut(&[Overlay<'_>]) -> Result<SessionEnd, E>,
 ) -> Result<(), E> {
     // SAFETY: Sets the process default without dereferencing any pointers.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }.map_err(
@@ -96,7 +99,21 @@ pub fn with_overlays<E: From<OverlayError>>(
         },
     )?;
     let class = WindowClass::register()?;
-    let bounds = monitors::enumerate()?;
+    let _hotkey = ExitHotkey::register()?;
+    loop {
+        messages::reset_display_change();
+        let bounds = monitors::enumerate()?;
+        if session(&class, bounds, &mut run)? == SessionEnd::Exit {
+            return Ok(());
+        }
+    }
+}
+
+fn session<E: From<OverlayError>>(
+    class: &WindowClass,
+    bounds: Vec<RECT>,
+    run: &mut impl FnMut(&[Overlay<'_>]) -> Result<SessionEnd, E>,
+) -> Result<SessionEnd, E> {
     let mut windows = Vec::with_capacity(bounds.len());
     for &rect in &bounds {
         let size = monitor_size(rect)?;
@@ -104,13 +121,11 @@ pub fn with_overlays<E: From<OverlayError>>(
             x: rect.left,
             y: rect.top,
         };
-        windows.push(Window::create(&class, origin, size)?);
+        windows.push((Window::create(class, origin, size)?, size));
     }
-    let _hotkey = ExitHotkey::register()?;
     let mut overlays = Vec::with_capacity(windows.len());
-    for (window, bounds) in windows.iter().zip(bounds) {
-        let size = monitor_size(bounds)?;
-        window.show(bounds, size)?;
+    for ((window, size), bounds) in windows.iter().zip(bounds) {
+        window.show(bounds, *size)?;
         overlays.push(Overlay {
             window,
             size: size.map(|extent| extent as u32),
@@ -272,6 +287,10 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if matches!(message, WM_DISPLAYCHANGE | WM_DPICHANGED) {
+        messages::display_changed();
+        return LRESULT(0);
+    }
     if message == WM_CLOSE {
         // SAFETY: Posts WM_QUIT to the current thread without touching the owned HWND.
         unsafe { PostQuitMessage(0) };
