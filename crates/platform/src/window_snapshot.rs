@@ -1,0 +1,93 @@
+use std::collections::HashSet;
+
+use windows::{
+    Win32::{
+        Foundation::{HWND, LPARAM, RECT},
+        UI::WindowsAndMessaging::{EnumWindows, GW_HWNDNEXT, GetTopWindow, GetWindow},
+    },
+    core::{BOOL, Result},
+};
+
+use crate::window_visibility;
+
+#[cfg(test)]
+mod tests;
+
+/// Window bounds in physical pixels relative to the overlay origin.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WindowBounds {
+    pub id: usize,
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+#[derive(Default)]
+pub(crate) struct WindowScan {
+    candidates: HashSet<usize>,
+}
+
+impl WindowScan {
+    pub(crate) fn collect(
+        &mut self,
+        overlay: HWND,
+        monitor: RECT,
+        out: &mut Vec<WindowBounds>,
+    ) -> Result<bool> {
+        self.candidates.clear();
+        // SAFETY: EnumWindows runs the callback synchronously and never retains the set pointer.
+        unsafe {
+            EnumWindows(
+                Some(remember_window),
+                LPARAM(&mut self.candidates as *mut _ as isize),
+            )?;
+        }
+        out.clear();
+        // SAFETY: Null requests the first top-level window and needs no live handle.
+        let mut next = unsafe { GetTopWindow(None) }.ok();
+        // The limit also covers windows inserted after EnumWindows and breaks Z-order cycles.
+        let limit = self.candidates.len().saturating_mul(2).saturating_add(32);
+        for _ in 0..limit {
+            if self.candidates.is_empty() {
+                return Ok(true);
+            }
+            let Some(window) = next else {
+                break;
+            };
+            if self.candidates.remove(&(window.0 as usize))
+                && window != overlay
+                && let Some(bounds) = window_visibility::visible_bounds(window)
+                && let Some(bounds) = relative_bounds(window, bounds, monitor)
+            {
+                out.push(bounds);
+            }
+            // SAFETY: GetWindow only queries the handle and reports a vanished window as failure.
+            next = unsafe { GetWindow(window, GW_HWNDNEXT) }.ok();
+        }
+        out.clear();
+        Ok(false)
+    }
+}
+
+unsafe extern "system" fn remember_window(window: HWND, context: LPARAM) -> BOOL {
+    // SAFETY: WindowScan passes a live exclusive set pointer for this synchronous invocation.
+    let candidates = unsafe { &mut *(context.0 as *mut HashSet<usize>) };
+    candidates.insert(window.0 as usize);
+    true.into()
+}
+
+fn relative_bounds(window: HWND, bounds: RECT, monitor: RECT) -> Option<WindowBounds> {
+    if bounds.left.max(monitor.left) >= bounds.right.min(monitor.right)
+        || bounds.top.max(monitor.top) >= bounds.bottom.min(monitor.bottom)
+    {
+        return None;
+    }
+    Some(WindowBounds {
+        id: window.0 as usize,
+        left: bounds.left.saturating_sub(monitor.left),
+        top: bounds.top.saturating_sub(monitor.top),
+        right: bounds.right.saturating_sub(monitor.left),
+        bottom: bounds.bottom.saturating_sub(monitor.top),
+    })
+}

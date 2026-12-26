@@ -13,7 +13,7 @@ use windows::{
     Win32::{
         Foundation::E_INVALIDARG,
         Graphics::{
-            Direct3D11::ID3D11DeviceContext,
+            Direct3D11::{ID3D11Device, ID3D11DeviceContext},
             Dxgi::{DXGI_ERROR_DEVICE_REMOVED, DXGI_ERROR_DEVICE_RESET},
         },
     },
@@ -26,6 +26,7 @@ use crate::{instances::InstanceBuffer, target::Target};
 const D3DDDIERR_DEVICEREMOVED: HRESULT = HRESULT(0x8876_0870_u32 as i32);
 
 pub struct Renderer<'window> {
+    device: ID3D11Device,
     context: ID3D11DeviceContext,
     target: Target<'window>,
     instances: InstanceBuffer,
@@ -46,6 +47,7 @@ impl<'window> Renderer<'window> {
         instances.bind(&context);
         let target = Target::new(&device, overlay)?;
         Ok(Self {
+            device,
             context,
             target,
             instances,
@@ -54,6 +56,8 @@ impl<'window> Renderer<'window> {
     }
 
     pub fn draw(&mut self, sprites: &[Sprite]) -> Result<()> {
+        self.instances
+            .reserve(&self.device, &self.context, sprites.len())?;
         self.target.clear_and_bind(&self.context);
         if !sprites.is_empty() {
             let count = self

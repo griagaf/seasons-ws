@@ -43,12 +43,17 @@ impl Drift {
     }
 
     pub(super) fn catch(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
+        self.crossing(from, to)
+            .is_some_and(|(_, x)| self.deposit(x))
+    }
+
+    pub(super) fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32)> {
         let contact_y = self.y.max(1.0);
         if self.edge.is_empty() || !(from[1] < contact_y && to[1] >= contact_y) {
-            return false;
+            return None;
         }
         let fraction = (contact_y - from[1]) / (to[1] - from[1]);
-        self.deposit(from[0] + (to[0] - from[0]) * fraction)
+        Some((fraction, from[0] + (to[0] - from[0]) * fraction))
     }
 
     pub(super) fn covers_width(&self) -> bool {
@@ -56,15 +61,31 @@ impl Drift {
     }
 
     pub fn emit(&self, out: &mut Vec<Sprite>) {
-        let start = self.edge.start as f32;
-        let end = self.edge.end as f32;
-        for (index, &height) in self.heights().iter().enumerate() {
+        self.emit_span(self.edge.clone(), out);
+    }
+
+    pub fn emit_segment(&self, x: Range<i32>, out: &mut Vec<Sprite>) {
+        let start = self.edge.start.max(x.start.max(0) as u32);
+        let end = self.edge.end.min(x.end.max(0) as u32);
+        self.emit_span(start..end, out);
+    }
+
+    fn emit_span(&self, span: Range<u32>, out: &mut Vec<Sprite>) {
+        if span.is_empty() {
+            return;
+        }
+        let first = ((span.start - self.edge.start) / CELL_WIDTH) as usize;
+        let end_cell = (span.end - self.edge.start).div_ceil(CELL_WIDTH) as usize;
+        let start = span.start as f32;
+        let end = span.end as f32;
+        for (offset, &height) in self.heights()[first..end_cell].iter().enumerate() {
             if height < 0.25 {
                 continue;
             }
-            let left = start + (index as u32 * CELL_WIDTH) as f32;
+            let cell = self.edge.start + (first + offset) as u32 * CELL_WIDTH;
+            let left = cell as f32;
             let right = (left + CELL_WIDTH as f32).min(end);
-            let x = (left + right) * 0.5;
+            let x = (left.max(start) + right) * 0.5;
             let radius_x = (CELL_WIDTH as f32 * 1.4).min(x - start).min(end - x);
             let radius_y = (height + 1.0) * 0.5;
             out.push(Sprite {

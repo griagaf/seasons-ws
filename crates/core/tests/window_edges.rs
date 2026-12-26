@@ -1,0 +1,92 @@
+use seasons_core::{Rect, Snow, Window, WindowDrifts};
+
+fn window(id: usize, [left, top, right, bottom]: [i32; 4]) -> Window {
+    Window {
+        id,
+        bounds: Rect {
+            left,
+            top,
+            right,
+            bottom,
+        },
+    }
+}
+
+#[test]
+fn front_windows_cut_the_edge_even_when_their_tops_are_offscreen() {
+    let source = window(1, [-5, 10, 110, 30]);
+    let front = [window(2, [10, -20, 40, 25]), window(3, [25, 4, 45, 11])];
+    let mut visible = Vec::new();
+    source.exposed_top([100, 60], &front, &mut visible);
+    assert_eq!(visible, [0..10, 45..100]);
+}
+
+#[test]
+fn only_rectangles_intersecting_the_top_row_can_hide_it() {
+    let source = window(1, [5, 15, 50, 30]);
+    let above = window(2, [0, 0, 60, 15]);
+    let below = window(3, [0, 16, 60, 35]);
+    let covering = window(4, [0, 15, 60, 35]);
+    let mut visible = Vec::new();
+    source.exposed_top([100, 60], &[above, below], &mut visible);
+    assert_eq!(visible.as_slice(), std::slice::from_ref(&(5..50)));
+    source.exposed_top([100, 60], &[covering], &mut visible);
+    assert!(visible.is_empty());
+}
+
+#[test]
+fn covered_snow_stays_hidden_and_returns_when_revealed() {
+    let back = window(1, [5, 15, 50, 30]);
+    let front = window(2, [10, -5, 25, 30]);
+    let mut scene = WindowDrifts::new(100, 60);
+    scene.sync(&[back]);
+    assert!(scene.settle([16.0, 14.0], [16.0, 16.0]));
+    let mut before = Vec::new();
+    scene.emit(&mut before);
+    assert!(!before.is_empty());
+
+    scene.sync(&[front, back]);
+    assert!(!scene.settle([16.0, 14.0], [16.0, 16.0]));
+    let mut after = Vec::new();
+    scene.emit(&mut after);
+    assert!(after.is_empty());
+
+    scene.sync(&[back, front]);
+    scene.emit(&mut after);
+    assert_eq!(before, after);
+}
+
+#[test]
+fn a_flake_hits_the_first_edge_along_its_path() {
+    let front = window(1, [5, 12, 50, 30]);
+    let back = window(2, [5, 10, 50, 30]);
+    let mut scene = WindowDrifts::new(100, 60);
+    scene.sync(&[front, back]);
+    assert!(scene.settle([16.0, 9.0], [16.0, 13.0]));
+    let mut sprites = Vec::new();
+    scene.emit(&mut sprites);
+    assert_eq!(sprites.len(), 1);
+    assert!(sprites[0].y < 10.0);
+}
+
+#[test]
+fn snowfall_collects_on_front_and_exposed_background_edges() {
+    let front = window(1, [30, 35, 70, 75]);
+    let back = window(2, [10, 52, 110, 82]);
+    let mut scene = WindowDrifts::new(120, 90);
+    scene.sync(&[front, back]);
+    let mut snow = Snow::new(120, 90);
+    for _ in 0..200 {
+        snow.update_with_windows(0.05, &mut scene);
+    }
+
+    let mut sprites = Vec::new();
+    scene.emit(&mut sprites);
+    assert!(sprites.iter().any(|sprite| sprite.y < 36.0));
+    let mut background = sprites.iter().filter(|sprite| sprite.y > 36.0);
+    assert!(background.clone().any(|sprite| sprite.x < 30.0));
+    assert!(background.clone().any(|sprite| sprite.x > 70.0));
+    assert!(background.all(|sprite| {
+        sprite.x + sprite.radii[0] <= 30.0 || sprite.x - sprite.radii[0] >= 70.0
+    }));
+}

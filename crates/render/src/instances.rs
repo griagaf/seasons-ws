@@ -13,11 +13,16 @@ use windows::{
     core::{Error, Result},
 };
 
+#[cfg(test)]
+mod tests;
+
 #[repr(C)]
 struct Instance {
     bounds: [f32; 4],
     opacity: f32,
 }
+
+const MAX_CAPACITY: usize = u32::MAX as usize / size_of::<Instance>();
 
 pub struct InstanceBuffer {
     buffer: ID3D11Buffer,
@@ -43,6 +48,21 @@ impl InstanceBuffer {
         unsafe { device.CreateBuffer(&desc, None, Some(&mut buffer))? };
         let buffer = buffer.ok_or_else(|| Error::from_hresult(E_FAIL))?;
         Ok(Self { buffer, capacity })
+    }
+
+    pub fn reserve(
+        &mut self,
+        device: &ID3D11Device,
+        context: &ID3D11DeviceContext,
+        required: usize,
+    ) -> Result<()> {
+        let capacity = next_capacity(self.capacity, required);
+        if capacity != self.capacity {
+            let replacement = Self::new(device, capacity)?;
+            replacement.bind(context);
+            *self = replacement;
+        }
+        Ok(())
     }
 
     pub fn bind(&self, context: &ID3D11DeviceContext) {
@@ -93,4 +113,11 @@ impl InstanceBuffer {
         unsafe { context.Unmap(&self.buffer, 0) };
         Ok(sprites.len() as u32)
     }
+}
+
+fn next_capacity(current: usize, required: usize) -> usize {
+    if required <= current {
+        return current;
+    }
+    current.saturating_mul(2).min(MAX_CAPACITY).max(required)
 }

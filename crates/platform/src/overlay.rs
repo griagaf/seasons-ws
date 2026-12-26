@@ -1,6 +1,6 @@
 use std::{error, fmt, mem, time::Duration};
 
-use crate::{ActiveEdge, active_window};
+use crate::{WindowBounds, window_snapshot::WindowScan};
 
 use windows::{
     Win32::{
@@ -34,8 +34,8 @@ const EXIT_HOTKEY_ID: i32 = 1;
 
 #[derive(Debug)]
 pub struct OverlayError {
-    operation: &'static str,
-    source: WinError,
+    pub(crate) operation: &'static str,
+    pub(crate) source: WinError,
 }
 
 impl fmt::Display for OverlayError {
@@ -67,9 +67,17 @@ impl Overlay<'_> {
         self.size
     }
 
-    /// Samples the foreground window's top edge within this overlay.
-    pub fn active_edge(&self) -> Option<ActiveEdge> {
-        active_window::edge(self.hwnd(), self.bounds)
+    /// Writes the snapshot in Z order. Returns false if the window set changed during traversal.
+    pub(crate) fn window_bounds(
+        &self,
+        scan: &mut WindowScan,
+        out: &mut Vec<WindowBounds>,
+    ) -> Result<bool, OverlayError> {
+        scan.collect(self.hwnd(), self.bounds, out)
+            .map_err(|source| OverlayError {
+                operation: "EnumWindows",
+                source,
+            })
     }
 
     /// Processes window messages during the wait. Returns false on an exit request.
