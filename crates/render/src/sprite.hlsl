@@ -1,4 +1,4 @@
-Texture2D<float> atlas : register(t0);
+Texture2DArray<float> atlas : register(t0);
 SamplerState atlas_sampler : register(s0);
 
 struct Vertex {
@@ -34,6 +34,6 @@ float4 pixel_main(Vertex input) : SV_Target
         float3 tint = lerp(float3(0.78, 0.88, 0.98), float3(1, 1, 1), exp(-depth * 0.24));
         return float4(tint, 1.0) * (input.opacity * coverage);
     }
-    float alpha = atlas.Sample(atlas_sampler, input.uv) * input.opacity;
+    float alpha = atlas.Sample(atlas_sampler, float3(input.uv, 0)) * input.opacity;
     return float4(alpha, alpha, alpha, alpha);
 }
