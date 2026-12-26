@@ -10,8 +10,8 @@ use windows::Win32::{
     UI::{
         HiDpi::GetDpiForWindow,
         WindowsAndMessaging::{
-            GWL_STYLE, GetDesktopWindow, GetShellWindow, GetWindowLongW, IsIconic, IsWindowVisible,
-            IsZoomed, WS_CAPTION,
+            GWL_EXSTYLE, GWL_STYLE, GetDesktopWindow, GetShellWindow, GetWindowLongW, IsIconic,
+            IsWindowVisible, IsZoomed, WS_CAPTION, WS_EX_LAYERED, WS_EX_TRANSPARENT,
         },
     },
 };
@@ -51,6 +51,11 @@ pub(super) fn corner_inset(window: HWND) -> i32 {
     ((radius * dpi + 48) / 96) as i32
 }
 
+fn is_click_through_overlay(style: u32) -> bool {
+    let mask = WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0;
+    style & mask == mask
+}
+
 pub(super) fn visible_bounds(window: HWND) -> Option<RECT> {
     // SAFETY: These queries inspect handles without retaining them.
     if unsafe {
@@ -59,6 +64,7 @@ pub(super) fn visible_bounds(window: HWND) -> Option<RECT> {
             || window == GetShellWindow()
             || !IsWindowVisible(window).as_bool()
             || IsIconic(window).as_bool()
+            || is_click_through_overlay(GetWindowLongW(window, GWL_EXSTYLE) as u32)
     } {
         return None;
     }
@@ -82,4 +88,19 @@ pub(super) fn visible_bounds(window: HWND) -> Option<RECT> {
         .ok()?;
     }
     (cloaked == 0).then_some(bounds)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::UI::WindowsAndMessaging::WS_EX_TOPMOST;
+
+    #[test]
+    fn cursor_overlays_do_not_cover_window_edges() {
+        let overlay = WS_EX_TOPMOST.0 | WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0;
+        assert!(is_click_through_overlay(overlay));
+        assert!(!is_click_through_overlay(WS_EX_LAYERED.0));
+        assert!(!is_click_through_overlay(WS_EX_TRANSPARENT.0));
+        assert!(!is_click_through_overlay(0));
+    }
 }
