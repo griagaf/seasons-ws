@@ -59,7 +59,7 @@ pub fn bind(
     Ok(())
 }
 
-fn layout_elements() -> [D3D11_INPUT_ELEMENT_DESC; 4] {
+pub(super) fn layout_elements() -> [D3D11_INPUT_ELEMENT_DESC; 4] {
     [
         D3D11_INPUT_ELEMENT_DESC {
             SemanticName: s!("BOUNDS"),
