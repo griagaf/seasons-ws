@@ -30,18 +30,18 @@ impl<'a> Screen<'a> {
         }
     }
 
-    fn sync(&mut self, snapshot: &[WindowBounds]) {
-        self.effects
-            .sync(self.overlay.local_windows(snapshot).map(|window| Window {
-                id: window.id,
-                corner: window.corner,
-                bounds: Rect {
-                    left: window.left,
-                    top: window.top,
-                    right: window.right,
-                    bottom: window.bottom,
-                },
-            }));
+    fn sync(&mut self, snapshot: &[WindowBounds], time: Duration) {
+        let windows = self.overlay.local_windows(snapshot).map(|window| Window {
+            id: window.id,
+            corner: window.corner,
+            bounds: Rect {
+                left: window.left,
+                top: window.top,
+                right: window.right,
+                bottom: window.bottom,
+            },
+        });
+        self.effects.sync_at(windows, time);
     }
 
     fn draw(&mut self, dt: f32) -> Result<(), RenderError> {
@@ -57,7 +57,8 @@ impl<'a> Screen<'a> {
 pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
     let mut screens: Vec<_> = overlays.iter().map(Screen::new).collect();
     let mut tracker = WindowTracker::new(overlays)?;
-    let mut last_frame = Instant::now();
+    let start = Instant::now();
+    let mut last_frame = start;
     let mut next_frame = last_frame;
     loop {
         if let Some(end) =
@@ -72,7 +73,7 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
 
         if let Some(snapshot) = tracker.refresh()? {
             for screen in &mut screens {
-                screen.sync(snapshot);
+                screen.sync(snapshot, now.duration_since(start));
             }
         }
         let dt = now.duration_since(last_frame).as_secs_f32();

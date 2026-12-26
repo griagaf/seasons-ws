@@ -1,6 +1,6 @@
-use std::ops::Range;
+use std::{ops::Range, time::Duration};
 
-use crate::Window;
+use crate::{Motion, Window, motion};
 
 pub struct Edge {
     pub window: Window,
@@ -26,6 +26,7 @@ impl Edge {
 pub struct World {
     size: [u32; 2],
     windows: Vec<Window>,
+    tracks: Vec<motion::Track>,
     edges: Vec<Edge>,
 }
 
@@ -34,6 +35,7 @@ impl World {
         Self {
             size: [width, height],
             windows: Vec::new(),
+            tracks: Vec::new(),
             edges: Vec::new(),
         }
     }
@@ -51,9 +53,20 @@ impl World {
     }
 
     pub fn sync(&mut self, snapshot: impl IntoIterator<Item = Window>) {
+        self.sync_at(snapshot, Duration::ZERO);
+    }
+
+    pub fn motion(&self, id: usize) -> Option<Motion> {
+        let index = self.windows.iter().position(|window| window.id == id)?;
+        Some(self.tracks[index].motion)
+    }
+
+    /// Time since the start of the session, shared by every screen.
+    pub fn sync_at(&mut self, snapshot: impl IntoIterator<Item = Window>, time: Duration) {
         self.windows.clear();
         self.windows.extend(snapshot);
         let windows = &self.windows;
+        motion::sync(&mut self.tracks, windows, time);
         let size = self.size.map(|v| v.min(i32::MAX as u32) as i32);
         let mut used = 0;
         for (index, window) in windows.iter().enumerate() {
