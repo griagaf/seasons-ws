@@ -76,9 +76,6 @@ pub(crate) fn visible_bounds(window: HWND) -> Option<RECT> {
     (cloaked == 0).then_some(bounds)
 }
 
-#[cfg(test)]
-mod tests;
-
 fn clip_top(window: RECT, monitor: RECT) -> Option<[i32; 3]> {
     let bounds = window_snapshot::relative_bounds(HWND::default(), window, monitor)?;
     let height = monitor.bottom.checked_sub(monitor.top)?;

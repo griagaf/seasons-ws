@@ -8,7 +8,7 @@ use windows::{
     core::{BOOL, Result},
 };
 
-use crate::active_window;
+use crate::window_visibility;
 
 #[cfg(test)]
 mod tests;
@@ -57,7 +57,7 @@ impl WindowScan {
             };
             if self.candidates.remove(&(window.0 as usize))
                 && window != overlay
-                && let Some(bounds) = active_window::visible_bounds(window)
+                && let Some(bounds) = window_visibility::visible_bounds(window)
                 && let Some(bounds) = relative_bounds(window, bounds, monitor)
             {
                 out.push(bounds);

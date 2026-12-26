@@ -27,6 +27,9 @@ fn rejects_empty_and_touching_rectangles() {
         rect(0, 0, 0, 5),
         rect(100, 0, 110, 5),
         rect(0, -60, 20, -50),
+        rect(-150, 0, -100, 25),
+        rect(10, 70, 25, 100),
+        rect(10, 25, 100, 25),
     ] {
         assert!(relative_bounds(HWND::default(), bounds, monitor).is_none());
     }
