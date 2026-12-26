@@ -65,6 +65,7 @@ impl WindowDrifts {
     }
 }
 
+#[derive(Default)]
 pub(super) struct Profiles {
     profiles: Vec<WindowDrift>,
     spills: Vec<Spill>,

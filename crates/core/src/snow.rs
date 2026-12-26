@@ -1,4 +1,4 @@
-use crate::{Drift, Sprite, WindowDrifts};
+use crate::{Drift, Effect, Sprite, WindowDrifts, World, window_drifts::Profiles};
 
 const PARTICLE_COUNT: usize = 1000;
 
@@ -8,6 +8,7 @@ pub struct Snow {
     height: f32,
     wind_time: f32,
     seed: u32,
+    profiles: Profiles,
 }
 
 impl Snow {
@@ -36,6 +37,7 @@ impl Snow {
             height,
             wind_time: 0.0,
             seed,
+            profiles: Profiles::new(),
         }
     }
 
@@ -85,6 +87,24 @@ impl Snow {
 
     pub fn sprite_count(&self) -> usize {
         self.sprites.len()
+    }
+}
+
+impl Effect for Snow {
+    fn on_windows(&mut self, world: &World) {
+        self.profiles.sync(world);
+    }
+
+    fn update(&mut self, dt: f32, world: &World) {
+        let mut profiles = std::mem::take(&mut self.profiles);
+        self.advance(dt, |from, to| profiles.settle(world, from, to));
+        profiles.smooth(world, dt);
+        self.profiles = profiles;
+    }
+
+    fn emit(&self, world: &World, out: &mut Vec<Sprite>) {
+        self.profiles.emit(world, out);
+        self.emit(out);
     }
 }
 
