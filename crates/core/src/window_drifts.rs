@@ -1,6 +1,4 @@
-use std::ops::Range;
-
-use crate::{Drift, Sprite, Window};
+use crate::{Drift, Sprite, Window, World};
 
 const MAX_SPILLS: usize = 64;
 
@@ -38,12 +36,10 @@ impl Spill {
 struct WindowDrift {
     id: usize,
     drift: Drift,
-    exposed: Vec<Range<i32>>,
-    free: [bool; 2],
 }
 
 pub struct WindowDrifts {
-    size: [i32; 2],
+    world: World,
     profiles: Vec<WindowDrift>,
     spills: Vec<Spill>,
 }
@@ -51,10 +47,7 @@ pub struct WindowDrifts {
 impl WindowDrifts {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
-            size: [
-                width.min(i32::MAX as u32) as i32,
-                height.min(i32::MAX as u32) as i32,
-            ],
+            world: World::new(width, height),
             profiles: Vec::new(),
             spills: Vec::with_capacity(MAX_SPILLS),
         }
@@ -62,46 +55,30 @@ impl WindowDrifts {
 
     /// Updates profiles from a front-to-back snapshot in overlay-local physical pixels.
     pub fn sync(&mut self, windows: &[Window]) {
-        let mut used = 0;
-        for (index, window) in windows.iter().enumerate() {
-            let support = window.support();
-            let clip = window.bounds.top_edge(self.size);
-            if support.start.max(clip.start) >= support.end.min(clip.end) {
-                continue;
-            }
+        self.world.sync(windows.iter().copied());
+        for (used, edge) in self.world.edges().iter().enumerate() {
+            let window = edge.window;
             if let Some(position) = self.profiles[used..].iter().position(|p| p.id == window.id) {
                 self.profiles.swap(used, used + position);
             } else {
                 self.profiles.push(WindowDrift {
                     id: window.id,
-                    drift: Drift::new(self.size[0] as u32),
-                    exposed: Vec::new(),
-                    free: [false; 2],
+                    drift: Drift::new(self.world.size()[0]),
                 });
                 let last = self.profiles.len() - 1;
                 self.profiles.swap(used, last);
             }
             let profile = &mut self.profiles[used];
-            profile.free = [support.start, support.end].map(|end| {
-                (1..self.size[0]).contains(&end)
-                    && !windows[..index].iter().any(|front| {
-                        let rect = front.bounds;
-                        (rect.top..rect.bottom).contains(&window.bounds.top)
-                            && (rect.left..=rect.right).contains(&end)
-                    })
-            });
-            profile.drift.set_edge(support, window.bounds.top);
+            profile.drift.set_edge(window.support(), window.bounds.top);
             profile.drift.corner = window.corner;
             profile.drift.phase = (window.id % 997) as f32;
-            window.exposed_top(self.size, &windows[..index], &mut profile.exposed);
-            used += 1;
         }
-        self.profiles.truncate(used);
+        self.profiles.truncate(self.world.edges().len());
     }
 
     pub fn emit(&self, out: &mut Vec<Sprite>) {
-        for profile in self.profiles.iter().rev() {
-            for segment in &profile.exposed {
+        for (profile, edge) in self.profiles.iter().zip(self.world.edges()).rev() {
+            for segment in &edge.exposed {
                 profile.drift.emit_segment(segment.clone(), out);
             }
         }
@@ -113,8 +90,8 @@ impl WindowDrifts {
             return;
         }
         self.spills.retain_mut(|spill| spill.advance(dt));
-        for profile in &mut self.profiles {
-            if !profile.exposed.is_empty() {
+        for (profile, edge) in self.profiles.iter_mut().zip(self.world.edges()) {
+            if !edge.exposed.is_empty() {
                 profile.drift.smooth(dt);
             }
         }
@@ -125,15 +102,14 @@ impl WindowDrifts {
         let contact = self
             .profiles
             .iter_mut()
-            .filter_map(|profile| {
+            .zip(self.world.edges())
+            .filter_map(|(profile, edge)| {
                 let (fraction, x) = profile.drift.crossing(from, to)?;
-                let span = profile.exposed.iter().find(|span| {
-                    (f64::from(span.start)..f64::from(span.end)).contains(&f64::from(x))
-                })?;
-                Some((fraction, x, span.clone(), profile))
+                let span = edge.segment_at(x)?;
+                Some((fraction, x, span, profile, edge))
             })
             .min_by(|left, right| left.0.total_cmp(&right.0));
-        let Some((_, x, span, profile)) = contact else {
+        let Some((_, x, span, profile, edge)) = contact else {
             return false;
         };
         let drift = &mut profile.drift;
@@ -142,7 +118,7 @@ impl WindowDrifts {
         }
         if self.spills.len() < MAX_SPILLS
             && let Some((origin, y)) = drift.overflow(x, span)
-            && profile.free[usize::from(origin > x)]
+            && edge.free[usize::from(origin > x)]
         {
             let variation = (x + self.spills.len() as f32 * 0.618).fract();
             self.spills.push(Spill::new([origin, y], x, variation));
