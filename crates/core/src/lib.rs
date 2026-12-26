@@ -4,6 +4,7 @@
 
 mod drift;
 mod effect;
+mod motion;
 mod snow;
 mod sprite;
 mod window;
@@ -13,6 +14,7 @@ pub use world::{Edge, World};
 
 pub use drift::Drift;
 pub use effect::{Effect, Effects};
+pub use motion::Motion;
 pub use snow::Snow;
 pub use sprite::{Region, Sprite};
 pub use window::{Rect, Window};
