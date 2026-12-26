@@ -63,13 +63,16 @@ impl<'a> Screen<'a> {
     }
 }
 
-pub fn run(overlay: &Overlay<'_>) -> Result<(), Box<dyn Error>> {
-    let mut screen = Screen::new(overlay);
-    let mut tracker = WindowTracker::new(std::slice::from_ref(overlay))?;
+pub fn run(overlays: &[Overlay<'_>]) -> Result<(), Box<dyn Error>> {
+    let Some(first) = overlays.first() else {
+        return Ok(());
+    };
+    let mut screens: Vec<_> = overlays.iter().map(Screen::new).collect();
+    let mut tracker = WindowTracker::new(overlays)?;
     let mut last_frame = Instant::now();
     let mut next_frame = last_frame;
     loop {
-        if !overlay.wait(next_frame.saturating_duration_since(Instant::now()))? {
+        if !first.wait(next_frame.saturating_duration_since(Instant::now()))? {
             return Ok(());
         }
         let now = Instant::now();
@@ -78,9 +81,12 @@ pub fn run(overlay: &Overlay<'_>) -> Result<(), Box<dyn Error>> {
         }
 
         if let Some(snapshot) = tracker.refresh()? {
-            screen.sync(snapshot);
+            for screen in &mut screens {
+                screen.sync(snapshot);
+            }
         }
-        let frame = screen.draw(now.duration_since(last_frame).as_secs_f32());
+        let dt = now.duration_since(last_frame).as_secs_f32();
+        let frame = screens.iter_mut().try_for_each(|screen| screen.draw(dt));
         last_frame = now;
         next_frame = match frame {
             Ok(()) => (next_frame + FRAME_INTERVAL).max(now),

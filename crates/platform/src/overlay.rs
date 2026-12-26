@@ -16,10 +16,10 @@ use windows::{
             },
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, LWA_ALPHA,
-                PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-                SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowPos, UnregisterClassW,
-                WM_CLOSE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
-                WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+                PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+                SetLayeredWindowAttributes, SetWindowPos, UnregisterClassW, WM_CLOSE, WNDCLASSW,
+                WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
+                WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
             },
         },
     },
@@ -83,10 +83,10 @@ impl Overlay<'_> {
     }
 }
 
-/// Shows a composition window and runs the callback on its owning thread.
+/// Shows one composition window per monitor and runs the callback on its owning thread.
 /// Call once at process startup, before creating windows.
-pub fn with_overlay<E: From<OverlayError>>(
-    run: impl FnOnce(&Overlay<'_>) -> Result<(), E>,
+pub fn with_overlays<E: From<OverlayError>>(
+    run: impl FnOnce(&[Overlay<'_>]) -> Result<(), E>,
 ) -> Result<(), E> {
     // SAFETY: Sets the process default without dereferencing any pointers.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }.map_err(
@@ -95,24 +95,30 @@ pub fn with_overlay<E: From<OverlayError>>(
             source,
         },
     )?;
-    let bounds = monitors::enumerate()?
-        .into_iter()
-        .find(|r| r.left == 0 && r.top == 0)
-        .ok_or_else(monitors::unavailable)?;
-    let size = monitor_size(bounds)?;
     let class = WindowClass::register()?;
-    let origin = POINT {
-        x: bounds.left,
-        y: bounds.top,
-    };
-    let window = Window::create(&class, origin, size)?;
-    let _hotkey = ExitHotkey::register(&window)?;
-    window.show()?;
-    run(&Overlay {
-        window: &window,
-        size: size.map(|extent| extent as u32),
-        bounds,
-    })
+    let bounds = monitors::enumerate()?;
+    let mut windows = Vec::with_capacity(bounds.len());
+    for &rect in &bounds {
+        let size = monitor_size(rect)?;
+        let origin = POINT {
+            x: rect.left,
+            y: rect.top,
+        };
+        windows.push(Window::create(&class, origin, size)?);
+    }
+    let first = windows.first().ok_or_else(monitors::unavailable)?;
+    let _hotkey = ExitHotkey::register(first)?;
+    let mut overlays = Vec::with_capacity(windows.len());
+    for (window, bounds) in windows.iter().zip(bounds) {
+        let size = monitor_size(bounds)?;
+        window.show(bounds, size)?;
+        overlays.push(Overlay {
+            window,
+            size: size.map(|extent| extent as u32),
+            bounds,
+        });
+    }
+    run(&overlays)
 }
 
 fn monitor_size(bounds: RECT) -> Result<[i32; 2], OverlayError> {
@@ -199,7 +205,7 @@ impl Window {
         Ok(Self(hwnd))
     }
 
-    fn show(&self) -> Result<(), OverlayError> {
+    fn show(&self, bounds: RECT, [width, height]: [i32; 2]) -> Result<(), OverlayError> {
         // SAFETY: The owned window has WS_EX_LAYERED and is still hidden.
         unsafe { SetLayeredWindowAttributes(self.0, COLORREF(0), u8::MAX, LWA_ALPHA) }.map_err(
             |source| OverlayError {
@@ -207,16 +213,16 @@ impl Window {
                 source,
             },
         )?;
-        // SAFETY: The HWND belongs to the calling thread. Its position and size are already set.
+        // SAFETY: The HWND belongs to the calling thread. PMv2 uses physical pixels.
         unsafe {
             SetWindowPos(
                 self.0,
                 Some(HWND_TOPMOST),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                bounds.left,
+                bounds.top,
+                width,
+                height,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
             )
         }
         .map_err(|source| OverlayError {
