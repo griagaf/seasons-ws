@@ -171,6 +171,25 @@ fn only_rectangles_intersecting_the_top_row_can_hide_it() {
 }
 
 #[test]
+fn resizing_and_raising_another_window_preserves_uncovered_snow() {
+    let mut scene = WindowDrifts::new(200, 120);
+    let fixed = window(1, [10, 50, 90, 100]);
+    let other = window(2, [120, 10, 160, 80]);
+    scene.sync(&[fixed, other]);
+    assert!(scene.settle([40.0, 49.0], [40.0, 51.0]));
+    let mut before = Vec::new();
+    scene.emit(&mut before);
+    assert!(!before.is_empty());
+
+    for left in [110, 100, 95, 105, 120] {
+        scene.sync(&[window(2, [left, 10, 160, 80]), fixed]);
+        let mut after = Vec::new();
+        scene.emit(&mut after);
+        assert_eq!(after, before);
+    }
+}
+
+#[test]
 fn covered_snow_stays_hidden_and_returns_when_revealed() {
     let back = window(1, [5, 15, 50, 30]);
     let front = window(2, [10, -5, 25, 30]);
