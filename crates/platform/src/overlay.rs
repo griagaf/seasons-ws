@@ -1,6 +1,6 @@
 use std::{error, fmt, mem, time::Duration};
 
-use crate::{ActiveEdge, WindowBounds, window_snapshot::WindowScan, window_visibility};
+use crate::{WindowBounds, window_snapshot::WindowScan};
 
 use windows::{
     Win32::{
@@ -65,11 +65,6 @@ impl Overlay<'_> {
     /// Client width and height in physical pixels.
     pub fn size(&self) -> [u32; 2] {
         self.size
-    }
-
-    /// Samples the foreground window's top edge within this overlay.
-    pub fn active_edge(&self) -> Option<ActiveEdge> {
-        window_visibility::edge(self.hwnd(), self.bounds)
     }
 
     /// Writes the snapshot in Z order. Returns false if the window set changed during traversal.

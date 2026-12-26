@@ -8,4 +8,3 @@ mod window_visibility;
 pub use overlay::{Overlay, OverlayError, with_overlay};
 pub use window_snapshot::WindowBounds;
 pub use window_tracker::WindowTracker;
-pub use window_visibility::{ActiveEdge, ActiveWindowId};

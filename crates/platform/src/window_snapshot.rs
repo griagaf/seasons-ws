@@ -77,7 +77,7 @@ unsafe extern "system" fn remember_window(window: HWND, context: LPARAM) -> BOOL
     true.into()
 }
 
-pub(crate) fn relative_bounds(window: HWND, bounds: RECT, monitor: RECT) -> Option<WindowBounds> {
+fn relative_bounds(window: HWND, bounds: RECT, monitor: RECT) -> Option<WindowBounds> {
     if bounds.left.max(monitor.left) >= bounds.right.min(monitor.right)
         || bounds.top.max(monitor.top) >= bounds.bottom.min(monitor.bottom)
     {
