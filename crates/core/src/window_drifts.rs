@@ -128,8 +128,7 @@ impl Profiles {
             .iter_mut()
             .zip(world.edges())
             .filter_map(|(profile, edge)| {
-                let (fraction, x) = profile.drift.crossing(from, to)?;
-                let span = edge.segment_at(x)?;
+                let (fraction, x, span) = edge.crossing(from, to)?;
                 Some((fraction, x, span, profile, edge))
             })
             .min_by(|left, right| left.0.total_cmp(&right.0));

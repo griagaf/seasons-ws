@@ -9,6 +9,12 @@ pub struct Edge {
 }
 
 impl Edge {
+    /// Returns the fraction, contact X and exposed span for a downward crossing.
+    pub fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32, Range<i32>)> {
+        let (fraction, x) = crossing(self.window.bounds.top as f32, from, to)?;
+        Some((fraction, x, self.segment_at(x)?))
+    }
+
     pub fn segment_at(&self, x: f32) -> Option<Range<i32>> {
         self.exposed
             .iter()
@@ -78,4 +84,13 @@ impl World {
         }
         self.edges.truncate(used);
     }
+}
+
+pub(super) fn crossing(y: f32, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32)> {
+    let contact_y = y.max(1.0);
+    if !(from[1] < contact_y && to[1] >= contact_y) {
+        return None;
+    }
+    let fraction = (contact_y - from[1]) / (to[1] - from[1]);
+    Some((fraction, from[0] + (to[0] - from[0]) * fraction))
 }

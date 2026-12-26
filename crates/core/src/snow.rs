@@ -42,22 +42,26 @@ impl Snow {
     }
 
     pub fn update(&mut self, dt: f32) {
-        self.advance(dt, |_, _| false);
+        self.advance(dt, |_, _, _| false);
     }
 
     pub fn update_with_drift(&mut self, dt: f32, drift: &mut Drift) {
-        self.advance(dt, |from, to| {
+        self.advance(dt, |_, from, to| {
             drift.catch(from, to) && !drift.covers_width()
         });
         drift.smooth(dt);
     }
 
     pub fn update_with_windows(&mut self, dt: f32, windows: &mut WindowDrifts) {
-        self.advance(dt, |from, to| windows.settle(from, to));
+        self.advance(dt, |_, from, to| windows.settle(from, to));
         windows.drifts.smooth(&windows.world, dt);
     }
 
-    fn advance(&mut self, dt: f32, mut settle: impl FnMut([f32; 2], [f32; 2]) -> bool) {
+    fn advance(
+        &mut self,
+        dt: f32,
+        mut settle: impl FnMut(&mut Profiles, [f32; 2], [f32; 2]) -> bool,
+    ) {
         if dt <= 0.0 || !dt.is_finite() {
             return;
         }
@@ -71,7 +75,11 @@ impl Snow {
             let dy = (13.0 + 15.0 * radius_y) * dt;
             let x = sprite.x + dx;
             let y = sprite.y + dy;
-            if settle([sprite.x, sprite.y + radius_y], [x, y + radius_y]) {
+            if settle(
+                &mut self.profiles,
+                [sprite.x, sprite.y + radius_y],
+                [x, y + radius_y],
+            ) {
                 sprite.x = unit_sample(&mut self.seed) * self.width;
                 sprite.y = -radius_y;
                 continue;
@@ -96,10 +104,8 @@ impl Effect for Snow {
     }
 
     fn update(&mut self, dt: f32, world: &World) {
-        let mut profiles = std::mem::take(&mut self.profiles);
-        self.advance(dt, |from, to| profiles.settle(world, from, to));
-        profiles.smooth(world, dt);
-        self.profiles = profiles;
+        self.advance(dt, |profiles, from, to| profiles.settle(world, from, to));
+        self.profiles.smooth(world, dt);
     }
 
     fn emit(&self, world: &World, out: &mut Vec<Sprite>) {
