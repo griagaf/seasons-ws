@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use windows::{
     Win32::{
-        Foundation::{HWND, WAIT_OBJECT_0, WAIT_TIMEOUT},
+        Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT},
         UI::WindowsAndMessaging::{
             DispatchMessageW, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
             PeekMessageW, QS_ALLINPUT, TranslateMessage, WM_HOTKEY, WM_QUIT,
@@ -15,13 +15,13 @@ use super::{EXIT_HOTKEY_ID, OverlayError};
 
 const MAX_TIMEOUT_MILLISECONDS: u32 = u32::MAX - 1;
 
-pub(super) fn wait(window: HWND, timeout: Duration) -> Result<bool, OverlayError> {
+pub(super) fn wait(timeout: Duration) -> Result<bool, OverlayError> {
     let start = Instant::now();
     let mut message = MSG::default();
     loop {
         // SAFETY: message is writable, and no HWND or message range limits the queue.
         if unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
-            if is_exit(&message, window) {
+            if is_exit(&message) {
                 return Ok(false);
             }
             dispatch(&message);
@@ -54,9 +54,9 @@ pub(super) fn wait(window: HWND, timeout: Duration) -> Result<bool, OverlayError
     }
 }
 
-fn is_exit(message: &MSG, window: HWND) -> bool {
+fn is_exit(message: &MSG) -> bool {
     message.message == WM_QUIT
-        || (message.hwnd == window
+        || (message.hwnd.is_invalid()
             && message.message == WM_HOTKEY
             && message.wParam.0 == EXIT_HOTKEY_ID as usize)
 }

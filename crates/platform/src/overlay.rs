@@ -79,7 +79,7 @@ impl Overlay<'_> {
 
     /// Processes window messages during the wait. Returns false on an exit request.
     pub fn wait(&self, timeout: Duration) -> Result<bool, OverlayError> {
-        messages::wait(self.hwnd(), timeout)
+        messages::wait(timeout)
     }
 }
 
@@ -106,8 +106,7 @@ pub fn with_overlays<E: From<OverlayError>>(
         };
         windows.push(Window::create(&class, origin, size)?);
     }
-    let first = windows.first().ok_or_else(monitors::unavailable)?;
-    let _hotkey = ExitHotkey::register(first)?;
+    let _hotkey = ExitHotkey::register()?;
     let mut overlays = Vec::with_capacity(windows.len());
     for (window, bounds) in windows.iter().zip(bounds) {
         let size = monitor_size(bounds)?;
@@ -239,14 +238,14 @@ impl Drop for Window {
     }
 }
 
-struct ExitHotkey<'window>(&'window Window);
+struct ExitHotkey;
 
-impl<'window> ExitHotkey<'window> {
-    fn register(window: &'window Window) -> Result<Self, OverlayError> {
-        // SAFETY: The target window belongs to this thread and the ID is in the application range.
+impl ExitHotkey {
+    fn register() -> Result<Self, OverlayError> {
+        // SAFETY: The hotkey targets this thread and the ID is in the application range.
         unsafe {
             RegisterHotKey(
-                Some(window.0),
+                None,
                 EXIT_HOTKEY_ID,
                 MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT,
                 u32::from(VK_F10.0),
@@ -256,14 +255,14 @@ impl<'window> ExitHotkey<'window> {
             operation: "RegisterHotKey (Ctrl+Alt+Shift+F10)",
             source,
         })?;
-        Ok(Self(window))
+        Ok(Self)
     }
 }
 
-impl Drop for ExitHotkey<'_> {
+impl Drop for ExitHotkey {
     fn drop(&mut self) {
-        // SAFETY: Registration succeeded, and the borrowed window remains live.
-        let _ = unsafe { UnregisterHotKey(Some(self.0.0), EXIT_HOTKEY_ID) };
+        // SAFETY: Registration succeeded, and the registering thread is still live.
+        let _ = unsafe { UnregisterHotKey(None, EXIT_HOTKEY_ID) };
     }
 }
 
