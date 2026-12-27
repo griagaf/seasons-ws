@@ -7,6 +7,7 @@ pub trait Effect {
     fn mold(&mut self, _world: &World, _point: Option<[f32; 2]>) -> bool {
         false
     }
+    fn toss(&mut self, _velocity: [f32; 2]) {}
     fn update(&mut self, dt: f32, world: &World);
     fn emit(&self, world: &World, out: &mut Vec<Sprite>);
 }
@@ -47,6 +48,13 @@ impl Effects {
             rolling |= layer.mold(&self.world, point);
         }
         rolling
+    }
+
+    /// Releases the held ball using local pixels per second.
+    pub fn toss(&mut self, velocity: [f32; 2]) {
+        for layer in &mut self.layers {
+            layer.toss(velocity);
+        }
     }
 
     pub fn frame(&mut self, dt: f32, out: &mut Vec<Sprite>) {

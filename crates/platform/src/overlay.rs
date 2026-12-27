@@ -97,10 +97,10 @@ pub enum MoldKey {
 pub fn mold_key() -> MoldKey {
     // SAFETY: Both virtual-key codes are valid. No pointers or handles are passed.
     unsafe {
-        if GetAsyncKeyState(i32::from(VK_SHIFT.0)) >= 0 {
-            MoldKey::Released
-        } else if GetAsyncKeyState(i32::from(VK_ESCAPE.0)) < 0 {
+        if GetAsyncKeyState(i32::from(VK_ESCAPE.0)) < 0 {
             MoldKey::Cancelled
+        } else if GetAsyncKeyState(i32::from(VK_SHIFT.0)) >= 0 {
+            MoldKey::Released
         } else {
             MoldKey::Held
         }

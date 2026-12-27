@@ -6,10 +6,11 @@ pub enum Region {
     Drop,
     Leaf,
     Light,
+    Snowball,
 }
 
 impl Region {
-    pub const COUNT: usize = Self::Light as usize + 1;
+    pub const COUNT: usize = Self::Snowball as usize + 1;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
