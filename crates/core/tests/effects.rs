@@ -59,6 +59,11 @@ fn additional_layer_observes_occlusion_and_appends_after_snow() {
     assert_eq!(out.last().map(|s| (s.x, s.y)), Some((20.0, 15.0)));
     effects.sync([]);
     effects.frame(0.1, &mut out);
+    assert!((1001..=1064).contains(&out.len()));
+    assert!(out.iter().all(|sprite| sprite.profile.is_none()));
+    for _ in 0..52 {
+        effects.frame(0.05, &mut out);
+    }
     assert_eq!(out.len(), 1000);
     assert_eq!(out.as_ptr(), ptr);
 }

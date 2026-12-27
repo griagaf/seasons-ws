@@ -74,3 +74,80 @@ fn bursts_span_the_edge_and_stop_removing_snow_when_full() {
     assert_eq!(scene.drifts.profiles[0].drift.heights(), heights);
     assert_eq!(scene.drifts.spills.len(), MAX_SPILLS);
 }
+
+#[test]
+fn losing_the_support_starts_one_fall_from_the_last_visible_cells() {
+    let mut scene = loaded(18);
+    let mut cover = window(66, 6);
+    cover.id = 2;
+    cover.bounds.top = 40;
+    scene.sync(&[cover, window(60, 18)]);
+    assert!(scene.drifts.spills.is_empty());
+    scene.sync(&[cover]);
+    scene.sync(&[]);
+    let mut sprites = Vec::new();
+    scene.emit(&mut sprites);
+    assert_eq!(sprites.len(), 2);
+    assert_eq!([sprites[0].x, sprites[1].x], [63.0, 75.0]);
+    assert!(sprites.iter().all(|s| s.y < 50.0));
+    scene.drifts.smooth(&scene.world, 0.1);
+    assert!(scene.drifts.spills.iter().all(|p| p.sprite.y > 50.0));
+}
+
+#[test]
+fn dislodged_snow_lands_on_the_first_visible_window_below() {
+    let mut scene = loaded(60);
+    let mut near = window(30, 180);
+    near.id = 2;
+    near.bounds.top = 75;
+    let mut far = window(30, 180);
+    far.id = 3;
+    far.bounds.top = 90;
+    scene.sync(&[far, near]);
+    assert_eq!(scene.drifts.spills.len(), 10);
+    for _ in 0..10 {
+        scene.drifts.smooth(&scene.world, 0.05);
+    }
+    assert!(scene.drifts.spills.is_empty());
+    assert!(
+        scene.drifts.profiles[0]
+            .drift
+            .heights()
+            .iter()
+            .all(|&h| h == 0.0)
+    );
+    let snow: f32 = scene.drifts.profiles[1].drift.heights().iter().sum();
+    assert!((snow - 16.0).abs() < 0.001);
+}
+
+#[test]
+fn closing_a_wide_window_reuses_the_buffer_and_releases_slots_below_the_screen() {
+    let mut scene = loaded(900);
+    let buffer = scene.drifts.spills.as_ptr();
+    scene.sync(&[]);
+    let particles = &scene.drifts.spills;
+    assert_eq!(particles.as_ptr(), buffer);
+    assert_eq!(particles.len(), MAX_SPILLS);
+    assert!(particles[0].sprite.x < 80.0 && particles[MAX_SPILLS - 1].sprite.x > 940.0);
+    for _ in 0..16 {
+        scene.drifts.smooth(&scene.world, 0.05);
+    }
+    assert!(scene.drifts.spills.is_empty());
+}
+
+#[test]
+fn hidden_or_offscreen_support_does_not_drop_snow() {
+    let mut scene = loaded(60);
+    let mut cover = window(50, 100);
+    cover.id = 2;
+    cover.bounds.top = 30;
+    scene.sync(&[cover, window(60, 60)]);
+    scene.sync(&[cover]);
+    assert!(scene.drifts.spills.is_empty());
+
+    let mut scene = loaded(60);
+    let mut above = window(60, 60);
+    above.bounds.top = -10;
+    scene.sync(&[above]);
+    assert!(scene.drifts.spills.is_empty());
+}
