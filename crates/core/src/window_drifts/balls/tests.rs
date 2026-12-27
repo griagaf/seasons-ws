@@ -324,3 +324,22 @@ fn airborne_collision_sends_snow_down_to_the_frame_after_a_delay() {
     }
     assert!(scene.profiles[0].drift.heights().iter().any(|&h| h > 1.0));
 }
+
+#[test]
+fn a_fast_vertical_hit_reaches_the_other_ball_before_the_frame() {
+    let (world, mut scene) = loaded();
+    for x in [25., 85.] {
+        scene.mold(&world, Some([x, 49.]));
+        scene.mold(&world, None);
+    }
+    scene.fall(&world, 0.01);
+    let b = &mut scene.balls[0];
+    b.support = None;
+    b.previous = [85., 20.];
+    b.sprite.x = 85.;
+    b.sprite.y = 20.;
+    b.velocity = [0., 800.];
+    scene.fall(&world, 0.05);
+    assert!(scene.balls.is_empty());
+    assert!(scene.spills.len() >= 8);
+}

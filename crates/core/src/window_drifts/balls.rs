@@ -11,6 +11,7 @@ const MAX_AREA: f32 = PI * 24.0 * 24.0;
 
 pub(super) struct Ball {
     previous: [f32; 2],
+    broken: bool,
     support: Option<Window>,
     sprite: Sprite,
     area: f32,
@@ -206,6 +207,7 @@ impl Profiles {
         };
         self.balls.push(Ball {
             previous: point,
+            broken: false,
             support: Some(edge.window),
             sprite,
             area: 0.0,
@@ -232,7 +234,7 @@ impl Profiles {
                     continue;
                 }
                 let to = [ball.sprite.x, ball.sprite.y + radius];
-                if let Some((x, span, drift, edge)) = super::first_contact(
+                if let Some((x, _, _, edge)) = super::first_contact(
                     &mut self.profiles,
                     world,
                     [from, to],
@@ -244,11 +246,8 @@ impl Profiles {
                     ball.sprite.x = x;
                     ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
                     if impact >= BREAK_SPEED {
-                        drift.pile(span, x, ball.area);
-                        ball.break_apart(&mut self.spills);
-                        continue;
-                    }
-                    if impact >= 240.0 {
+                        ball.broken = true;
+                    } else if impact >= 240.0 {
                         ball.velocity = [ball.velocity[0] * 0.55, -0.23 * impact];
                     } else {
                         ball.support = Some(edge.window);
@@ -267,6 +266,7 @@ impl Profiles {
         self.active = active;
         self.balls.truncate(kept);
         self.collide(world);
+        self.resolve_impacts(world);
     }
 
     pub(super) fn emit_balls(&self, world: &World, out: &mut Vec<Sprite>) {

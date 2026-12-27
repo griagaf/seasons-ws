@@ -95,6 +95,27 @@ impl Profiles {
         }
     }
 
+    // A ball may hit another one before reaching the frame in the same step.
+    pub(super) fn resolve_impacts(&mut self, world: &World) {
+        for index in (0..self.balls.len()).rev() {
+            let b = &self.balls[index];
+            if !b.broken {
+                continue;
+            }
+            let [x, y] = b.center();
+            let top = y + b.sprite.radii[0];
+            if let Some((_, span, drift, _)) = super::super::first_contact(
+                &mut self.profiles,
+                world,
+                [[x, top - 0.5], [x, top + 0.5]],
+                &super::super::Landing { ignore: None },
+            ) {
+                drift.pile(span, x, b.area);
+            }
+            self.shatter(index, [x, y]);
+        }
+    }
+
     fn shatter(&mut self, index: usize, [x, y]: [f32; 2]) {
         let mut ball = self.balls.swap_remove(index);
         ball.sprite.x = x;
