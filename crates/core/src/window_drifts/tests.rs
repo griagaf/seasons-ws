@@ -1,0 +1,76 @@
+use std::time::Duration;
+
+use crate::{Rect, Window, WindowDrifts};
+
+use super::MAX_SPILLS;
+
+fn window(left: i32, width: i32) -> Window {
+    Window {
+        id: 1,
+        corner: 0,
+        bounds: Rect {
+            left,
+            top: 50,
+            right: left + width,
+            bottom: 100,
+        },
+    }
+}
+
+fn sync(scene: &mut WindowDrifts, windows: &[Window], ms: u64) {
+    scene
+        .world
+        .sync_at(windows.iter().copied(), Duration::from_millis(ms));
+    scene.drifts.sync(&scene.world);
+}
+
+fn loaded(width: i32) -> WindowDrifts {
+    let mut scene = WindowDrifts::new(1000, 200);
+    scene.sync(&[window(50, width)]);
+    for x in (50..50 + width).step_by(6) {
+        let center = x as f32 + 3.0;
+        assert!(scene.settle([center, 49.0], [center, 51.0]));
+    }
+    sync(&mut scene, &[window(60, width)], 20);
+    assert!(scene.drifts.spills.is_empty());
+    scene
+}
+
+#[test]
+fn reversal_sheds_only_exposed_cells_and_launches_in_the_new_direction() {
+    let mut scene = loaded(18);
+    let mut cover = window(56, 6);
+    cover.id = 2;
+    cover.bounds.top = 40;
+    sync(&mut scene, &[cover, window(50, 18)], 40);
+    assert_eq!(scene.drifts.profiles[1].drift.heights(), &[1.2, 1.6, 1.2]);
+    let particles = &scene.drifts.spills;
+    assert_eq!(particles.len(), 2);
+    assert_eq!([particles[0].sprite.x, particles[1].sprite.x], [53.0, 65.0]);
+    assert!(
+        particles
+            .iter()
+            .all(|p| p.velocity[0] == -150.0 && p.velocity[1] < 0.0)
+    );
+
+    scene.drifts.smooth(&scene.world, 0.02);
+    assert_eq!(scene.drifts.spills[0].sprite.x, 50.0);
+    for _ in 0..16 {
+        scene.drifts.smooth(&scene.world, 0.05);
+    }
+    assert!(scene.drifts.spills.is_empty());
+}
+
+#[test]
+fn bursts_span_the_edge_and_stop_removing_snow_when_full() {
+    let mut scene = loaded(900);
+    sync(&mut scene, &[window(50, 900)], 40);
+    let particles = &scene.drifts.spills;
+    assert_eq!(particles.len(), MAX_SPILLS);
+    assert!(particles[0].sprite.x < 70.0 && particles[MAX_SPILLS - 1].sprite.x > 930.0);
+    let heights = scene.drifts.profiles[0].drift.heights().to_vec();
+    assert_eq!(heights.iter().filter(|&&h| h == 1.2).count(), MAX_SPILLS);
+    sync(&mut scene, &[window(60, 900)], 60);
+    assert_eq!(scene.drifts.profiles[0].drift.heights(), heights);
+    assert_eq!(scene.drifts.spills.len(), MAX_SPILLS);
+}

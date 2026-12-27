@@ -85,6 +85,24 @@ fn window(id: usize, left: i32, top: i32) -> Window {
 }
 
 #[test]
+fn shake_requires_more_than_twenty_thousand_pixels_per_second_squared() {
+    for (distance, shakes) in [(7, false), (8, false), (9, true)] {
+        let mut effects = Effects::new(200, 200);
+        effects.sync_at([window(1, 50, 80)], Duration::ZERO);
+        let mut sprites = Vec::new();
+        for _ in 0..15 {
+            effects.frame(0.05, &mut sprites);
+        }
+        effects.sync_at([window(1, 54, 80)], Duration::from_millis(20));
+        effects.frame(0.0, &mut sprites);
+        let before = sprites.len();
+        effects.sync_at([window(1, 58 - distance, 80)], Duration::from_millis(40));
+        effects.frame(0.0, &mut sprites);
+        assert_eq!(sprites.len() > before, shakes);
+    }
+}
+
+#[test]
 fn dragging_a_resize_handle_resets_translation_history() {
     let mut world = World::new(200, 200);
     world.sync_at([window(1, 0, 0)], Duration::ZERO);
