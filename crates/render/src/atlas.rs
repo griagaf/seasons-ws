@@ -26,6 +26,13 @@ fn texels(region: Region) -> [u8; SIDE * SIDE] {
             Region::Drop => (x.hypot(y) - y * 0.22 + 0.24, 0.18),
             Region::Leaf => (x.abs() + y * y, 0.16),
             Region::Light => (x.hypot(y), 0.28),
+            Region::Snowball => {
+                let a = y.atan2(x);
+                let ridge = 0.035 * (5.0 * a).sin()
+                    + 0.024 * (9.0 * a + 1.7).cos()
+                    + 0.014 * (15.0 * a).sin();
+                (x.hypot(y) + ridge - 0.035, 0.065)
+            }
         };
         let falloff = ((0.95 - distance) / softness).clamp(0.0, 1.0);
         let alpha = falloff * falloff * (3.0 - 2.0 * falloff);
@@ -34,7 +41,14 @@ fn texels(region: Region) -> [u8; SIDE * SIDE] {
 }
 
 pub fn texture_view(device: &ID3D11Device) -> Result<ID3D11ShaderResourceView> {
-    let pixels = [Region::Flake, Region::Drop, Region::Leaf, Region::Light].map(texels);
+    let pixels = [
+        Region::Flake,
+        Region::Drop,
+        Region::Leaf,
+        Region::Light,
+        Region::Snowball,
+    ]
+    .map(texels);
     let data: [_; Region::COUNT] = pixels.each_ref().map(|pixels| D3D11_SUBRESOURCE_DATA {
         pSysMem: pixels.as_ptr().cast(),
         SysMemPitch: SIDE as u32,
@@ -78,4 +92,18 @@ pub fn sampler(device: &ID3D11Device) -> Result<ID3D11SamplerState> {
     // SAFETY: The sampler descriptor is initialized and sampler is a writable output slot.
     unsafe { device.CreateSamplerState(&desc, Some(&mut sampler))? };
     sampler.ok_or_else(|| Error::from_hresult(E_FAIL))
+}
+
+#[cfg(test)]
+#[test]
+fn packed_snow_has_a_solid_center_and_an_uneven_edge() {
+    let mask = texels(Region::Snowball);
+    let at = |x: usize, y: usize| mask[y * SIDE + x];
+    for y in 6..26 {
+        for x in 6..26 {
+            assert_eq!(at(x, y), 255);
+        }
+    }
+    assert_eq!(at(0, 0), 0);
+    assert!((0..SIDE).any(|x| at(x, 16) != at(16, x)));
 }

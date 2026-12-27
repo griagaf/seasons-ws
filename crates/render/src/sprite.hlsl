@@ -44,5 +44,16 @@ float4 pixel_main(Vertex input) : SV_Target
         return float4(tint * input.material.rgb, 1.0) * (input.opacity * coverage);
     }
     float alpha = atlas.Sample(atlas_sampler, float3(input.uv, input.material.a)) * input.opacity;
-    return float4(input.material.rgb * alpha, alpha);
+    float3 color = input.material.rgb;
+    if (input.material.a == 4.0)
+    {
+        float2 p = input.uv * 2.0 - 1.0;
+        float sine, cosine;
+        sincos(input.profile.x, sine, cosine);
+        float2 normal = float2(cosine * p.x - sine * p.y, sine * p.x + cosine * p.y);
+        float light = saturate(0.58 - dot(normal, float2(0.32, 0.55)) - 0.22 * dot(p,p));
+        float grain = frac(52.982 * frac(dot(floor(input.uv * 36), float2(0.06711,0.00584))));
+        color = lerp(float3(0.67, 0.80, 0.94), color, light) + 0.045 * grain;
+    }
+    return float4(saturate(color) * alpha, alpha);
 }

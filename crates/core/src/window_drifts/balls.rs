@@ -46,7 +46,9 @@ impl Ball {
         out.push(Sprite {
             x: sprite.x + radius * 0.47 * cos,
             y: sprite.y + radius * 0.47 * sin,
-            radii: [radius * 0.26; 2],
+            radii: [radius * 0.24; 2],
+            region: Region::Light,
+            opacity: 0.7,
             tint: [255; 3],
             ..sprite
         });
@@ -144,8 +146,8 @@ impl Profiles {
         let index = self.balls.len();
         let sprite = Sprite {
             x: point[0],
-            region: Region::Light,
-            tint: [204, 225, 247],
+            region: Region::Snowball,
+            tint: [242, 249, 255],
             ..Sprite::default()
         };
         self.balls.push(Ball {
