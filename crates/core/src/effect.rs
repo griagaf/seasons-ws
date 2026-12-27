@@ -4,6 +4,9 @@ use crate::{CursorPath, Snow, Sprite, Window, World};
 
 pub trait Effect {
     fn on_windows(&mut self, _world: &World) {}
+    fn mold(&mut self, _world: &World, _point: Option<[f32; 2]>) -> bool {
+        false
+    }
     fn update(&mut self, dt: f32, world: &World);
     fn emit(&self, world: &World, out: &mut Vec<Sprite>);
 }
@@ -35,6 +38,15 @@ impl Effects {
         for effect in &mut self.layers {
             effect.on_windows(&self.world);
         }
+    }
+
+    /// Sends a local rolling point or ends the gesture on every layer.
+    pub fn mold(&mut self, point: Option<[f32; 2]>) -> bool {
+        let mut rolling = false;
+        for layer in &mut self.layers {
+            rolling |= layer.mold(&self.world, point);
+        }
+        rolling
     }
 
     pub fn frame(&mut self, dt: f32, out: &mut Vec<Sprite>) {

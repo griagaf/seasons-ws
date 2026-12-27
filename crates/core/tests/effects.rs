@@ -89,3 +89,35 @@ fn layered_snow_matches_the_original_simulation_and_draw_order() {
         }
     }
 }
+
+#[test]
+fn layers_receive_screen_local_gestures_and_release() {
+    struct Capture(bool);
+    impl Effect for Capture {
+        fn mold(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
+            assert_eq!(world.size(), [120, 60]);
+            self.0 = point == Some([50., 40.]);
+            self.0
+        }
+
+        fn update(&mut self, _: f32, _: &World) {}
+
+        fn emit(&self, _: &World, out: &mut Vec<Sprite>) {
+            if self.0 {
+                out.push(Sprite::default());
+            }
+        }
+    }
+
+    let mut effects = Effects::new(120, 60);
+    assert!(!effects.mold(Some([50., 40.])));
+    effects.add(Capture(false));
+    effects.add(Capture(false));
+    assert!(effects.mold(Some([50., 40.])));
+    let mut out = Vec::new();
+    effects.frame(0.01, &mut out);
+    assert_eq!(out.len(), 1002);
+    assert!(!effects.mold(None));
+    effects.frame(0.01, &mut out);
+    assert_eq!(out.len(), 1000);
+}
