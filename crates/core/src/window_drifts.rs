@@ -2,6 +2,8 @@ use std::ops::Range;
 
 use crate::{Drift, Edge, Sprite, Window, World};
 
+mod balls;
+
 #[cfg(test)]
 mod tests;
 
@@ -115,6 +117,8 @@ impl WindowDrifts {
 pub(super) struct Profiles {
     profiles: Vec<WindowDrift>,
     spills: Vec<Spill>,
+    balls: Vec<balls::Ball>,
+    active: Option<usize>,
 }
 
 impl Profiles {
@@ -122,6 +126,8 @@ impl Profiles {
         Self {
             profiles: Vec::new(),
             spills: Vec::with_capacity(MAX_SPILLS),
+            balls: Vec::with_capacity(balls::LIMIT),
+            active: None,
         }
     }
 
@@ -209,6 +215,7 @@ impl Profiles {
             }
         }
         out.extend(self.spills.iter().map(|spill| spill.sprite));
+        self.emit_balls(world, out);
     }
 
     pub(super) fn smooth(&mut self, world: &World, dt: f32) {

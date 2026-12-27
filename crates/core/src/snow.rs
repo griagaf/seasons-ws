@@ -157,6 +157,10 @@ impl Effect for Snow {
         self.profiles.sync(world);
     }
 
+    fn mold(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
+        self.profiles.mold(world, point)
+    }
+
     fn update(&mut self, dt: f32, world: &World) {
         self.advance(dt, Support::Scene(world));
         self.profiles.smooth(world, dt);
