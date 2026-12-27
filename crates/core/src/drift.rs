@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use crate::Sprite;
+use crate::{Edge, Sprite};
 
 const CELL_WIDTH: u32 = 6;
 const MAX_HEIGHT: f32 = 14.0;
@@ -166,6 +166,35 @@ impl Drift {
 
     pub fn heights(&self) -> &[f32] {
         &self.heights[..self.edge.len().div_ceil(CELL_WIDTH as usize)]
+    }
+
+    pub(super) fn shake(&mut self, edge: &Edge, slots: usize, mut release: impl FnMut([f32; 2])) {
+        let end = self.edge.end;
+        let centers = self.edge.clone().step_by(CELL_WIDTH as usize).map(|left| {
+            let right = left.saturating_add(CELL_WIDTH).min(end);
+            (left as f32 + right as f32) * 0.5
+        });
+        let eligible = |x, height| height >= DEPOSIT_HEIGHT && edge.segment_at(x).is_some();
+        let available = centers
+            .clone()
+            .zip(&self.heights)
+            .filter(|&(x, &h)| eligible(x, h))
+            .count();
+        let budget = slots.min(available);
+        let mut balance = available / 2;
+        for (x, height) in centers.zip(&mut self.heights) {
+            if !eligible(x, *height) {
+                continue;
+            }
+            // Spread a limited burst across the whole exposed profile.
+            balance += budget;
+            if balance >= available {
+                balance -= available;
+                let y = self.y.max(*height) - *height * 0.5;
+                release([x, y]);
+                *height *= 0.75;
+            }
+        }
     }
 
     pub fn smooth(&mut self, dt: f32) {

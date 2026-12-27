@@ -1,6 +1,7 @@
 use crate::{Drift, Sprite, Window, World};
 
 const MAX_SPILLS: usize = 64;
+const SHAKE_ACCELERATION: f32 = 20_000.0;
 
 struct Spill {
     sprite: Sprite,
@@ -95,6 +96,20 @@ impl Profiles {
             profile.drift.set_edge(window.support(), window.bounds.top);
             profile.drift.corner = window.corner;
             profile.drift.phase = (window.id % 997) as f32;
+            if !edge.exposed.is_empty()
+                && self.spills.len() < MAX_SPILLS
+                && let Some(motion) = world.motion(window.id)
+                && motion.acceleration[0].hypot(motion.acceleration[1]) > SHAKE_ACCELERATION
+            {
+                let [vx, vy] = motion.velocity;
+                let transfer = 0.3_f32.min(360.0 / vx.hypot(vy));
+                let slots = MAX_SPILLS - self.spills.len();
+                profile.drift.shake(edge, slots, |position| {
+                    let variation = (position[0] * 0.618).fract();
+                    let velocity = [vx * transfer, vy * transfer - 25.0 - 20.0 * variation];
+                    self.spills.push(Spill::new(position, velocity, variation));
+                });
+            }
         }
         self.profiles.truncate(world.edges().len());
     }
