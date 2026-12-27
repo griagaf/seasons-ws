@@ -222,9 +222,9 @@ impl Profiles {
                     [from, to],
                     &super::Landing { ignore: None },
                 ) {
-                    let distance = (edge.window.bounds.top as f32 - from[1]).max(0.0);
+                    let distance = edge.window.bounds.top as f32 - from[1];
                     let initial = ball.velocity[1] - 540.0 * dt;
-                    let impact = (initial * initial + 1080.0 * distance).sqrt();
+                    let impact = (initial * initial + 1080.0 * distance).max(0.0).sqrt();
                     ball.sprite.x = x;
                     ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
                     if impact >= BREAK_SPEED {
@@ -232,8 +232,12 @@ impl Profiles {
                         ball.break_apart(&mut self.spills);
                         continue;
                     }
-                    ball.support = Some(edge.window);
-                    ball.velocity = [0.0; 2];
+                    if impact >= 240.0 {
+                        ball.velocity = [ball.velocity[0] * 0.55, -0.23 * impact];
+                    } else {
+                        ball.support = Some(edge.window);
+                        ball.velocity = [0.0; 2];
+                    }
                 } else if ball.sprite.y - radius >= bottom {
                     continue;
                 }

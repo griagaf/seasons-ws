@@ -242,3 +242,35 @@ fn fast_flight_breaks_both_balls_on_contact_and_builds_a_shared_mound() {
     assert!(heights[11..14].iter().any(|&h| h > 3.0));
     assert_eq!(heights[0], 0.0);
 }
+
+#[test]
+fn medium_impact_bounces_once_then_rests_on_the_support() {
+    let (world, mut scene) = loaded();
+    scene.mold(&world, Some([43., 49.]));
+    scene.mold(&world, Some([43., 30.]));
+    scene.toss([60., 500.]);
+    for _ in 0..3 {
+        scene.fall(&world, 0.02);
+    }
+    let ball = &scene.balls[0];
+    assert!(ball.support.is_none());
+    assert!(ball.velocity[1] < 0.);
+    for _ in 0..20 {
+        scene.fall(&world, 0.02);
+    }
+    assert_eq!(scene.balls[0].support, Some(window(1, 50)));
+    assert_eq!(scene.balls[0].velocity, [0.; 2]);
+}
+
+#[test]
+fn a_drop_from_rest_keeps_its_horizontal_position() {
+    let (world, mut scene) = loaded();
+    scene.mold(&world, Some([43., 49.]));
+    scene.mold(&world, Some([60., 30.]));
+    scene.toss([0., 0.]);
+    for _ in 0..20 {
+        scene.fall(&world, 0.02);
+    }
+    assert_eq!(scene.balls[0].sprite.x, 60.);
+    assert_eq!(scene.balls[0].support, Some(window(1, 50)));
+}
