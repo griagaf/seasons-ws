@@ -1,6 +1,6 @@
 use std::{ops::Range, time::Duration};
 
-use crate::{Motion, Window, motion};
+use crate::{CursorPath, Motion, Window, motion};
 
 pub struct Edge {
     pub window: Window,
@@ -28,6 +28,7 @@ pub(super) fn segment_at(spans: &[Range<i32>], x: f32) -> Option<Range<i32>> {
 }
 
 pub struct World {
+    pub(crate) cursor: Option<CursorPath>,
     size: [u32; 2],
     windows: Vec<Window>,
     tracks: Vec<motion::Track>,
@@ -37,11 +38,16 @@ pub struct World {
 impl World {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
+            cursor: None,
             size: [width, height],
             windows: Vec::new(),
             tracks: Vec::new(),
             edges: Vec::new(),
         }
+    }
+
+    pub fn cursor(&self) -> Option<CursorPath> {
+        self.cursor
     }
 
     pub fn size(&self) -> [u32; 2] {

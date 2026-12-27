@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use seasons_core::{Effects, Rect, Sprite, Window};
+use seasons_core::{Cursor, CursorPath, Effects, Rect, Sprite, Window};
 use seasons_platform::{Overlay, SessionEnd, WindowBounds, WindowTracker};
 use seasons_render::{RenderError, Renderer, is_device_lost};
 
@@ -44,8 +44,9 @@ impl<'a> Screen<'a> {
         self.effects.sync_at(windows, time);
     }
 
-    fn draw(&mut self, dt: f32) -> Result<(), RenderError> {
-        self.effects.frame(dt, &mut self.sprites);
+    fn draw(&mut self, dt: f32, path: Option<CursorPath>) -> Result<(), RenderError> {
+        let local = path.map(|p| p.relative_to(self.overlay.origin()));
+        self.effects.frame_with_cursor(dt, local, &mut self.sprites);
         recovery::draw(
             &mut self.renderer,
             || Renderer::new(self.overlay, self.sprites.len()),
@@ -57,6 +58,7 @@ impl<'a> Screen<'a> {
 pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
     let mut screens: Vec<_> = overlays.iter().map(Screen::new).collect();
     let mut tracker = WindowTracker::new(overlays)?;
+    let mut cursor = Cursor::default();
     let start = Instant::now();
     let mut last_frame = start;
     let mut next_frame = last_frame;
@@ -77,7 +79,10 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
             }
         }
         let dt = now.duration_since(last_frame).as_secs_f32();
-        let frame = screens.iter_mut().try_for_each(|screen| screen.draw(dt));
+        let path = cursor.sample(seasons_platform::cursor_position(), dt);
+        let frame = screens
+            .iter_mut()
+            .try_for_each(|screen| screen.draw(dt, path));
         last_frame = now;
         next_frame = match frame {
             Ok(()) => (next_frame + FRAME_INTERVAL).max(now),

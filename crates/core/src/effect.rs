@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use crate::{Snow, Sprite, Window, World};
+use crate::{CursorPath, Snow, Sprite, Window, World};
 
 pub trait Effect {
     fn on_windows(&mut self, _world: &World) {}
@@ -38,10 +38,21 @@ impl Effects {
     }
 
     pub fn frame(&mut self, dt: f32, out: &mut Vec<Sprite>) {
+        self.frame_with_cursor(dt, None, out);
+    }
+
+    pub fn frame_with_cursor(
+        &mut self,
+        dt: f32,
+        cursor: Option<CursorPath>,
+        out: &mut Vec<Sprite>,
+    ) {
+        self.world.cursor = cursor;
         out.clear();
         for effect in &mut self.layers {
             effect.update(dt, &self.world);
             effect.emit(&self.world, out);
         }
+        self.world.cursor = None;
     }
 }

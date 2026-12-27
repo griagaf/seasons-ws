@@ -2,6 +2,7 @@
 
 //! Симуляция эффектов и общие типы сцены.
 
+mod cursor;
 mod drift;
 mod effect;
 mod motion;
@@ -12,6 +13,7 @@ mod window_drifts;
 mod world;
 pub use world::{Edge, World};
 
+pub use cursor::{Cursor, CursorPath};
 pub use drift::Drift;
 pub use effect::{Effect, Effects};
 pub use motion::Motion;
