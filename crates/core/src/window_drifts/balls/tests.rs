@@ -189,3 +189,22 @@ fn fast_tracks_stop_before_a_cover_and_resize_can_remove_support() {
     assert_eq!(scene.active, None);
     assert_eq!(scene.balls[0].support, None);
 }
+
+#[test]
+fn lift_carries_the_ball_without_collecting_more_and_release_restores_gravity() {
+    let (world, mut scene) = loaded();
+    assert!(scene.mold(&world, Some([25., 49.])));
+    assert!(scene.mold(&world, Some([55., 49.])));
+    let area = scene.balls[0].area;
+    assert!(scene.mold(&world, Some([55., 42.])));
+    assert!(scene.balls[0].support.is_some());
+    assert!(scene.mold(&world, Some([75., 23.])));
+    scene.fall(&world, 0.05);
+    assert_eq!(scene.balls[0].sprite.y, 23.);
+    assert_eq!(scene.balls[0].area, area);
+    assert!(scene.balls[0].support.is_none());
+    assert!(!scene.mold(&world, None));
+    scene.fall(&world, 0.05);
+    assert!(scene.balls[0].sprite.y > 23.);
+    assert!(scene.mold(&world, Some([75., 24.])));
+}

@@ -119,6 +119,7 @@ pub(super) struct Profiles {
     spills: Vec<Spill>,
     balls: Vec<balls::Ball>,
     active: Option<usize>,
+    grip_y: f32,
     cancelled: bool,
 }
 
@@ -129,6 +130,7 @@ impl Profiles {
             spills: Vec::with_capacity(MAX_SPILLS),
             balls: Vec::with_capacity(balls::LIMIT),
             active: None,
+            grip_y: 0.0,
             cancelled: false,
         }
     }

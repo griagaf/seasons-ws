@@ -98,6 +98,14 @@ impl Profiles {
         let Some(index) = active.or_else(|| self.start(world, [x, y])) else {
             return false;
         };
+        if active.is_none() {
+            self.grip_y = y;
+        }
+        if self.balls[index].support.is_none() || y <= self.grip_y - 8.0 {
+            self.carry(index, [x, y]);
+            self.active = Some(index);
+            return true;
+        }
         let ball = &mut self.balls[index];
         let Some(edge) = ball.edge(world) else {
             return false;
@@ -132,11 +140,23 @@ impl Profiles {
         true
     }
 
+    fn carry(&mut self, index: usize, [x, y]: [f32; 2]) {
+        let ball = &mut self.balls[index];
+        let radius = ball.sprite.radii[0];
+        let dx = x - ball.sprite.x;
+        ball.sprite.rotation += dx / radius;
+        ball.sprite.x = x;
+        ball.sprite.y = y;
+        ball.support = None;
+        ball.velocity = [0.0; 2];
+    }
+
     fn start(&mut self, world: &World, point: [f32; 2]) -> Option<usize> {
         let [x, y] = point;
         if let Some(index) = self.balls.iter().rposition(|b| {
             let sprite = b.sprite;
-            (sprite.x - x).hypot(sprite.y - y) <= sprite.radii[0] && b.visible(world)
+            (sprite.x - x).hypot(sprite.y - y) <= sprite.radii[0]
+                && (b.support.is_none() || b.visible(world))
         }) {
             return Some(index);
         }
@@ -169,7 +189,7 @@ impl Profiles {
         let mut active = None;
         for index in 0..self.balls.len() {
             let ball = &mut self.balls[index];
-            if ball.support.is_none() {
+            if ball.support.is_none() && self.active != Some(index) {
                 let radius = ball.sprite.radii[0];
                 let from = [ball.sprite.x, ball.sprite.y + radius];
                 ball.sprite.y += (ball.velocity[1] + 270.0 * dt) * dt;
