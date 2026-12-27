@@ -16,11 +16,15 @@ impl Edge {
     }
 
     pub fn segment_at(&self, x: f32) -> Option<Range<i32>> {
-        self.exposed
-            .iter()
-            .find(|span| (f64::from(span.start)..f64::from(span.end)).contains(&f64::from(x)))
-            .cloned()
+        segment_at(&self.exposed, x)
     }
+}
+
+pub(super) fn segment_at(spans: &[Range<i32>], x: f32) -> Option<Range<i32>> {
+    spans
+        .iter()
+        .find(|span| (f64::from(span.start)..f64::from(span.end)).contains(&f64::from(x)))
+        .cloned()
 }
 
 pub struct World {

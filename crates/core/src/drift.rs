@@ -169,12 +169,24 @@ impl Drift {
     }
 
     pub(super) fn shake(&mut self, edge: &Edge, slots: usize, mut release: impl FnMut([f32; 2])) {
+        let eligible = |x, height| height >= DEPOSIT_HEIGHT && edge.segment_at(x).is_some();
+        self.shed(slots, eligible, |position, height| {
+            release(position);
+            *height *= 0.75;
+        });
+    }
+
+    fn shed(
+        &mut self,
+        slots: usize,
+        eligible: impl Fn(f32, f32) -> bool,
+        mut release: impl FnMut([f32; 2], &mut f32),
+    ) {
         let end = self.edge.end;
         let centers = self.edge.clone().step_by(CELL_WIDTH as usize).map(|left| {
             let right = left.saturating_add(CELL_WIDTH).min(end);
             (left as f32 + right as f32) * 0.5
         });
-        let eligible = |x, height| height >= DEPOSIT_HEIGHT && edge.segment_at(x).is_some();
         let available = centers
             .clone()
             .zip(&self.heights)
@@ -191,8 +203,7 @@ impl Drift {
             if balance >= available {
                 balance -= available;
                 let y = self.y.max(*height) - *height * 0.5;
-                release([x, y]);
-                *height *= 0.75;
+                release([x, y], height);
             }
         }
     }
