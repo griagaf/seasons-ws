@@ -39,6 +39,25 @@ fn sweep(fps: usize) -> f32 {
 }
 
 #[test]
+fn resuming_does_not_dump_the_remaining_push_into_one_frame() {
+    let mut scene = Effects::new(1920, 1080);
+    let mut out = Vec::new();
+    let path = CursorPath {
+        from: [0.0, 540.0],
+        to: [1920.0, 540.0],
+    };
+    scene.frame_with_cursor(0.016, Some(path), &mut out);
+    let previous = out.clone();
+    scene.frame(0.25, &mut out);
+    let (before, after) = previous
+        .iter()
+        .zip(&out)
+        .find(|(s, _)| (s.x - 960.0).abs() < 500.0 && (s.y - 540.0).abs() < 50.0)
+        .expect("flake in the swipe");
+    assert!((after.x - before.x).abs() < 0.1);
+}
+
+#[test]
 fn same_swipe_at_30_and_60_fps() {
     let slow = sweep(30);
     let fast = sweep(60);
