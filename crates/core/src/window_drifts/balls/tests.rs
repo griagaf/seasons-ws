@@ -116,6 +116,9 @@ fn closing_the_support_cancels_the_roll_and_a_hard_impact_uses_remaining_slots()
     }
     assert!(scene.balls.is_empty());
     assert_eq!(scene.spills.len(), MAX_SPILLS);
+    let pile = scene.profiles[0].drift.heights();
+    assert!(pile.iter().any(|&h| h > 5.0));
+    assert!(pile.iter().all(|&h| h <= 14.0));
     assert!(scene.spills[MAX_SPILLS - 1].velocity[0] > 0.);
     assert!(scene.spills[MAX_SPILLS - 2].velocity[0] < 0.);
 }

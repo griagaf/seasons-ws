@@ -173,7 +173,7 @@ impl Profiles {
                 ball.sprite.x += ball.velocity[0] * dt;
                 ball.sprite.rotation += ball.velocity[0] * dt / radius;
                 let to = [ball.sprite.x, ball.sprite.y + radius];
-                if let Some((x, _, _, edge)) = super::first_contact(
+                if let Some((x, span, drift, edge)) = super::first_contact(
                     &mut self.profiles,
                     world,
                     [from, to],
@@ -185,6 +185,7 @@ impl Profiles {
                     ball.sprite.x = x;
                     ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
                     if impact >= BREAK_SPEED {
+                        drift.pile(span, x, ball.area);
                         ball.break_apart(&mut self.spills);
                         continue;
                     }

@@ -225,6 +225,32 @@ impl Drift {
         area
     }
 
+    pub(crate) fn pile(&mut self, span: Range<i32>, x: f32, area: f32) {
+        let half_width = (area / MAX_HEIGHT).max(CELL_WIDTH as f32);
+        let width = CELL_WIDTH as f32;
+        let peak = (area / half_width).min(MAX_HEIGHT);
+        let start = self.edge.start;
+        let end = self.edge.end;
+        let first = ((x - half_width - start as f32).max(0.0) / width) as usize;
+        let last = ((x + half_width - start as f32).max(0.0) / width) as usize;
+        let count = self.heights().len();
+        for (i, height) in self.heights[..count]
+            .iter_mut()
+            .enumerate()
+            .take(last + 1)
+            .skip(first)
+        {
+            let left = start + i as u32 * CELL_WIDTH;
+            let right = left.saturating_add(CELL_WIDTH).min(end);
+            if (left as i32) < span.start || right as i32 > span.end {
+                continue;
+            }
+            let center = (left as f32 + right as f32) * 0.5;
+            let weight = (1.0 - (center - x).abs() / half_width).max(0.0);
+            *height = (*height + peak * weight).min(MAX_HEIGHT);
+        }
+    }
+
     pub fn heights(&self) -> &[f32] {
         &self.heights[..self.edge.len().div_ceil(CELL_WIDTH as usize)]
     }
