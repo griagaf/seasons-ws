@@ -274,3 +274,30 @@ fn a_drop_from_rest_keeps_its_horizontal_position() {
     assert_eq!(scene.balls[0].sprite.x, 60.);
     assert_eq!(scene.balls[0].support, Some(window(1, 50)));
 }
+
+#[test]
+fn carrying_back_to_an_open_edge_places_the_ball_and_restarts_the_roll() {
+    let (world, mut scene) = loaded();
+    scene.mold(&world, Some([25., 49.]));
+    scene.mold(&world, Some([25., 20.]));
+    assert!(scene.mold(&world, Some([85., 49.])));
+    assert_eq!(scene.balls[0].support, Some(window(1, 50)));
+    assert!(scene.mold(&world, Some([97., 49.])));
+    assert_eq!(scene.balls[0].sprite.x, 97.);
+    scene.toss([300., 0.]);
+    assert_eq!(scene.balls[0].velocity, [0.; 2]);
+}
+
+#[test]
+fn dragging_through_a_second_ball_consumes_the_capture_until_release() {
+    let (world, mut scene) = loaded();
+    scene.mold(&world, Some([91., 49.]));
+    scene.mold(&world, None);
+    scene.mold(&world, Some([25., 49.]));
+    scene.fall(&world, 0.02);
+    scene.mold(&world, Some([97., 49.]));
+    scene.fall(&world, 0.02);
+    assert!(scene.balls.is_empty());
+    assert_eq!(scene.active, None);
+    assert!(!scene.mold(&world, Some([115., 49.])));
+}

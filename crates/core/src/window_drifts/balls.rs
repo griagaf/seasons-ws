@@ -104,7 +104,7 @@ impl Profiles {
             self.grip_y = y;
         }
         if self.balls[index].support.is_none() || y <= self.grip_y - 8.0 {
-            self.carry(index, [x, y]);
+            self.carry(world, index, [x, y]);
             self.active = Some(index);
             return true;
         }
@@ -155,10 +155,23 @@ impl Profiles {
         ball.velocity = [vx * transfer, vy * transfer];
     }
 
-    fn carry(&mut self, index: usize, [x, y]: [f32; 2]) {
+    fn carry(&mut self, world: &World, index: usize, [x, y]: [f32; 2]) {
         let ball = &mut self.balls[index];
         let radius = ball.sprite.radii[0];
         let dx = x - ball.sprite.x;
+        let feet = ball.sprite.y + radius;
+        let target = world.edges().iter().find(|edge| {
+            let top = edge.window.bounds.top as f32;
+            feet <= top + 0.01 && y + radius >= top && y <= top && edge.segment_at(x).is_some()
+        });
+        if let Some(edge) = target {
+            ball.support = Some(edge.window);
+            ball.sprite.x = x;
+            ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
+            ball.velocity = [0.; 2];
+            self.grip_y = y;
+            return;
+        }
         ball.sprite.rotation += dx / radius;
         ball.sprite.x = x;
         ball.sprite.y = y;
