@@ -119,3 +119,44 @@ fn closing_the_support_cancels_the_roll_and_a_hard_impact_uses_remaining_slots()
     assert!(scene.spills[MAX_SPILLS - 1].velocity[0] > 0.);
     assert!(scene.spills[MAX_SPILLS - 2].velocity[0] < 0.);
 }
+
+#[test]
+fn closing_the_support_does_not_transfer_an_active_gesture_to_new_snow() {
+    let (mut world, mut scene) = loaded();
+    assert!(scene.mold(&world, Some([25., 49.])));
+    world.sync([window(2, 55)]);
+    scene.sync(&world);
+    for _ in 0..8 {
+        scene.profiles[0].drift.deposit(25.);
+    }
+    assert!(!scene.mold(&world, Some([25., 54.])));
+    assert_eq!(scene.balls.len(), 1);
+    assert!(!scene.mold(&world, None));
+    assert!(scene.mold(&world, Some([25., 54.])));
+}
+
+#[test]
+fn reaching_the_limit_preserves_the_next_cell_and_a_lost_ball_frees_space() {
+    let (world, mut scene) = loaded();
+    let buffer = scene.balls.as_ptr();
+    for index in 0..LIMIT {
+        let x = 13. + 6. * index as f32;
+        assert!(scene.mold(&world, Some([x, 49.])));
+        assert!(!scene.mold(&world, None));
+    }
+    let before = scene.profiles[0].drift.heights()[LIMIT];
+    assert!(!scene.mold(&world, Some([109., 49.])));
+    assert_eq!(scene.profiles[0].drift.heights()[LIMIT], before);
+    assert!(scene.mold(&world, Some([13., 49.])));
+    assert!(!scene.mold(&world, Some([3., 49.])));
+    assert!(scene.mold(&world, Some([19., 49.])));
+    for _ in 0..30 {
+        scene.fall(&world, 0.05);
+    }
+    assert_eq!(scene.active, Some(0));
+    assert_eq!(scene.balls.len(), LIMIT - 1);
+    assert!(!scene.mold(&world, None));
+    assert!(scene.mold(&world, Some([109., 49.])));
+    assert_eq!(scene.balls.len(), LIMIT);
+    assert_eq!(scene.balls.as_ptr(), buffer);
+}

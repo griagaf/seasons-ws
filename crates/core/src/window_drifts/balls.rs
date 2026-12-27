@@ -69,12 +69,16 @@ impl Profiles {
             }
             if self.active == Some(index) && !ball.visible(world) {
                 self.active = None;
+                self.cancelled = true;
             }
         }
     }
 
     pub(crate) fn mold(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
         let active = self.active.take();
+        if std::mem::take(&mut self.cancelled) {
+            return false;
+        }
         let Some([x, y]) = point.filter(|p| p.iter().all(|v| v.is_finite())) else {
             return false;
         };

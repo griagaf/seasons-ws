@@ -100,7 +100,7 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
                 let local = gesture.local(point, index, screen.overlay.origin());
                 let active = screen.effects.mold(local);
                 gesture.contact(index, active);
-                screen.draw(dt, path, local.filter(|_| active))
+                screen.draw(dt, path.filter(|_| !active), local.filter(|_| active))
             });
         last_frame = now;
         next_frame = match frame {
