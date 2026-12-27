@@ -97,3 +97,25 @@ fn rolling_off_a_free_end_lands_on_the_first_exposed_lower_edge() {
     assert_eq!(scene.balls[0].sprite.radii, radius);
     assert_eq!(scene.balls[0].sprite.y + radius[0], 95.);
 }
+
+#[test]
+fn closing_the_support_cancels_the_roll_and_a_hard_impact_uses_remaining_slots() {
+    let (mut world, mut scene) = loaded();
+    assert!(scene.mold(&world, Some([25., 49.])));
+    assert!(scene.mold(&world, Some([85., 49.])));
+    world.sync([window(2, 200)]);
+    scene.sync(&world);
+    assert_eq!(scene.active, None);
+    assert!(scene.balls[0].support.is_none());
+    scene.spills.clear();
+    for _ in 0..MAX_SPILLS - 2 {
+        scene.spills.push(Spill::new([1., 1.], [0., 0.], 0.));
+    }
+    for _ in 0..16 {
+        scene.fall(&world, 0.05);
+    }
+    assert!(scene.balls.is_empty());
+    assert_eq!(scene.spills.len(), MAX_SPILLS);
+    assert!(scene.spills[MAX_SPILLS - 1].velocity[0] > 0.);
+    assert!(scene.spills[MAX_SPILLS - 2].velocity[0] < 0.);
+}

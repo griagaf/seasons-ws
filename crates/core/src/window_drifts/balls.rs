@@ -1,9 +1,10 @@
 use std::f32::consts::PI;
 
-use super::Profiles;
+use super::{MAX_SPILLS, Profiles, Spill};
 use crate::{Edge, Region, Sprite, Window, World};
 
 pub(super) const LIMIT: usize = 16;
+const BREAK_SPEED: f32 = 360.0;
 const MAX_AREA: f32 = PI * 24.0 * 24.0;
 
 pub(super) struct Ball {
@@ -22,6 +23,19 @@ impl Ball {
     fn visible(&self, world: &World) -> bool {
         self.edge(world)
             .is_some_and(|e| e.segment_at(self.sprite.x).is_some())
+    }
+
+    fn break_apart(&self, spills: &mut Vec<Spill>) {
+        let count = (self.sprite.radii[0] as usize).min(MAX_SPILLS - spills.len());
+        for index in 0..count {
+            let variation = (index as f32 + 0.5) / count as f32;
+            let position = [self.sprite.x, self.sprite.y];
+            let velocity = [
+                150.0 * (variation - 0.5),
+                -20.0 - 40.0 * (variation * 3.7).fract(),
+            ];
+            spills.push(Spill::new(position, velocity, variation));
+        }
     }
 
     fn emit(&self, out: &mut Vec<Sprite>) {
@@ -144,9 +158,9 @@ impl Profiles {
             if ball.support.is_none() {
                 let radius = ball.sprite.radii[0];
                 let from = [ball.sprite.x, ball.sprite.y + radius];
+                ball.sprite.y += (ball.velocity[1] + 270.0 * dt) * dt;
                 ball.velocity[1] += 540.0 * dt;
                 ball.sprite.x += ball.velocity[0] * dt;
-                ball.sprite.y += ball.velocity[1] * dt;
                 ball.sprite.rotation += ball.velocity[0] * dt / radius;
                 let to = [ball.sprite.x, ball.sprite.y + radius];
                 if let Some((x, _, _, edge)) = super::first_contact(
@@ -155,9 +169,16 @@ impl Profiles {
                     [from, to],
                     &super::Landing { ignore: None },
                 ) {
-                    ball.support = Some(edge.window);
+                    let distance = (edge.window.bounds.top as f32 - from[1]).max(0.0);
+                    let initial = ball.velocity[1] - 540.0 * dt;
+                    let impact = (initial * initial + 1080.0 * distance).sqrt();
                     ball.sprite.x = x;
                     ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
+                    if impact >= BREAK_SPEED {
+                        ball.break_apart(&mut self.spills);
+                        continue;
+                    }
+                    ball.support = Some(edge.window);
                     ball.velocity = [0.0; 2];
                 } else if ball.sprite.y - radius >= bottom {
                     continue;
