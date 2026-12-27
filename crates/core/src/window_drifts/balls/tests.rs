@@ -1,0 +1,183 @@
+use super::*;
+use crate::Rect;
+
+fn window(id: usize, top: i32) -> Window {
+    Window {
+        id,
+        corner: 0,
+        bounds: Rect {
+            left: 10,
+            top,
+            right: 130,
+            bottom: top + 50,
+        },
+    }
+}
+
+fn loaded() -> (World, Profiles) {
+    let mut world = World::new(200, 400);
+    world.sync([window(1, 50)]);
+    let mut scene = Profiles::new();
+    scene.sync(&world);
+    for x in (10..130).step_by(6) {
+        for _ in 0..8 {
+            assert!(scene.profiles[0].drift.deposit(x as f32));
+        }
+    }
+    (world, scene)
+}
+
+#[test]
+fn rolling_grows_rotates_and_can_resume_on_an_empty_track() {
+    let (world, mut scene) = loaded();
+    assert!(!scene.mold(&world, Some([13., 51.])));
+    assert!(scene.mold(&world, Some([13., 49.])));
+    let seed = scene.balls[0].sprite;
+    assert!(scene.mold(&world, Some([73., 49.])));
+    let grown = scene.balls[0].sprite;
+    assert!(grown.radii[0] > seed.radii[0]);
+    assert!(grown.rotation > 0.);
+    assert!(
+        scene.profiles[0].drift.heights()[..11]
+            .iter()
+            .all(|&h| h == 0.)
+    );
+    assert!(!scene.mold(&world, None));
+    assert!(scene.mold(&world, Some([73., grown.y])));
+    assert!(scene.mold(&world, Some([13., 49.])));
+    assert_eq!(scene.balls.len(), 1);
+    assert_eq!(scene.balls[0].sprite.radii, grown.radii);
+}
+
+#[test]
+fn moving_support_carries_the_ball_and_occlusion_releases_it() {
+    let (mut world, mut scene) = loaded();
+    assert!(scene.mold(&world, Some([25., 49.])));
+    let mut support = window(1, 80);
+    support.bounds.left += 20;
+    support.bounds.right += 20;
+    world.sync([support]);
+    scene.sync(&world);
+    let sprite = scene.balls[0].sprite;
+    assert_eq!(sprite.x, 45.);
+    assert_eq!(sprite.y + sprite.radii[0], 80.);
+    let mut cover = window(2, 60);
+    cover.bounds.right = 60;
+    world.sync([cover, support]);
+    scene.sync(&world);
+    assert_eq!(scene.active, None);
+    assert!(!scene.mold(&world, Some([45., 79.])));
+    assert!(!scene.balls[0].visible(&world));
+    world.sync([support]);
+    scene.sync(&world);
+    assert!(scene.balls[0].visible(&world));
+    assert!(scene.mold(&world, Some([45., sprite.y])));
+    assert!(!scene.mold(&world, Some([45., 400.])));
+    assert_eq!(scene.active, None);
+}
+
+#[test]
+fn rolling_off_a_free_end_lands_on_the_first_exposed_lower_edge() {
+    let (mut world, mut scene) = loaded();
+    let mut lower = window(2, 95);
+    lower.bounds.right = 195;
+    let mut far = window(3, 125);
+    far.bounds.right = 195;
+    world.sync([far, lower, window(1, 50)]);
+    scene.sync(&world);
+    assert!(scene.mold(&world, Some([25., 49.])));
+    assert!(!scene.mold(&world, Some([135., 49.])));
+    assert_eq!(scene.active, None);
+    assert_eq!(scene.balls[0].support, None);
+    let radius = scene.balls[0].sprite.radii;
+    for _ in 0..10 {
+        scene.smooth(&world, 0.05);
+    }
+    assert_eq!(scene.balls[0].support, Some(lower));
+    assert_eq!(scene.balls[0].sprite.radii, radius);
+    assert_eq!(scene.balls[0].sprite.y + radius[0], 95.);
+}
+
+#[test]
+fn closing_the_support_cancels_the_roll_and_a_hard_impact_uses_remaining_slots() {
+    let (mut world, mut scene) = loaded();
+    assert!(scene.mold(&world, Some([25., 49.])));
+    assert!(scene.mold(&world, Some([85., 49.])));
+    world.sync([window(2, 200)]);
+    scene.sync(&world);
+    assert_eq!(scene.active, None);
+    assert!(scene.balls[0].support.is_none());
+    scene.spills.clear();
+    for _ in 0..MAX_SPILLS - 2 {
+        scene.spills.push(Spill::new([1., 1.], [0., 0.], 0.));
+    }
+    for _ in 0..16 {
+        scene.fall(&world, 0.05);
+    }
+    assert!(scene.balls.is_empty());
+    assert_eq!(scene.spills.len(), MAX_SPILLS);
+    assert!(scene.spills[MAX_SPILLS - 1].velocity[0] > 0.);
+    assert!(scene.spills[MAX_SPILLS - 2].velocity[0] < 0.);
+}
+
+#[test]
+fn closing_the_support_does_not_transfer_an_active_gesture_to_new_snow() {
+    let (mut world, mut scene) = loaded();
+    assert!(scene.mold(&world, Some([25., 49.])));
+    world.sync([window(2, 55)]);
+    scene.sync(&world);
+    for _ in 0..8 {
+        scene.profiles[0].drift.deposit(25.);
+    }
+    assert!(!scene.mold(&world, Some([25., 54.])));
+    assert_eq!(scene.balls.len(), 1);
+    assert!(!scene.mold(&world, None));
+    assert!(scene.mold(&world, Some([25., 54.])));
+}
+
+#[test]
+fn reaching_the_limit_preserves_the_next_cell_and_a_lost_ball_frees_space() {
+    let (world, mut scene) = loaded();
+    let buffer = scene.balls.as_ptr();
+    for index in 0..LIMIT {
+        let x = 13. + 6. * index as f32;
+        assert!(scene.mold(&world, Some([x, 49.])));
+        assert!(!scene.mold(&world, None));
+    }
+    let before = scene.profiles[0].drift.heights()[LIMIT];
+    assert!(!scene.mold(&world, Some([109., 49.])));
+    assert_eq!(scene.profiles[0].drift.heights()[LIMIT], before);
+    assert!(scene.mold(&world, Some([13., 49.])));
+    assert!(!scene.mold(&world, Some([3., 49.])));
+    assert!(scene.mold(&world, Some([19., 49.])));
+    for _ in 0..30 {
+        scene.fall(&world, 0.05);
+    }
+    assert_eq!(scene.active, Some(0));
+    assert_eq!(scene.balls.len(), LIMIT - 1);
+    assert!(!scene.mold(&world, None));
+    assert!(scene.mold(&world, Some([109., 49.])));
+    assert_eq!(scene.balls.len(), LIMIT);
+    assert_eq!(scene.balls.as_ptr(), buffer);
+}
+
+#[test]
+fn fast_tracks_stop_before_a_cover_and_resize_can_remove_support() {
+    let (mut world, mut scene) = loaded();
+    let mut cover = window(2, 45);
+    cover.bounds.left = 47;
+    cover.bounds.right = 62;
+    world.sync([cover, window(1, 50)]);
+    scene.sync(&world);
+    let heights = scene.profiles[1].drift.heights().to_vec();
+    assert!(scene.mold(&world, Some([25., 49.])));
+    assert!(scene.mold(&world, Some([120., 49.])));
+    assert_eq!(scene.balls[0].sprite.x, 46.5);
+    assert_eq!(&scene.profiles[1].drift.heights()[6..], &heights[6..]);
+    let mut smaller = window(1, 50);
+    smaller.bounds.right = 30;
+    world.sync([smaller]);
+    scene.sync(&world);
+    assert_eq!(scene.active, None);
+    assert_eq!(scene.balls[0].support, None);
+}

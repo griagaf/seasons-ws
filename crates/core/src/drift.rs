@@ -106,16 +106,8 @@ impl Drift {
             let limit = (cell + CELL_WIDTH).min(self.edge.end) as f32;
             let left = (cell as f32).max(start);
             let right = limit.min(end);
-            let lo = self.crest(index);
-            let hi = self.crest(index + 1);
-            let sample = |x: f32| {
-                if x == limit {
-                    hi
-                } else {
-                    lo + (hi - lo) * ((x - cell as f32) / (limit - cell as f32))
-                }
-            };
-            let profile = [sample(left), sample(right)];
+            let ends = [self.crest(index), self.crest(index + 1)];
+            let profile = [left, right].map(|x| self.sample(index, x, ends));
             let height = profile[0].max(profile[1]);
             let radius_y = height * 0.5;
             out.push(Sprite {
@@ -127,6 +119,31 @@ impl Drift {
                 inverted: self.y == 0.0,
                 ..Sprite::default()
             });
+        }
+    }
+
+    pub fn contains_snow(&self, [x, y]: [f32; 2]) -> bool {
+        if !(self.edge.start as f32..self.edge.end as f32).contains(&x) {
+            return false;
+        }
+        let index = ((x as u32 - self.edge.start) / CELL_WIDTH) as usize;
+        if self.heights[index] <= 0.0 {
+            return false;
+        }
+        let ends = [self.crest(index), self.crest(index + 1)];
+        let height = self.sample(index, x, ends);
+        let base = self.y.max(ends[0].max(ends[1]));
+        let depth = if self.y == 0.0 { y } else { base - y };
+        (0.0..height).contains(&depth)
+    }
+
+    fn sample(&self, index: usize, x: f32, [lo, hi]: [f32; 2]) -> f32 {
+        let cell = self.edge.start + index as u32 * CELL_WIDTH;
+        let limit = (cell + CELL_WIDTH).min(self.edge.end) as f32;
+        if x == limit {
+            hi
+        } else {
+            lo + (hi - lo) * ((x - cell as f32) / (limit - cell as f32))
         }
     }
 
@@ -162,6 +179,50 @@ impl Drift {
         let height = &mut self.heights[index as usize];
         *height = (*height + DEPOSIT_HEIGHT).min(MAX_HEIGHT);
         true
+    }
+
+    /// Collects whole exposed cells along the track, measured in square pixels.
+    pub fn collect(&mut self, span: Range<i32>, path: [f32; 2], capacity: f32) -> f32 {
+        if !capacity.is_finite() || capacity <= 0.0 || !path.iter().all(|v| v.is_finite()) {
+            return 0.0;
+        }
+        let [from, to] = path;
+        let left = from
+            .min(to)
+            .max(span.start as f32)
+            .max(self.edge.start as f32);
+        let right = from.max(to).min(span.end as f32).min(self.edge.end as f32);
+        if left > right || left >= self.edge.end as f32 || left >= span.end as f32 {
+            return 0.0;
+        }
+        let index = |x: f32| ((x as u32 - self.edge.start) / CELL_WIDTH) as usize;
+        let mut area = 0.0;
+        let first = index(left);
+        let last = index(right).min(self.heights().len().saturating_sub(1));
+        if first > last || self.edge.is_empty() {
+            return 0.0;
+        }
+        for offset in 0..=last - first {
+            let i = if from <= to {
+                first + offset
+            } else {
+                last - offset
+            };
+            let start = self.edge.start + i as u32 * CELL_WIDTH;
+            let end = start.saturating_add(CELL_WIDTH).min(self.edge.end);
+            if start < span.start.max(0) as u32 || end > span.end.max(0) as u32 || start >= end {
+                continue;
+            }
+            let width = (end - start) as f32;
+            let height = &mut self.heights[i];
+            let take = (*height).min((capacity - area) / width);
+            *height -= take;
+            area += take * width;
+            if area >= capacity {
+                break;
+            }
+        }
+        area
     }
 
     pub fn heights(&self) -> &[f32] {

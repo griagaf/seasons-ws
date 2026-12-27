@@ -7,6 +7,8 @@ mod window_snapshot;
 mod window_tracker;
 mod window_visibility;
 
-pub use overlay::{Overlay, OverlayError, SessionEnd, cursor_position, wait, with_overlays};
+pub use overlay::{
+    MoldKey, Overlay, OverlayError, SessionEnd, cursor_position, mold_key, wait, with_overlays,
+};
 pub use window_snapshot::WindowBounds;
 pub use window_tracker::WindowTracker;

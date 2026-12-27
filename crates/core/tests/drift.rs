@@ -152,3 +152,51 @@ fn clearing_or_resizing_discards_the_profile() {
     assert!(!drift.deposit(0.0));
     assert!(drift.heights().is_empty());
 }
+
+#[test]
+fn hit_test_matches_the_crest_and_inverted_ceiling() {
+    let mut drift = Drift::new(40);
+    for top in [0, 40] {
+        drift.set_edge(10..24, top);
+        drift.clear();
+        assert!(!drift.contains_snow([23.0, top as f32]));
+        for _ in 0..10 {
+            assert!(drift.deposit(23.0));
+        }
+        let mut sprites = Vec::new();
+        drift.emit(&mut sprites);
+        let [lo, hi] = sprites[0].profile.expect("strip");
+        let depth = (lo + hi) * 0.5;
+        let y = |d: f32| if top == 0 { d } else { 40.0 - d };
+        assert!(drift.contains_snow([23.0, y(depth - 0.1)]));
+        assert!(!drift.contains_snow([23.0, y(depth + 0.1)]));
+        assert!(!drift.contains_snow([24.0, y(1.0)]));
+        assert!(!drift.contains_snow([23.0, y(-1.0)]));
+    }
+}
+
+#[test]
+fn track_only_collects_new_snow_from_fully_visible_cells_with_room() {
+    let mut drift = Drift::new(40);
+    drift.set_edge(10..30, 40);
+    for x in [11., 18., 23., 29.] {
+        assert!(drift.deposit(x));
+    }
+    let mass = drift.collect(11..30, [29., 11.], 500.);
+    assert!((mass - 14.0 * 1.6).abs() < 0.001);
+    assert_eq!(drift.heights(), &[1.6, 0., 0., 0.]);
+    assert_eq!(drift.collect(11..30, [11., 29.], 500.), 0.);
+    assert_eq!(drift.collect(10..30, [11., 11.], 3.), 3.);
+    assert!((drift.heights()[0] - 1.1).abs() < 0.001);
+}
+
+#[test]
+fn a_full_ball_leaves_the_far_end_of_a_fast_reverse_pass_untouched() {
+    let mut drift = Drift::new(40);
+    drift.set_edge(10..30, 40);
+    for x in [11., 18., 23., 29.] {
+        assert!(drift.deposit(x));
+    }
+    assert_eq!(drift.collect(10..30, [29., 11.], 3.2), 3.2);
+    assert_eq!(drift.heights(), &[1.6, 1.6, 1.6, 0.]);
+}

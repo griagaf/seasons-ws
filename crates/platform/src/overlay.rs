@@ -11,8 +11,8 @@ use windows::{
         UI::{
             HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext},
             Input::KeyboardAndMouse::{
-                MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey, UnregisterHotKey,
-                VK_F10,
+                GetAsyncKeyState, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey,
+                UnregisterHotKey, VK_ESCAPE, VK_F10, VK_SHIFT,
             },
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, HWND_TOPMOST,
@@ -85,6 +85,27 @@ impl Overlay<'_> {
 }
 
 pub use messages::wait;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MoldKey {
+    Released,
+    Held,
+    Cancelled,
+}
+
+/// Poll once per frame without registering or consuming either key.
+pub fn mold_key() -> MoldKey {
+    // SAFETY: Both virtual-key codes are valid. No pointers or handles are passed.
+    unsafe {
+        if GetAsyncKeyState(i32::from(VK_SHIFT.0)) >= 0 {
+            MoldKey::Released
+        } else if GetAsyncKeyState(i32::from(VK_ESCAPE.0)) < 0 {
+            MoldKey::Cancelled
+        } else {
+            MoldKey::Held
+        }
+    }
+}
 
 /// Desktop pixels on the PMv2 overlay thread. The input desktop may be unavailable.
 pub fn cursor_position() -> Option<[i32; 2]> {
