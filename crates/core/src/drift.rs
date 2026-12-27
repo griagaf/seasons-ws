@@ -176,6 +176,18 @@ impl Drift {
         });
     }
 
+    pub(super) fn collapse(
+        &mut self,
+        exposed: &[Range<i32>],
+        slots: usize,
+        mut release: impl FnMut([f32; 2], f32),
+    ) {
+        let visible = |x, height| height > 0.0 && crate::world::segment_at(exposed, x).is_some();
+        self.shed(slots, visible, |position, height| {
+            release(position, *height)
+        });
+    }
+
     fn shed(
         &mut self,
         slots: usize,

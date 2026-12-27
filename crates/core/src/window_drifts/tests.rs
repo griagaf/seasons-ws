@@ -74,3 +74,22 @@ fn bursts_span_the_edge_and_stop_removing_snow_when_full() {
     assert_eq!(scene.drifts.profiles[0].drift.heights(), heights);
     assert_eq!(scene.drifts.spills.len(), MAX_SPILLS);
 }
+
+#[test]
+fn losing_the_support_starts_one_fall_from_the_last_visible_cells() {
+    let mut scene = loaded(18);
+    let mut cover = window(66, 6);
+    cover.id = 2;
+    cover.bounds.top = 40;
+    scene.sync(&[cover, window(60, 18)]);
+    assert!(scene.drifts.spills.is_empty());
+    scene.sync(&[cover]);
+    scene.sync(&[]);
+    let mut sprites = Vec::new();
+    scene.emit(&mut sprites);
+    assert_eq!(sprites.len(), 2);
+    assert_eq!([sprites[0].x, sprites[1].x], [63.0, 75.0]);
+    assert!(sprites.iter().all(|s| s.y < 50.0));
+    scene.drifts.smooth(&scene.world, 0.1);
+    assert!(scene.drifts.spills.iter().all(|p| p.sprite.y > 50.0));
+}

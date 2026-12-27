@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use crate::{Drift, Sprite, Window, World};
 
 #[cfg(test)]
@@ -9,6 +11,8 @@ const SHAKE_ACCELERATION: f32 = 20_000.0;
 struct Spill {
     sprite: Sprite,
     velocity: [f32; 2],
+    gravity: f32,
+    fade: f32,
 }
 
 impl Spill {
@@ -24,14 +28,26 @@ impl Spill {
                 ..Sprite::default()
             },
             velocity,
+            gravity: 130.0,
+            fade: 1.0,
         }
     }
 
+    fn falling(position: [f32; 2], height: f32) -> Self {
+        let variation = (position[0] * 0.618).fract();
+        let velocity = [36.0 * variation - 18.0, 8.0 + 48.0 * variation];
+        let mut flake = Self::new(position, velocity, variation);
+        flake.sprite.radii = [(height * 0.45).clamp(1.0, 4.0) + variation; 2];
+        flake.gravity = 540.0;
+        flake.fade = 0.3;
+        flake
+    }
+
     fn advance(&mut self, dt: f32) -> bool {
-        self.velocity[1] += 130.0 * dt;
+        self.velocity[1] += self.gravity * dt;
         self.sprite.x += self.velocity[0] * dt;
         self.sprite.y += self.velocity[1] * dt;
-        self.sprite.opacity -= dt;
+        self.sprite.opacity -= self.fade * dt;
         self.sprite.opacity > 0.0
     }
 }
@@ -39,6 +55,7 @@ impl Spill {
 struct WindowDrift {
     id: usize,
     drift: Drift,
+    exposed: Vec<Range<i32>>,
 }
 
 pub struct WindowDrifts {
@@ -91,11 +108,13 @@ impl Profiles {
                 self.profiles.push(WindowDrift {
                     id: window.id,
                     drift: Drift::new(world.size()[0]),
+                    exposed: Vec::new(),
                 });
                 let last = self.profiles.len() - 1;
                 self.profiles.swap(used, last);
             }
             let profile = &mut self.profiles[used];
+            profile.exposed.clone_from(&edge.exposed);
             profile.drift.set_edge(window.support(), window.bounds.top);
             profile.drift.corner = window.corner;
             profile.drift.phase = (window.id % 997) as f32;
@@ -114,7 +133,24 @@ impl Profiles {
                 });
             }
         }
-        self.profiles.truncate(world.edges().len());
+        self.collapse_removed(world);
+    }
+
+    fn collapse_removed(&mut self, world: &World) {
+        for mut removed in self.profiles.drain(world.edges().len()..) {
+            let slots = MAX_SPILLS - self.spills.len();
+            if slots == 0
+                || removed.exposed.is_empty()
+                || world.windows().iter().any(|w| w.id == removed.id)
+            {
+                continue;
+            }
+            removed
+                .drift
+                .collapse(&removed.exposed, slots, |position, height| {
+                    self.spills.push(Spill::falling(position, height));
+                });
+        }
     }
 
     pub fn emit(&self, world: &World, out: &mut Vec<Sprite>) {
@@ -130,7 +166,10 @@ impl Profiles {
         if !dt.is_finite() || dt <= 0.0 {
             return;
         }
-        self.spills.retain_mut(|spill| spill.advance(dt));
+        let bottom = world.size()[1] as f32;
+        self.spills.retain_mut(|spill| {
+            spill.advance(dt) && spill.sprite.y - spill.sprite.radii[1] < bottom
+        });
         for (profile, edge) in self.profiles.iter_mut().zip(world.edges()) {
             if !edge.exposed.is_empty() {
                 profile.drift.smooth(dt);
