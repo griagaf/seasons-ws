@@ -9,6 +9,8 @@ use seasons_render::{RenderError, Renderer, is_device_lost};
 
 use crate::recovery;
 
+mod gesture;
+
 const FRAME_INTERVAL: Duration = Duration::from_nanos(16_666_667);
 const DEVICE_RETRY: Duration = Duration::from_millis(250);
 
@@ -44,9 +46,17 @@ impl<'a> Screen<'a> {
         self.effects.sync_at(windows, time);
     }
 
-    fn draw(&mut self, dt: f32, path: Option<CursorPath>) -> Result<(), RenderError> {
+    fn draw(
+        &mut self,
+        dt: f32,
+        path: Option<CursorPath>,
+        point: Option<[f32; 2]>,
+    ) -> Result<(), RenderError> {
         let local = path.map(|p| p.relative_to(self.overlay.origin()));
         self.effects.frame_with_cursor(dt, local, &mut self.sprites);
+        if let Some(position) = point {
+            gesture::marker(position, &mut self.sprites);
+        }
         recovery::draw(
             &mut self.renderer,
             || Renderer::new(self.overlay, self.sprites.len()),
@@ -59,6 +69,7 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
     let mut screens: Vec<_> = overlays.iter().map(Screen::new).collect();
     let mut tracker = WindowTracker::new(overlays)?;
     let mut cursor = Cursor::default();
+    let mut gesture = gesture::Gesture::default();
     let start = Instant::now();
     let mut last_frame = start;
     let mut next_frame = last_frame;
@@ -79,10 +90,18 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
             }
         }
         let dt = now.duration_since(last_frame).as_secs_f32();
-        let path = cursor.sample(seasons_platform::cursor_position(), dt);
+        let position = seasons_platform::cursor_position();
+        let path = cursor.sample(position, dt);
+        let point = gesture.sample(seasons_platform::mold_key(), position, dt);
         let frame = screens
             .iter_mut()
-            .try_for_each(|screen| screen.draw(dt, path));
+            .enumerate()
+            .try_for_each(|(index, screen)| {
+                let local = gesture.local(point, index, screen.overlay.origin());
+                let active = screen.effects.mold(local);
+                gesture.contact(index, active);
+                screen.draw(dt, path, local.filter(|_| active))
+            });
         last_frame = now;
         next_frame = match frame {
             Ok(()) => (next_frame + FRAME_INTERVAL).max(now),
