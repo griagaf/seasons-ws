@@ -39,7 +39,8 @@ fn loaded(width: i32) -> WindowDrifts {
 #[test]
 fn sweep_carves_only_the_uncovered_part_of_the_track() {
     let mut scene = loaded(30);
-    let mut cover = window(72, 6);
+    // Cover just one pixel of the cell whose center is at 75.
+    let mut cover = window(72, 1);
     cover.id = 2;
     cover.bounds.top = 40;
     sync(&mut scene, &[cover, window(60, 30)], 30);

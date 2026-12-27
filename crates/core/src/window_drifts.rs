@@ -171,16 +171,17 @@ impl Profiles {
             if edge.exposed.is_empty() {
                 continue;
             }
-            let hit = |point: [f32; 2]| touches(point) && edge.segment_at(point[0]).is_some();
             let source = profile.id;
-            profile.drift.sweep(slots, hit, |position, height| {
-                let mut spill = Spill::falling(position, height);
-                spill.velocity = velocity;
-                spill.landing = Some(Landing {
-                    ignore: Some(source),
+            profile
+                .drift
+                .sweep(edge, slots, &touches, |position, height| {
+                    let mut spill = Spill::falling(position, height);
+                    spill.velocity = velocity;
+                    spill.landing = Some(Landing {
+                        ignore: Some(source),
+                    });
+                    self.spills.push(spill);
                 });
-                self.spills.push(spill);
-            });
         }
     }
 
