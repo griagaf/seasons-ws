@@ -37,6 +37,25 @@ fn loaded(width: i32) -> WindowDrifts {
 }
 
 #[test]
+fn swept_snow_skips_its_source_on_the_way_down() {
+    let mut scene = loaded(60);
+    let mut lower = window(0, 200);
+    lower.id = 2;
+    lower.bounds.top = 80;
+    scene.sync(&[lower, window(60, 60)]);
+    let mut spill = super::Spill::falling([65.0, 49.0], 1.6);
+    spill.landing = Some(super::Landing { ignore: Some(1) });
+    scene.drifts.spills.push(spill);
+    for _ in 0..10 {
+        scene.drifts.smooth(&scene.world, 0.05);
+    }
+    assert!(scene.drifts.spills.is_empty());
+    let total = |i: usize| scene.drifts.profiles[i].drift.heights().iter().sum::<f32>();
+    assert!((total(0) - 1.6).abs() < 0.001);
+    assert!((total(1) - 16.0).abs() < 0.001);
+}
+
+#[test]
 fn reversal_sheds_only_exposed_cells_and_launches_in_the_new_direction() {
     let mut scene = loaded(18);
     let mut cover = window(56, 6);
