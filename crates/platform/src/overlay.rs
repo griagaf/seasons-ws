@@ -15,8 +15,8 @@ use windows::{
                 VK_F10,
             },
             WindowsAndMessaging::{
-                CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, LWA_ALPHA,
-                PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+                CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, HWND_TOPMOST,
+                LWA_ALPHA, PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_SHOWWINDOW,
                 SetLayeredWindowAttributes, SetWindowPos, UnregisterClassW, WM_CLOSE,
                 WM_DISPLAYCHANGE, WM_DPICHANGED, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
                 WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
@@ -68,6 +68,11 @@ impl Overlay<'_> {
         self.size
     }
 
+    /// Physical desktop origin, including monitors left of or above the primary.
+    pub fn origin(&self) -> [i32; 2] {
+        [self.bounds.left, self.bounds.top]
+    }
+
     /// Converts intersecting desktop rectangles to local physical pixels in Z order.
     pub fn local_windows<'a>(
         &'a self,
@@ -80,6 +85,14 @@ impl Overlay<'_> {
 }
 
 pub use messages::wait;
+
+/// Desktop pixels on the PMv2 overlay thread. The input desktop may be unavailable.
+pub fn cursor_position() -> Option<[i32; 2]> {
+    let mut point = POINT::default();
+    // SAFETY: point is writable for the synchronous call and Windows does not retain it.
+    unsafe { GetCursorPos(&mut point) }.ok()?;
+    Some([point.x, point.y])
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum SessionEnd {
