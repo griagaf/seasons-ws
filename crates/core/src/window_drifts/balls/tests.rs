@@ -301,3 +301,26 @@ fn dragging_through_a_second_ball_consumes_the_capture_until_release() {
     assert_eq!(scene.active, None);
     assert!(!scene.mold(&world, Some([115., 49.])));
 }
+
+#[test]
+fn airborne_collision_sends_snow_down_to_the_frame_after_a_delay() {
+    let (world, mut scene) = loaded();
+    for x in [25., 85.] {
+        scene.mold(&world, Some([x, 49.]));
+        scene.mold(&world, None);
+    }
+    scene.profiles[0].drift.clear();
+    for b in &mut scene.balls {
+        b.support = None;
+        b.previous = [55., 10.];
+        b.sprite.x = 55.;
+        b.sprite.y = 10.;
+    }
+    scene.smooth(&world, 0.02);
+    assert!(scene.balls.is_empty());
+    assert!(scene.profiles[0].drift.heights().iter().all(|&h| h == 0.));
+    for _ in 0..10 {
+        scene.smooth(&world, 0.05);
+    }
+    assert!(scene.profiles[0].drift.heights().iter().any(|&h| h > 1.0));
+}

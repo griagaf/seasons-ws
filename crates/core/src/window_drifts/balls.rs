@@ -37,7 +37,10 @@ impl Ball {
                 150.0 * (variation - 0.5),
                 -20.0 - 40.0 * (variation * 3.7).fract(),
             ];
-            spills.push(Spill::new(position, velocity, variation));
+            let mut chip = Spill::new(position, velocity, variation);
+            chip.sprite.opacity = 0.96;
+            chip.sprite.radii = [(self.sprite.radii[0] * 0.16).clamp(1.6, 3.8) + variation; 2];
+            spills.push(chip);
         }
     }
 

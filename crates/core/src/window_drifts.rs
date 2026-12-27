@@ -14,6 +14,7 @@ struct Spill {
     sprite: Sprite,
     velocity: [f32; 2],
     landing: Option<Landing>,
+    pile_area: f32,
 }
 
 struct Landing {
@@ -29,11 +30,13 @@ impl Spill {
                 y,
                 radii: [radius; 2],
                 opacity: 0.75,
+                tint: [229, 241, 255],
                 profile: None,
                 ..Sprite::default()
             },
             velocity,
             landing: None,
+            pile_area: 0.0,
         }
     }
 
@@ -236,9 +239,13 @@ impl Profiles {
             }
             let to = [spill.sprite.x, spill.sprite.y];
             if let Some(landing) = &spill.landing
-                && let Some((x, _, drift, _)) =
+                && let Some((x, span, drift, _)) =
                     first_contact(&mut self.profiles, world, [from, to], landing)
             {
+                if spill.pile_area > 0.0 {
+                    drift.pile(span, x, spill.pile_area);
+                    return false;
+                }
                 return !drift.deposit(x);
             }
             spill.sprite.y - spill.sprite.radii[1] < bottom

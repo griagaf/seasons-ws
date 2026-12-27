@@ -63,17 +63,28 @@ impl Profiles {
                 .min_by(|a, b| a.0.total_cmp(&b.0));
             if let Some((_, j, point)) = hit {
                 let area = self.balls[i].area + self.balls[j].area;
+                let radius = self.balls[i].sprite.radii[0].max(self.balls[j].sprite.radii[0]);
+                let first = self.spills.len();
                 self.shatter(j, point);
                 self.shatter(i, point);
                 let [x, y] = point;
                 let bottom = world.size()[1] as f32;
-                if let Some((_, span, drift, _)) = super::super::first_contact(
+                if let Some((_, span, drift, edge)) = super::super::first_contact(
                     &mut self.profiles,
                     world,
                     [[x, y - 0.5], [x, bottom]],
                     &super::super::Landing { ignore: None },
                 ) {
-                    drift.pile(span, x, area);
+                    if edge.window.bounds.top as f32 - y > radius + 1.0
+                        && let Some(chunk) = self.spills.get_mut(first)
+                    {
+                        chunk.landing = Some(super::super::Landing { ignore: None });
+                        chunk.velocity = [0., 15.];
+                        chunk.pile_area = area;
+                        chunk.sprite.radii = [radius.clamp(2., 6.); 2];
+                    } else {
+                        drift.pile(span, x, area);
+                    }
                 }
             } else {
                 i += 1;
