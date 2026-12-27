@@ -34,14 +34,15 @@ impl Snow {
         let mut seed = 0x85e2_31d5;
         let sprites = std::array::from_fn(|index| {
             let (radius, opacity) = match index % 3 {
-                0 => (1.1, 0.26),
-                1 => (1.8, 0.38),
-                _ => (2.7, 0.54),
+                0 => (1.1, 0.32),
+                1 => (1.8, 0.48),
+                _ => (2.7, 0.68),
             };
             Sprite {
                 x: unit_sample(&mut seed) * width,
                 y: unit_sample(&mut seed) * height,
                 radii: [radius * (0.8 + 0.4 * unit_sample(&mut seed)); 2],
+                tint: [[218, 233, 251], [232, 244, 255], [249, 252, 255]][index % 3],
                 opacity: opacity * (0.82 + 0.18 * unit_sample(&mut seed)),
                 profile: None,
                 ..Sprite::default()

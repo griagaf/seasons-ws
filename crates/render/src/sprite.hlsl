@@ -40,7 +40,7 @@ float4 pixel_main(Vertex input) : SV_Target
         float elevation = (1.0 - input.uv.y) * max(input.profile.x, input.profile.y);
         float depth = height - elevation;
         float coverage = smoothstep(0.0, 1.4, depth);
-        float3 tint = lerp(float3(0.78, 0.88, 0.98), float3(1, 1, 1), exp(-depth * 0.24));
+        float3 tint = lerp(float3(0.70, 0.83, 0.96), float3(1, 1, 1), exp(-depth * 0.24));
         return float4(tint * input.material.rgb, 1.0) * (input.opacity * coverage);
     }
     float alpha = atlas.Sample(atlas_sampler, float3(input.uv, input.material.a)) * input.opacity;

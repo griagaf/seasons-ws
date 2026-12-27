@@ -76,3 +76,16 @@ fn invalid_time_steps_do_not_move_snow() {
     snow.emit(&mut actual);
     assert_eq!(actual, expected);
 }
+
+#[test]
+fn the_nearest_flakes_are_brighter_than_the_distant_layer() {
+    let snow = seasons_core::Snow::new(1920, 1080);
+    let mut sprites = Vec::new();
+    snow.emit(&mut sprites);
+    for layer in sprites.chunks_exact(3) {
+        assert!(layer[0].tint[0] < layer[1].tint[0]);
+        assert!(layer[1].tint[0] < layer[2].tint[0]);
+        assert!(layer[0].opacity < layer[2].opacity);
+        assert!(layer[2].opacity > 0.54);
+    }
+}

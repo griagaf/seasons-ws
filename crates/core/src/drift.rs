@@ -114,7 +114,7 @@ impl Drift {
                 x: (left + right) * 0.5,
                 y: self.y.max(height) - radius_y,
                 radii: [(right - left) * 0.5, radius_y],
-                opacity: 0.85,
+                opacity: 0.97,
                 profile: Some(profile),
                 inverted: self.y == 0.0,
                 ..Sprite::default()
