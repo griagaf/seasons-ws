@@ -92,15 +92,21 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
         let dt = now.duration_since(last_frame).as_secs_f32();
         let position = seasons_platform::cursor_position();
         let path = cursor.sample(position, dt);
+        let was_rolling = matches!(gesture, gesture::Gesture::Rolling(_));
         let point = gesture.sample(seasons_platform::mold_key(), position, dt);
+        for (index, screen) in screens.iter_mut().enumerate() {
+            let local = gesture.local(point, index, screen.overlay.origin());
+            let active = screen.effects.mold(local);
+            gesture.contact(index, active);
+        }
+        let rolling = matches!(gesture, gesture::Gesture::Rolling(_));
+        let wind = path.filter(|_| !was_rolling && !rolling);
         let frame = screens
             .iter_mut()
             .enumerate()
             .try_for_each(|(index, screen)| {
-                let local = gesture.local(point, index, screen.overlay.origin());
-                let active = screen.effects.mold(local);
-                gesture.contact(index, active);
-                screen.draw(dt, path.filter(|_| !active), local.filter(|_| active))
+                let mark = gesture.local(point.filter(|_| rolling), index, screen.overlay.origin());
+                screen.draw(dt, wind, mark)
             });
         last_frame = now;
         next_frame = match frame {
