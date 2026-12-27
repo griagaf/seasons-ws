@@ -166,6 +166,7 @@ impl Profiles {
             }
         }
         self.collapse_removed(world);
+        self.sync_balls(world);
     }
 
     pub fn sweep(&mut self, world: &World, velocity: [f32; 2], touches: impl Fn([f32; 2]) -> bool) {

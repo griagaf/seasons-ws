@@ -48,3 +48,30 @@ fn rolling_grows_rotates_and_can_resume_on_an_empty_track() {
     assert_eq!(scene.balls.len(), 1);
     assert_eq!(scene.balls[0].sprite.radii, grown.radii);
 }
+
+#[test]
+fn moving_support_carries_the_ball_and_occlusion_releases_it() {
+    let (mut world, mut scene) = loaded();
+    assert!(scene.mold(&world, Some([25., 49.])));
+    let mut support = window(1, 80);
+    support.bounds.left += 20;
+    support.bounds.right += 20;
+    world.sync([support]);
+    scene.sync(&world);
+    let sprite = scene.balls[0].sprite;
+    assert_eq!(sprite.x, 45.);
+    assert_eq!(sprite.y + sprite.radii[0], 80.);
+    let mut cover = window(2, 60);
+    cover.bounds.right = 60;
+    world.sync([cover, support]);
+    scene.sync(&world);
+    assert_eq!(scene.active, None);
+    assert!(!scene.mold(&world, Some([45., 79.])));
+    assert!(!scene.balls[0].visible(&world));
+    world.sync([support]);
+    scene.sync(&world);
+    assert!(scene.balls[0].visible(&world));
+    assert!(scene.mold(&world, Some([45., sprite.y])));
+    assert!(!scene.mold(&world, Some([45., 400.])));
+    assert_eq!(scene.active, None);
+}

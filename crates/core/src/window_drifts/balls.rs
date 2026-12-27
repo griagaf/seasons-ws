@@ -7,21 +7,17 @@ pub(super) const LIMIT: usize = 16;
 const MAX_AREA: f32 = PI * 24.0 * 24.0;
 
 pub(super) struct Ball {
-    support: Window,
+    support: Option<Window>,
     sprite: Sprite,
     area: f32,
 }
 
 impl Ball {
     fn edge<'a>(&self, world: &'a World) -> Option<&'a Edge> {
-        world
-            .edges()
-            .iter()
-            .find(|e| e.window.id == self.support.id)
+        let id = self.support?.id;
+        world.edges().iter().find(|e| e.window.id == id)
     }
-}
 
-impl Ball {
     fn visible(&self, world: &World) -> bool {
         self.edge(world)
             .is_some_and(|e| e.segment_at(self.sprite.x).is_some())
@@ -43,11 +39,34 @@ impl Ball {
 }
 
 impl Profiles {
+    pub(super) fn sync_balls(&mut self, world: &World) {
+        for (index, ball) in self.balls.iter_mut().enumerate() {
+            let Some(previous) = ball.support else {
+                continue;
+            };
+            let edge = ball.edge(world);
+            ball.support = edge.map(|edge| edge.window);
+            if let Some(window) = ball.support {
+                let left = |w: Window| w.bounds.left as f32;
+                ball.sprite.x += left(window) - left(previous);
+                let radius = ball.sprite.radii[0];
+                ball.sprite.y = (window.bounds.top as f32 - radius).max(radius);
+            }
+            if self.active == Some(index) && !ball.visible(world) {
+                self.active = None;
+            }
+        }
+    }
+
     pub(crate) fn mold(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
         let active = self.active.take();
         let Some([x, y]) = point.filter(|p| p.iter().all(|v| v.is_finite())) else {
             return false;
         };
+        let [width, height] = world.size();
+        if !(0.0..width as f32).contains(&x) || !(0.0..height as f32).contains(&y) {
+            return false;
+        }
         let Some(index) = active.or_else(|| self.start(world, [x, y])) else {
             return false;
         };
@@ -58,7 +77,7 @@ impl Profiles {
         let Some(span) = edge.segment_at(ball.sprite.x) else {
             return false;
         };
-        let Some(profile) = self.profiles.iter_mut().find(|p| p.id == ball.support.id) else {
+        let Some(profile) = self.profiles.iter_mut().find(|p| p.id == edge.window.id) else {
             return false;
         };
         let next = x.max(span.start as f32).min(span.end as f32 - 0.5);
@@ -99,7 +118,7 @@ impl Profiles {
             ..Sprite::default()
         };
         self.balls.push(Ball {
-            support: edge.window,
+            support: Some(edge.window),
             sprite,
             area: 0.0,
         });
