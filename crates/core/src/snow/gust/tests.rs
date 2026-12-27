@@ -13,6 +13,24 @@ fn push(from: [f32; 2], to: [f32; 2], radius: f32) -> [f32; 2] {
 }
 
 #[test]
+fn sweep_threshold_uses_frame_time_and_a_narrow_finite_path() {
+    let path = crate::CursorPath {
+        from: [30.0, 40.0],
+        to: [0.0, 0.0],
+    };
+    let gust = super::Gust::new(path).expect("diagonal");
+    assert!(gust.sweep_velocity(0.06).is_none());
+    let [vx, vy] = gust.sweep_velocity(0.05).expect("fast stroke");
+    assert!((vx + 60.0).abs() < 0.001);
+    assert!((vy + 80.0).abs() < 0.001);
+    assert!(gust.touches([15.0, 20.0]));
+    assert!(gust.touches([19.0, 17.0]));
+    assert!(!gust.touches([20.0, 16.0]));
+    assert!(!gust.touches([-6.0, -8.0]));
+    assert!(!gust.touches([36.0, 48.0]));
+}
+
+#[test]
 fn fast_sweep_reaches_the_middle_and_only_fades_outward() {
     let sweep = |y| push([-500.0, y], [500.0, y], 1.0);
     let [center, vertical] = sweep(0.0);

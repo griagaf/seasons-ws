@@ -11,7 +11,11 @@ const SHAKE_ACCELERATION: f32 = 20_000.0;
 struct Spill {
     sprite: Sprite,
     velocity: [f32; 2],
-    falling: bool,
+    landing: Option<Landing>,
+}
+
+struct Landing {
+    ignore: Option<usize>,
 }
 
 impl Spill {
@@ -27,7 +31,7 @@ impl Spill {
                 ..Sprite::default()
             },
             velocity,
-            falling: false,
+            landing: None,
         }
     }
 
@@ -36,12 +40,12 @@ impl Spill {
         let velocity = [36.0 * variation - 18.0, 8.0 + 48.0 * variation];
         let mut flake = Self::new(position, velocity, variation);
         flake.sprite.radii = [(height * 0.45).clamp(1.0, 4.0) + variation; 2];
-        flake.falling = true;
+        flake.landing = Some(Landing { ignore: None });
         flake
     }
 
     fn advance(&mut self, dt: f32) -> bool {
-        let (gravity, fade) = if self.falling {
+        let (gravity, fade) = if self.landing.is_some() {
             (540.0, 0.3)
         } else {
             (130.0, 1.0)
@@ -64,11 +68,15 @@ fn first_contact<'a>(
     profiles: &'a mut [WindowDrift],
     world: &'a World,
     [from, to]: [[f32; 2]; 2],
+    landing: &Landing,
 ) -> Option<(f32, Range<i32>, &'a mut Drift, &'a Edge)> {
     let (_, x, span, drift, edge) = profiles
         .iter_mut()
         .zip(world.edges())
         .filter_map(|(profile, edge)| {
+            if landing.ignore == Some(profile.id) {
+                return None;
+            }
             let (fraction, x, span) = edge.crossing(from, to)?;
             Some((fraction, x, span, &mut profile.drift, edge))
         })
@@ -154,6 +162,29 @@ impl Profiles {
         self.collapse_removed(world);
     }
 
+    pub fn sweep(&mut self, world: &World, velocity: [f32; 2], touches: impl Fn([f32; 2]) -> bool) {
+        for (profile, edge) in self.profiles.iter_mut().zip(world.edges()) {
+            let slots = MAX_SPILLS - self.spills.len();
+            if slots == 0 {
+                break;
+            }
+            if edge.exposed.is_empty() {
+                continue;
+            }
+            let source = profile.id;
+            profile
+                .drift
+                .sweep(edge, slots, &touches, |position, height| {
+                    let mut spill = Spill::falling(position, height);
+                    spill.velocity = velocity;
+                    spill.landing = Some(Landing {
+                        ignore: Some(source),
+                    });
+                    self.spills.push(spill);
+                });
+        }
+    }
+
     fn collapse_removed(&mut self, world: &World) {
         for mut removed in self.profiles.drain(world.edges().len()..) {
             let slots = MAX_SPILLS - self.spills.len();
@@ -191,8 +222,9 @@ impl Profiles {
                 return false;
             }
             let to = [spill.sprite.x, spill.sprite.y];
-            if spill.falling
-                && let Some((x, _, drift, _)) = first_contact(&mut self.profiles, world, [from, to])
+            if let Some(landing) = &spill.landing
+                && let Some((x, _, drift, _)) =
+                    first_contact(&mut self.profiles, world, [from, to], landing)
             {
                 return !drift.deposit(x);
             }
@@ -207,8 +239,12 @@ impl Profiles {
 
     /// Deposits at the first exposed crossing. Returns true if the flake should respawn.
     pub fn settle(&mut self, world: &World, from: [f32; 2], to: [f32; 2]) -> bool {
-        let Some((x, span, drift, edge)) = first_contact(&mut self.profiles, world, [from, to])
-        else {
+        let Some((x, span, drift, edge)) = first_contact(
+            &mut self.profiles,
+            world,
+            [from, to],
+            &Landing { ignore: None },
+        ) else {
             return false;
         };
         if !drift.deposit(x) || drift.covers_width() {

@@ -169,10 +169,34 @@ impl Drift {
     }
 
     pub(super) fn shake(&mut self, edge: &Edge, slots: usize, mut release: impl FnMut([f32; 2])) {
-        let eligible = |x, height| height >= DEPOSIT_HEIGHT && edge.segment_at(x).is_some();
-        self.shed(slots, eligible, |position, height| {
-            release(position);
-            *height *= 0.75;
+        let eligible =
+            |[x, _]: [f32; 2], height| height >= DEPOSIT_HEIGHT && edge.segment_at(x).is_some();
+        self.shed(
+            slots,
+            |point, height, _| eligible(point, height),
+            |position, height| {
+                release(position);
+                *height *= 0.75;
+            },
+        );
+    }
+
+    pub(super) fn sweep(
+        &mut self,
+        edge: &Edge,
+        slots: usize,
+        touches: impl Fn([f32; 2]) -> bool,
+        mut release: impl FnMut([f32; 2], f32),
+    ) {
+        let hit = |point: [f32; 2], height, cell: Range<u32>| {
+            if height < 0.5 || !touches(point) {
+                return false;
+            }
+            edge.segment_at(point[0])
+                .is_some_and(|span| span.start <= cell.start as i32 && span.end >= cell.end as i32)
+        };
+        self.shed(slots, hit, |point, height| {
+            release(point, std::mem::take(height));
         });
     }
 
@@ -182,43 +206,48 @@ impl Drift {
         slots: usize,
         mut release: impl FnMut([f32; 2], f32),
     ) {
-        let visible = |x, height| height > 0.0 && crate::world::segment_at(exposed, x).is_some();
-        self.shed(slots, visible, |position, height| {
-            release(position, *height)
-        });
+        let visible = |[x, _]: [f32; 2], height| {
+            height > 0.0 && crate::world::segment_at(exposed, x).is_some()
+        };
+        self.shed(
+            slots,
+            |point, height, _| visible(point, height),
+            |position, height| release(position, *height),
+        );
     }
 
     fn shed(
         &mut self,
         slots: usize,
-        eligible: impl Fn(f32, f32) -> bool,
+        eligible: impl Fn([f32; 2], f32, Range<u32>) -> bool,
         mut release: impl FnMut([f32; 2], &mut f32),
     ) {
         let end = self.edge.end;
         let centers = self.edge.clone().step_by(CELL_WIDTH as usize).map(|left| {
             let right = left.saturating_add(CELL_WIDTH).min(end);
-            (left as f32 + right as f32) * 0.5
+            ((left as f32 + right as f32) * 0.5, left..right)
         });
+        let position = |x, height: f32| [x, self.y.max(height) - height * 0.5];
         let available = centers
             .clone()
             .zip(&self.heights)
-            .filter(|&(x, &h)| eligible(x, h))
+            .filter(|((x, cell), h)| eligible(position(*x, **h), **h, cell.clone()))
             .count();
         let budget = slots.min(available);
         if budget == 0 {
             return;
         }
         let mut balance = available / 2;
-        for (x, height) in centers.zip(&mut self.heights) {
-            if !eligible(x, *height) {
+        for ((x, cell), height) in centers.zip(&mut self.heights) {
+            let point = position(x, *height);
+            if !eligible(point, *height, cell) {
                 continue;
             }
             // Spread a limited burst across the whole exposed profile.
             balance += budget;
             if balance >= available {
                 balance -= available;
-                let y = self.y.max(*height) - *height * 0.5;
-                release([x, y], height);
+                release(point, height);
             }
         }
     }
