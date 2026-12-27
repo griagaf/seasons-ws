@@ -152,3 +152,25 @@ fn clearing_or_resizing_discards_the_profile() {
     assert!(!drift.deposit(0.0));
     assert!(drift.heights().is_empty());
 }
+
+#[test]
+fn hit_test_matches_the_crest_and_inverted_ceiling() {
+    let mut drift = Drift::new(40);
+    for top in [0, 40] {
+        drift.set_edge(10..24, top);
+        drift.clear();
+        assert!(!drift.contains_snow([23.0, top as f32]));
+        for _ in 0..10 {
+            assert!(drift.deposit(23.0));
+        }
+        let mut sprites = Vec::new();
+        drift.emit(&mut sprites);
+        let [lo, hi] = sprites[0].profile.expect("strip");
+        let depth = (lo + hi) * 0.5;
+        let y = |d: f32| if top == 0 { d } else { 40.0 - d };
+        assert!(drift.contains_snow([23.0, y(depth - 0.1)]));
+        assert!(!drift.contains_snow([23.0, y(depth + 0.1)]));
+        assert!(!drift.contains_snow([24.0, y(1.0)]));
+        assert!(!drift.contains_snow([23.0, y(-1.0)]));
+    }
+}
