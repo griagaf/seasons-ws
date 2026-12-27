@@ -1,5 +1,9 @@
 use crate::{Drift, Effect, Sprite, WindowDrifts, World, window_drifts::Profiles};
 
+mod gust;
+
+use gust::Gust;
+
 const PARTICLE_COUNT: usize = 1000;
 const WINDOW_FLAKES: usize = PARTICLE_COUNT / 4;
 
@@ -12,6 +16,7 @@ enum Support<'a> {
 
 pub struct Snow {
     sprites: [Sprite; PARTICLE_COUNT],
+    pending: [[f32; 2]; PARTICLE_COUNT],
     width: f32,
     height: f32,
     wind_time: f32,
@@ -41,6 +46,7 @@ impl Snow {
         });
         Self {
             sprites,
+            pending: [[0.0; 2]; PARTICLE_COUNT],
             width,
             height,
             wind_time: 0.0,
@@ -68,6 +74,11 @@ impl Snow {
             return;
         }
 
+        let gust = match &support {
+            Support::Scene(world) => world.cursor().and_then(Gust::new),
+            _ => None,
+        };
+        let release = 1.0 - (-12.0 * dt).exp();
         let dt = dt.min(0.05);
         self.wind_time = (self.wind_time + dt) % (std::f32::consts::TAU * 8.0);
         let wind = 10.0 * (self.wind_time * 0.25).sin() + 5.0 * (self.wind_time * 0.875).sin();
@@ -75,8 +86,13 @@ impl Snow {
             let [radius_x, radius_y] = sprite.radii;
             let dx = wind * radius_x * 0.58 * dt;
             let dy = (13.0 + 15.0 * radius_y) * dt;
-            let x = sprite.x + dx;
-            let y = sprite.y + dy;
+            let pending = &mut self.pending[index];
+            if let Some(gust) = &gust {
+                gust.push(sprite, pending);
+            }
+            let [gx, gy] = gust::drift(pending, release);
+            let x = sprite.x + dx + gx;
+            let y = sprite.y + dy + gy;
             let from = [sprite.x, sprite.y + radius_y];
             let to = [x, y + radius_y];
             let respawn = match &mut support {
@@ -88,6 +104,7 @@ impl Snow {
                 Support::Scene(world) => self.profiles.settle(world, from, to),
             };
             if respawn {
+                *pending = [0.0; 2];
                 sprite.x = unit_sample(&mut self.seed) * self.width;
                 sprite.y = -radius_y;
                 continue;
