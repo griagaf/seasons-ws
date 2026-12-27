@@ -82,6 +82,12 @@ impl Snow {
             }
             _ => None,
         };
+        if let (Support::Scene(world), Some(stroke)) = (&support, &gust)
+            && let Some(velocity) = stroke.sweep_velocity(dt)
+        {
+            self.profiles
+                .sweep(world, velocity, |point| stroke.touches(point));
+        }
         let release = self.gust_release(dt, gust.is_some());
         let dt = dt.min(0.05);
         self.wind_time = (self.wind_time + dt) % (std::f32::consts::TAU * 8.0);

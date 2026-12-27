@@ -177,6 +177,18 @@ impl Drift {
         });
     }
 
+    pub(super) fn sweep(
+        &mut self,
+        slots: usize,
+        touches: impl Fn([f32; 2]) -> bool,
+        mut release: impl FnMut([f32; 2], f32),
+    ) {
+        let hit = |point, height| height >= 0.5 && touches(point);
+        self.shed(slots, hit, |point, height| {
+            release(point, std::mem::take(height));
+        });
+    }
+
     pub(super) fn collapse(
         &mut self,
         exposed: &[Range<i32>],

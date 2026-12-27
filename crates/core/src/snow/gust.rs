@@ -1,6 +1,8 @@
 use crate::{CursorPath, Sprite};
 
 const REACH: f32 = 120.0;
+const SWEEP_SPEED: f32 = 900.0;
+const BRUSH_RADIUS: f32 = 5.0;
 
 #[cfg(test)]
 mod tests;
@@ -24,6 +26,26 @@ impl Gust {
             direction: [dx / length, dy / length],
             length,
         })
+    }
+
+    pub fn sweep_velocity(&self, dt: f32) -> Option<[f32; 2]> {
+        let speed = self.length / dt;
+        if speed < SWEEP_SPEED {
+            return None;
+        }
+        let impulse = (speed * 0.1).min(240.0);
+        Some(self.direction.map(|v| v * impulse))
+    }
+
+    pub fn touches(&self, [x, y]: [f32; 2]) -> bool {
+        let [dx, dy] = self.direction;
+        let x = x - self.start[0];
+        let y = y - self.start[1];
+        let along = (x * dx + y * dy).clamp(0.0, self.length);
+        let side_x = x - along * dx;
+        let side_y = y - along * dy;
+        // Include tangencies after rounding the unit direction.
+        side_x * side_x + side_y * side_y <= BRUSH_RADIUS * BRUSH_RADIUS + 0.001
     }
 
     pub fn push(&self, flake: &Sprite, pending: &mut [f32; 2]) {

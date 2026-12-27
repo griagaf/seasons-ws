@@ -162,6 +162,28 @@ impl Profiles {
         self.collapse_removed(world);
     }
 
+    pub fn sweep(&mut self, world: &World, velocity: [f32; 2], touches: impl Fn([f32; 2]) -> bool) {
+        for (profile, edge) in self.profiles.iter_mut().zip(world.edges()) {
+            let slots = MAX_SPILLS - self.spills.len();
+            if slots == 0 {
+                break;
+            }
+            if edge.exposed.is_empty() {
+                continue;
+            }
+            let hit = |point: [f32; 2]| touches(point) && edge.segment_at(point[0]).is_some();
+            let source = profile.id;
+            profile.drift.sweep(slots, hit, |position, height| {
+                let mut spill = Spill::falling(position, height);
+                spill.velocity = velocity;
+                spill.landing = Some(Landing {
+                    ignore: Some(source),
+                });
+                self.spills.push(spill);
+            });
+        }
+    }
+
     fn collapse_removed(&mut self, world: &World) {
         for mut removed in self.profiles.drain(world.edges().len()..) {
             let slots = MAX_SPILLS - self.spills.len();
