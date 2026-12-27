@@ -1,0 +1,64 @@
+use crate::{CursorPath, Sprite};
+
+const REACH: f32 = 120.0;
+
+#[cfg(test)]
+mod tests;
+
+pub(super) struct Gust {
+    start: [f32; 2],
+    direction: [f32; 2],
+    length: f32,
+}
+
+impl Gust {
+    pub fn new(path: CursorPath) -> Option<Self> {
+        let dx = path.to[0] - path.from[0];
+        let dy = path.to[1] - path.from[1];
+        let length = dx.hypot(dy);
+        if length < 1.0 || !length.is_finite() {
+            return None;
+        }
+        Some(Self {
+            start: path.from,
+            direction: [dx / length, dy / length],
+            length,
+        })
+    }
+
+    pub fn push(&self, flake: &Sprite, pending: &mut [f32; 2]) {
+        let [dx, dy] = self.direction;
+        let x = flake.x - self.start[0];
+        let y = flake.y - self.start[1];
+        let side = x * dy - y * dx;
+        let square = REACH * REACH - side * side;
+        if square <= 0.0 {
+            return;
+        }
+        let along = x * dx + y * dy;
+        let half = square.sqrt();
+        let low = (-along).max(-half);
+        let high = (self.length - along).min(half);
+        if high <= low {
+            return;
+        }
+        // Integrate 1 - distance² / reach² over the part inside the circle.
+        let mean = square - (low * low + low * high + high * high) / 3.0;
+        let push = (high - low) * mean / (REACH * REACH) * flake.radii[0] * 0.12;
+        pending[0] += dx * push;
+        pending[1] += dy * push;
+    }
+}
+
+pub(super) fn drift(pending: &mut [f32; 2], release: f32) -> [f32; 2] {
+    if *pending == [0.0; 2] {
+        return [0.0; 2];
+    }
+    let remaining = pending.map(|v| v * (1.0 - release));
+    if remaining[0].abs().max(remaining[1].abs()) < 0.2 {
+        return std::mem::take(pending);
+    }
+    let step = pending.map(|v| v * release);
+    *pending = remaining;
+    step
+}

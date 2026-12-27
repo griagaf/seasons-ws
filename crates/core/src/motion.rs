@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use crate::{Rect, Window};
 
-const MAX_GAP: Duration = Duration::from_millis(100);
+pub(crate) const MAX_GAP: Duration = Duration::from_millis(100);
 
 /// Motion at the current snapshot in physical pixels and seconds (right, down).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

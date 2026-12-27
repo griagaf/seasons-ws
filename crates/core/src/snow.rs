@@ -1,5 +1,9 @@
 use crate::{Drift, Effect, Sprite, WindowDrifts, World, window_drifts::Profiles};
 
+mod gust;
+
+use gust::Gust;
+
 const PARTICLE_COUNT: usize = 1000;
 const WINDOW_FLAKES: usize = PARTICLE_COUNT / 4;
 
@@ -12,6 +16,8 @@ enum Support<'a> {
 
 pub struct Snow {
     sprites: [Sprite; PARTICLE_COUNT],
+    pending: [[f32; 2]; PARTICLE_COUNT],
+    gust_left: f32,
     width: f32,
     height: f32,
     wind_time: f32,
@@ -41,6 +47,8 @@ impl Snow {
         });
         Self {
             sprites,
+            pending: [[0.0; 2]; PARTICLE_COUNT],
+            gust_left: 0.0,
             width,
             height,
             wind_time: 0.0,
@@ -68,6 +76,13 @@ impl Snow {
             return;
         }
 
+        let gust = match &support {
+            Support::Scene(world) if dt <= crate::motion::MAX_GAP.as_secs_f32() => {
+                world.cursor().and_then(Gust::new)
+            }
+            _ => None,
+        };
+        let release = self.gust_release(dt, gust.is_some());
         let dt = dt.min(0.05);
         self.wind_time = (self.wind_time + dt) % (std::f32::consts::TAU * 8.0);
         let wind = 10.0 * (self.wind_time * 0.25).sin() + 5.0 * (self.wind_time * 0.875).sin();
@@ -75,8 +90,13 @@ impl Snow {
             let [radius_x, radius_y] = sprite.radii;
             let dx = wind * radius_x * 0.58 * dt;
             let dy = (13.0 + 15.0 * radius_y) * dt;
-            let x = sprite.x + dx;
-            let y = sprite.y + dy;
+            let pending = &mut self.pending[index];
+            if let Some(gust) = &gust {
+                gust.push(sprite, pending);
+            }
+            let [gx, gy] = release.map_or([0.0; 2], |r| gust::drift(pending, r));
+            let x = sprite.x + dx + gx;
+            let y = sprite.y + dy + gy;
             let from = [sprite.x, sprite.y + radius_y];
             let to = [x, y + radius_y];
             let respawn = match &mut support {
@@ -88,6 +108,7 @@ impl Snow {
                 Support::Scene(world) => self.profiles.settle(world, from, to),
             };
             if respawn {
+                *pending = [0.0; 2];
                 sprite.x = unit_sample(&mut self.seed) * self.width;
                 sprite.y = -radius_y;
                 continue;
@@ -95,6 +116,23 @@ impl Snow {
             sprite.x = wrapped(x, self.width, radius_x);
             sprite.y = wrapped(y, self.height, radius_y);
         }
+    }
+
+    fn gust_release(&mut self, dt: f32, moving: bool) -> Option<f32> {
+        if !moving && self.gust_left == 0.0 {
+            return None;
+        }
+        if dt > crate::motion::MAX_GAP.as_secs_f32() {
+            self.pending.fill([0.0; 2]);
+            self.gust_left = 0.0;
+            return None;
+        }
+        self.gust_left = if moving { 0.5 } else { self.gust_left - dt };
+        if self.gust_left <= f32::EPSILON {
+            self.gust_left = 0.0;
+            return Some(1.0);
+        }
+        Some(1.0 - (-12.0 * dt).exp())
     }
 
     pub fn emit(&self, out: &mut Vec<Sprite>) {
