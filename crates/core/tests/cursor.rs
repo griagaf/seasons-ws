@@ -1,4 +1,49 @@
-use seasons_core::Cursor;
+use seasons_core::{Cursor, CursorPath, Effects};
+
+fn sweep(fps: usize) -> f32 {
+    let dt = 1.0 / fps as f32;
+    let mut scene = Effects::new(1920, 1080);
+    let mut out = Vec::new();
+    scene.frame(0.0, &mut out);
+    let (index, flake) = out
+        .iter()
+        .enumerate()
+        .find(|(_, s)| {
+            s.radii[0] > 2.5 && (s.x - 960.0).abs() < 150.0 && (s.y - 540.0).abs() < 150.0
+        })
+        .expect("large flake near the center");
+    let origin = *flake;
+    let target = |i: usize| [origin.x - 300.0 + 1800.0 * i as f32 * dt, origin.y];
+    let mut calm = Effects::new(1920, 1080);
+    let mut baseline = Vec::new();
+    for i in 0..fps / 3 {
+        let path = CursorPath {
+            from: target(i),
+            to: target(i + 1),
+        };
+        scene.frame_with_cursor(dt, Some(path), &mut out);
+        calm.frame(dt, &mut baseline);
+    }
+    let offset = out[index].x - baseline[index].x;
+    assert!(offset > 10.0);
+    for _ in 0..fps / 2 {
+        scene.frame(dt, &mut out);
+        calm.frame(dt, &mut baseline);
+    }
+    let settled = out[index].x - baseline[index].x;
+    assert!(settled > offset);
+    scene.frame(dt, &mut out);
+    calm.frame(dt, &mut baseline);
+    assert!((out[index].x - baseline[index].x - settled).abs() < 0.001);
+    settled
+}
+
+#[test]
+fn same_swipe_at_30_and_60_fps() {
+    let slow = sweep(30);
+    let fast = sweep(60);
+    assert!((slow - fast).abs() < 1.0, "{slow} vs {fast}");
+}
 
 #[test]
 fn seam_keeps_both_endpoints_in_physical_pixels() {
