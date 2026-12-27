@@ -205,6 +205,9 @@ impl Drift {
             .filter(|&(x, &h)| eligible(x, h))
             .count();
         let budget = slots.min(available);
+        if budget == 0 {
+            return;
+        }
         let mut balance = available / 2;
         for (x, height) in centers.zip(&mut self.heights) {
             if !eligible(x, *height) {

@@ -119,3 +119,35 @@ fn dislodged_snow_lands_on_the_first_visible_window_below() {
     let snow: f32 = scene.drifts.profiles[1].drift.heights().iter().sum();
     assert!((snow - 16.0).abs() < 0.001);
 }
+
+#[test]
+fn closing_a_wide_window_reuses_the_buffer_and_releases_slots_below_the_screen() {
+    let mut scene = loaded(900);
+    let buffer = scene.drifts.spills.as_ptr();
+    scene.sync(&[]);
+    let particles = &scene.drifts.spills;
+    assert_eq!(particles.as_ptr(), buffer);
+    assert_eq!(particles.len(), MAX_SPILLS);
+    assert!(particles[0].sprite.x < 80.0 && particles[MAX_SPILLS - 1].sprite.x > 940.0);
+    for _ in 0..16 {
+        scene.drifts.smooth(&scene.world, 0.05);
+    }
+    assert!(scene.drifts.spills.is_empty());
+}
+
+#[test]
+fn hidden_or_offscreen_support_does_not_drop_snow() {
+    let mut scene = loaded(60);
+    let mut cover = window(50, 100);
+    cover.id = 2;
+    cover.bounds.top = 30;
+    scene.sync(&[cover, window(60, 60)]);
+    scene.sync(&[cover]);
+    assert!(scene.drifts.spills.is_empty());
+
+    let mut scene = loaded(60);
+    let mut above = window(60, 60);
+    above.bounds.top = -10;
+    scene.sync(&[above]);
+    assert!(scene.drifts.spills.is_empty());
+}
