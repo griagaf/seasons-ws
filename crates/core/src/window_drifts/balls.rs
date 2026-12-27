@@ -4,10 +4,13 @@ use super::{MAX_SPILLS, Profiles, Spill};
 use crate::{Edge, Region, Sprite, Window, World};
 
 pub(super) const LIMIT: usize = 16;
+mod contact;
+
 const BREAK_SPEED: f32 = 360.0;
 const MAX_AREA: f32 = PI * 24.0 * 24.0;
 
 pub(super) struct Ball {
+    previous: [f32; 2],
     support: Option<Window>,
     sprite: Sprite,
     area: f32,
@@ -151,6 +154,7 @@ impl Profiles {
             ..Sprite::default()
         };
         self.balls.push(Ball {
+            previous: point,
             support: Some(edge.window),
             sprite,
             area: 0.0,
@@ -203,6 +207,7 @@ impl Profiles {
         }
         self.active = active;
         self.balls.truncate(kept);
+        self.collide(world);
     }
 
     pub(super) fn emit_balls(&self, world: &World, out: &mut Vec<Sprite>) {
