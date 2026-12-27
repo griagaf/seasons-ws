@@ -101,7 +101,7 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
             && dt <= 0.1
         {
             for screen in &mut screens {
-                screen.effects.toss(velocity);
+                screen.effects.toss(gesture::impulse(path, dt, velocity));
             }
         }
         let point = gesture.sample(key, position, dt);
@@ -111,11 +111,10 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
             gesture.contact(index, active);
         }
         let rolling = matches!(gesture, gesture::Gesture::Rolling(_));
-        velocity = match path {
-            Some(p) if rolling && was_rolling => {
-                [(p.to[0] - p.from[0]) / dt, (p.to[1] - p.from[1]) / dt]
-            }
-            _ => [0.0; 2],
+        velocity = if rolling && was_rolling {
+            gesture::impulse(path, dt, [0.; 2])
+        } else {
+            [0.; 2]
         };
         let wind = path.filter(|_| !was_rolling && !rolling);
         let frame = screens

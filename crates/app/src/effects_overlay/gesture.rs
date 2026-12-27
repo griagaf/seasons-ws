@@ -1,4 +1,4 @@
-use seasons_core::{Region, Sprite};
+use seasons_core::{CursorPath, Region, Sprite};
 use seasons_platform::MoldKey;
 
 #[derive(Default)]
@@ -7,6 +7,19 @@ pub(super) enum Gesture {
     Blocked,
     Ready,
     Rolling(usize),
+}
+
+/// Use the release frame if the cursor is still moving. One stationary frame
+/// lets the Shift transition arrive just after the last pointer sample.
+pub(super) fn impulse(path: Option<CursorPath>, dt: f32, previous: [f32; 2]) -> [f32; 2] {
+    if !dt.is_finite() || !(0.0..=0.1).contains(&dt) || dt == 0.0 {
+        return [0.; 2];
+    }
+    let Some(path) = path else { return previous };
+    [
+        (path.to[0] - path.from[0]) / dt,
+        (path.to[1] - path.from[1]) / dt,
+    ]
 }
 
 impl Gesture {
@@ -97,4 +110,18 @@ mod tests {
         assert_eq!(gesture.local(point, 2, [-1920, 0]), None);
         assert_eq!(gesture.sample(MoldKey::Held, CURSOR, 0.016), None);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn release_uses_the_final_motion_and_rejects_a_pause() {
+    let path = Some(CursorPath {
+        from: [0., 0.],
+        to: [-20., 10.],
+    });
+    let last = impulse(path, 0.02, [0.; 2]);
+    assert_eq!(last, [-1000., 500.]);
+    assert_eq!(impulse(None, 0.02, last), last);
+    assert_eq!(impulse(None, 0.15, last), [0.; 2]);
+    assert_eq!(impulse(path, 0., last), [0.; 2]);
 }
