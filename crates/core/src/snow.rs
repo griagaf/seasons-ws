@@ -161,6 +161,10 @@ impl Effect for Snow {
         self.profiles.mold(world, point)
     }
 
+    fn toss(&mut self, velocity: [f32; 2]) {
+        self.profiles.toss(velocity);
+    }
+
     fn update(&mut self, dt: f32, world: &World) {
         self.advance(dt, Support::Scene(world));
         self.profiles.smooth(world, dt);

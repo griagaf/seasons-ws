@@ -140,6 +140,19 @@ impl Profiles {
         true
     }
 
+    pub(crate) fn toss(&mut self, [vx, vy]: [f32; 2]) {
+        let Some(index) = self.active.take() else {
+            return;
+        };
+        let ball = &mut self.balls[index];
+        let speed = vx.hypot(vy);
+        if ball.support.is_some() || !speed.is_finite() || speed < 60.0 {
+            return;
+        }
+        let transfer = 0.55_f32.min(840.0 / speed);
+        ball.velocity = [vx * transfer, vy * transfer];
+    }
+
     fn carry(&mut self, index: usize, [x, y]: [f32; 2]) {
         let ball = &mut self.balls[index];
         let radius = ball.sprite.radii[0];
@@ -196,6 +209,10 @@ impl Profiles {
                 ball.velocity[1] += 540.0 * dt;
                 ball.sprite.x += ball.velocity[0] * dt;
                 ball.sprite.rotation += ball.velocity[0] * dt / radius;
+                let width = world.size()[0] as f32;
+                if ball.sprite.x + radius < 0.0 || ball.sprite.x - radius >= width {
+                    continue;
+                }
                 let to = [ball.sprite.x, ball.sprite.y + radius];
                 if let Some((x, span, drift, edge)) = super::first_contact(
                     &mut self.profiles,

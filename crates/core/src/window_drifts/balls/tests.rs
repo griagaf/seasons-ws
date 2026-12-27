@@ -208,3 +208,17 @@ fn lift_carries_the_ball_without_collecting_more_and_release_restores_gravity() 
     assert!(scene.balls[0].sprite.y > 23.);
     assert!(scene.mold(&world, Some([75., 24.])));
 }
+
+#[test]
+fn release_limits_impulse_and_rotates_during_a_throw() {
+    let (world, mut scene) = loaded();
+    scene.mold(&world, Some([25., 49.]));
+    scene.mold(&world, Some([35., 30.]));
+    scene.toss([3000., -4000.]);
+    scene.fall(&world, 0.02);
+    let b = &scene.balls[0];
+    assert!(b.sprite.x > 35. && b.sprite.y < 30.);
+    assert!(b.velocity[0].hypot(b.velocity[1]) <= 840.);
+    assert!(b.sprite.rotation > 0.);
+    assert!(scene.active.is_none());
+}

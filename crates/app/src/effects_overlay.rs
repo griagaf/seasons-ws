@@ -69,6 +69,7 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
     let mut screens: Vec<_> = overlays.iter().map(Screen::new).collect();
     let mut tracker = WindowTracker::new(overlays)?;
     let mut cursor = Cursor::default();
+    let mut velocity = [0.0; 2];
     let mut gesture = gesture::Gesture::default();
     let start = Instant::now();
     let mut last_frame = start;
@@ -93,13 +94,29 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
         let position = seasons_platform::cursor_position();
         let path = cursor.sample(position, dt);
         let was_rolling = matches!(gesture, gesture::Gesture::Rolling(_));
-        let point = gesture.sample(seasons_platform::mold_key(), position, dt);
+        let key = seasons_platform::mold_key();
+        if was_rolling
+            && key == seasons_platform::MoldKey::Released
+            && position.is_some()
+            && dt <= 0.1
+        {
+            for screen in &mut screens {
+                screen.effects.toss(velocity);
+            }
+        }
+        let point = gesture.sample(key, position, dt);
         for (index, screen) in screens.iter_mut().enumerate() {
             let local = gesture.local(point, index, screen.overlay.origin());
             let active = screen.effects.mold(local);
             gesture.contact(index, active);
         }
         let rolling = matches!(gesture, gesture::Gesture::Rolling(_));
+        velocity = match path {
+            Some(p) if rolling && was_rolling => {
+                [(p.to[0] - p.from[0]) / dt, (p.to[1] - p.from[1]) / dt]
+            }
+            _ => [0.0; 2],
+        };
         let wind = path.filter(|_| !was_rolling && !rolling);
         let frame = screens
             .iter_mut()
