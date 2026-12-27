@@ -265,7 +265,9 @@ impl Profiles {
         }
         self.active = active;
         self.balls.truncate(kept);
-        self.collide(world);
+        if !self.balls.is_empty() {
+            self.collide(world);
+        }
         self.resolve_impacts(world);
     }
 
