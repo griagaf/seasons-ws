@@ -8,8 +8,7 @@ struct Spill {
 }
 
 impl Spill {
-    fn new([x, y]: [f32; 2], impact: f32, variation: f32) -> Self {
-        let outward = (x - impact).signum();
+    fn new([x, y]: [f32; 2], velocity: [f32; 2], variation: f32) -> Self {
         let radius = 1.4 + variation;
         Self {
             sprite: Sprite {
@@ -20,7 +19,7 @@ impl Spill {
                 profile: None,
                 ..Sprite::default()
             },
-            velocity: [outward * (12.0 + 14.0 * variation), 4.0 + 9.0 * variation],
+            velocity,
         }
     }
 
@@ -144,7 +143,10 @@ impl Profiles {
             && edge.free[usize::from(origin > x)]
         {
             let variation = (x + self.spills.len() as f32 * 0.618).fract();
-            self.spills.push(Spill::new([origin, y], x, variation));
+            let outward = (origin - x).signum();
+            let velocity = [outward * (12.0 + 14.0 * variation), 4.0 + 9.0 * variation];
+            self.spills
+                .push(Spill::new([origin, y], velocity, variation));
         }
         true
     }

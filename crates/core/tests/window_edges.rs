@@ -6,6 +6,7 @@ fn loose_snow_falls_outward_then_fades_away() {
     scene.sync(&[window(1, [10, 15, 110, 40])]);
     for _ in 0..20 {
         scene.settle([11.0, 14.0], [11.0, 16.0]);
+        scene.settle([109.0, 14.0], [109.0, 16.0]);
     }
     let particles = |scene: &WindowDrifts| {
         let mut sprites = Vec::new();
@@ -15,14 +16,21 @@ fn loose_snow_falls_outward_then_fades_away() {
     };
     let mut snow = Snow::new(120, 100000);
     let initial = particles(&scene);
-    assert!(!initial.is_empty());
+    assert!(initial.len() >= 2);
     for dt in [0.0, -0.1, f32::NAN] {
         snow.update_with_windows(dt, &mut scene);
         assert_eq!(particles(&scene), initial);
     }
     snow.update_with_windows(0.05, &mut scene);
     let falling = particles(&scene);
-    assert!(falling[0].x < initial[0].x && falling[0].y > initial[0].y);
+    for (before, after) in initial.iter().zip(falling) {
+        assert!(after.y > before.y && after.opacity < before.opacity);
+        if before.x < 10.0 {
+            assert!(after.x < before.x);
+        } else {
+            assert!(before.x > 110.0 && after.x > before.x);
+        }
+    }
     for _ in 0..20 {
         snow.update_with_windows(0.05, &mut scene);
     }
