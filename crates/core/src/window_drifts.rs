@@ -1,5 +1,8 @@
 use crate::{Drift, Sprite, Window, World};
 
+#[cfg(test)]
+mod tests;
+
 const MAX_SPILLS: usize = 64;
 const SHAKE_ACCELERATION: f32 = 20_000.0;
 
