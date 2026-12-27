@@ -2,6 +2,9 @@ use crate::{CursorPath, Sprite};
 
 const REACH: f32 = 120.0;
 
+#[cfg(test)]
+mod tests;
+
 pub(super) struct Gust {
     start: [f32; 2],
     direction: [f32; 2],
@@ -51,10 +54,11 @@ pub(super) fn drift(pending: &mut [f32; 2], release: f32) -> [f32; 2] {
     if *pending == [0.0; 2] {
         return [0.0; 2];
     }
-    if pending[0].abs().max(pending[1].abs()) < 0.2 {
+    let remaining = pending.map(|v| v * (1.0 - release));
+    if remaining[0].abs().max(remaining[1].abs()) < 0.2 {
         return std::mem::take(pending);
     }
     let step = pending.map(|v| v * release);
-    *pending = pending.map(|v| v * (1.0 - release));
+    *pending = remaining;
     step
 }

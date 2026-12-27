@@ -1,0 +1,59 @@
+use super::{CursorPath, Gust, Sprite};
+
+fn push(from: [f32; 2], to: [f32; 2], radius: f32) -> [f32; 2] {
+    let flake = Sprite {
+        radii: [radius; 2],
+        ..Sprite::default()
+    };
+    let mut pending = [0.0; 2];
+    if let Some(gust) = Gust::new(CursorPath { from, to }) {
+        gust.push(&flake, &mut pending);
+    }
+    pending
+}
+
+#[test]
+fn fast_sweep_reaches_the_middle_and_only_fades_outward() {
+    let sweep = |y| push([-500.0, y], [500.0, y], 1.0);
+    let [center, vertical] = sweep(0.0);
+    assert_eq!(vertical, 0.0);
+    assert!(center > sweep(60.0)[0]);
+    assert!(sweep(60.0)[0] > sweep(119.0)[0]);
+    assert!(sweep(119.0)[0] > 0.0);
+    assert_eq!(sweep(120.0), [0.0; 2]);
+    assert_eq!(sweep(-200.0), [0.0; 2]);
+    assert_eq!(push([121.0, 0.0], [300.0, 0.0], 2.0), [0.0; 2]);
+    assert_eq!(push([0.0; 2], [0.0; 2], 2.0), [0.0; 2]);
+}
+
+#[test]
+fn size_direction_and_splitting_a_diagonal_sweep() {
+    let start = [250.0, -250.0];
+    let end = [-250.0, 250.0];
+    let large = push(start, end, 2.7);
+    let small = push(start, end, 1.1);
+    assert!(large[0] < small[0] && small[0] < 0.0);
+    assert!(large[1] > small[1] && small[1] > 0.0);
+    let half = push(start, [0.0; 2], 2.7);
+    assert!((large[0] - half[0] * 2.0).abs() < 0.0001);
+    assert!((large[1] - half[1] * 2.0).abs() < 0.0001);
+    assert_eq!(push(end, start, 2.7), large.map(|v| -v));
+}
+
+#[test]
+fn rest_releases_the_same_distance_in_half_a_second() {
+    for fps in [30, 60] {
+        let release = 1.0 - (-12.0_f32 / fps as f32).exp();
+        let mut pending = [62.0, -31.0];
+        let mut distance = [0.0; 2];
+        for _ in 0..fps / 2 {
+            let step = super::drift(&mut pending, release);
+            distance[0] += step[0];
+            distance[1] += step[1];
+        }
+        assert_eq!(pending, [0.0; 2]);
+        assert_eq!(super::drift(&mut pending, release), [0.0; 2]);
+        assert!((distance[0] - 62.0).abs() < 0.001);
+        assert!((distance[1] + 31.0).abs() < 0.001);
+    }
+}
