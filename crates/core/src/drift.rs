@@ -181,6 +181,40 @@ impl Drift {
         true
     }
 
+    /// Collects whole exposed cells along the track, measured in square pixels.
+    pub fn collect(&mut self, span: Range<i32>, path: [f32; 2], capacity: f32) -> f32 {
+        if !capacity.is_finite() || capacity <= 0.0 || !path.iter().all(|v| v.is_finite()) {
+            return 0.0;
+        }
+        let [from, to] = path;
+        let left = from
+            .min(to)
+            .max(span.start as f32)
+            .max(self.edge.start as f32);
+        let right = from.max(to).min(span.end as f32).min(self.edge.end as f32);
+        if left > right || left >= self.edge.end as f32 || left >= span.end as f32 {
+            return 0.0;
+        }
+        let index = |x: f32| ((x as u32 - self.edge.start) / CELL_WIDTH) as usize;
+        let mut area = 0.0;
+        for i in index(left)..=index(right) {
+            let start = self.edge.start + i as u32 * CELL_WIDTH;
+            let end = start.saturating_add(CELL_WIDTH).min(self.edge.end);
+            if start < span.start.max(0) as u32 || end > span.end.max(0) as u32 || start >= end {
+                continue;
+            }
+            let width = (end - start) as f32;
+            let height = &mut self.heights[i];
+            let take = (*height * width).min(capacity - area);
+            *height = (*height - take / width).max(0.0);
+            area += take;
+            if area >= capacity {
+                break;
+            }
+        }
+        area
+    }
+
     pub fn heights(&self) -> &[f32] {
         &self.heights[..self.edge.len().div_ceil(CELL_WIDTH as usize)]
     }

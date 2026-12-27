@@ -174,3 +174,18 @@ fn hit_test_matches_the_crest_and_inverted_ceiling() {
         assert!(!drift.contains_snow([23.0, y(-1.0)]));
     }
 }
+
+#[test]
+fn track_only_collects_new_snow_from_fully_visible_cells_with_room() {
+    let mut drift = Drift::new(40);
+    drift.set_edge(10..30, 40);
+    for x in [11., 18., 23., 29.] {
+        assert!(drift.deposit(x));
+    }
+    let mass = drift.collect(11..30, [29., 11.], 500.);
+    assert!((mass - 14.0 * 1.6).abs() < 0.001);
+    assert_eq!(drift.heights(), &[1.6, 0., 0., 0.]);
+    assert_eq!(drift.collect(11..30, [11., 29.], 500.), 0.);
+    assert_eq!(drift.collect(10..30, [11., 11.], 3.), 3.);
+    assert!((drift.heights()[0] - 1.1).abs() < 0.001);
+}
