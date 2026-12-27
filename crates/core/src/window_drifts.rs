@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use crate::{Drift, Sprite, Window, World};
+use crate::{Drift, Edge, Sprite, Window, World};
 
 #[cfg(test)]
 mod tests;
@@ -11,8 +11,7 @@ const SHAKE_ACCELERATION: f32 = 20_000.0;
 struct Spill {
     sprite: Sprite,
     velocity: [f32; 2],
-    gravity: f32,
-    fade: f32,
+    falling: bool,
 }
 
 impl Spill {
@@ -28,8 +27,7 @@ impl Spill {
                 ..Sprite::default()
             },
             velocity,
-            gravity: 130.0,
-            fade: 1.0,
+            falling: false,
         }
     }
 
@@ -38,16 +36,20 @@ impl Spill {
         let velocity = [36.0 * variation - 18.0, 8.0 + 48.0 * variation];
         let mut flake = Self::new(position, velocity, variation);
         flake.sprite.radii = [(height * 0.45).clamp(1.0, 4.0) + variation; 2];
-        flake.gravity = 540.0;
-        flake.fade = 0.3;
+        flake.falling = true;
         flake
     }
 
     fn advance(&mut self, dt: f32) -> bool {
-        self.velocity[1] += self.gravity * dt;
+        let (gravity, fade) = if self.falling {
+            (540.0, 0.3)
+        } else {
+            (130.0, 1.0)
+        };
+        self.velocity[1] += gravity * dt;
         self.sprite.x += self.velocity[0] * dt;
         self.sprite.y += self.velocity[1] * dt;
-        self.sprite.opacity -= self.fade * dt;
+        self.sprite.opacity -= fade * dt;
         self.sprite.opacity > 0.0
     }
 }
@@ -56,6 +58,22 @@ struct WindowDrift {
     id: usize,
     drift: Drift,
     exposed: Vec<Range<i32>>,
+}
+
+fn first_contact<'a>(
+    profiles: &'a mut [WindowDrift],
+    world: &'a World,
+    [from, to]: [[f32; 2]; 2],
+) -> Option<(f32, Range<i32>, &'a mut Drift, &'a Edge)> {
+    let (_, x, span, drift, edge) = profiles
+        .iter_mut()
+        .zip(world.edges())
+        .filter_map(|(profile, edge)| {
+            let (fraction, x, span) = edge.crossing(from, to)?;
+            Some((fraction, x, span, &mut profile.drift, edge))
+        })
+        .min_by(|left, right| left.0.total_cmp(&right.0))?;
+    Some((x, span, drift, edge))
 }
 
 pub struct WindowDrifts {
@@ -168,7 +186,17 @@ impl Profiles {
         }
         let bottom = world.size()[1] as f32;
         self.spills.retain_mut(|spill| {
-            spill.advance(dt) && spill.sprite.y - spill.sprite.radii[1] < bottom
+            let from = [spill.sprite.x, spill.sprite.y];
+            if !spill.advance(dt) {
+                return false;
+            }
+            let to = [spill.sprite.x, spill.sprite.y];
+            if spill.falling
+                && let Some((x, _, drift, _)) = first_contact(&mut self.profiles, world, [from, to])
+            {
+                return !drift.deposit(x);
+            }
+            spill.sprite.y - spill.sprite.radii[1] < bottom
         });
         for (profile, edge) in self.profiles.iter_mut().zip(world.edges()) {
             if !edge.exposed.is_empty() {
@@ -179,19 +207,10 @@ impl Profiles {
 
     /// Deposits at the first exposed crossing. Returns true if the flake should respawn.
     pub fn settle(&mut self, world: &World, from: [f32; 2], to: [f32; 2]) -> bool {
-        let contact = self
-            .profiles
-            .iter_mut()
-            .zip(world.edges())
-            .filter_map(|(profile, edge)| {
-                let (fraction, x, span) = edge.crossing(from, to)?;
-                Some((fraction, x, span, profile, edge))
-            })
-            .min_by(|left, right| left.0.total_cmp(&right.0));
-        let Some((_, x, span, profile, edge)) = contact else {
+        let Some((x, span, drift, edge)) = first_contact(&mut self.profiles, world, [from, to])
+        else {
             return false;
         };
-        let drift = &mut profile.drift;
         if !drift.deposit(x) || drift.covers_width() {
             return false;
         }

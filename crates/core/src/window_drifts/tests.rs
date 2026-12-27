@@ -93,3 +93,29 @@ fn losing_the_support_starts_one_fall_from_the_last_visible_cells() {
     scene.drifts.smooth(&scene.world, 0.1);
     assert!(scene.drifts.spills.iter().all(|p| p.sprite.y > 50.0));
 }
+
+#[test]
+fn dislodged_snow_lands_on_the_first_visible_window_below() {
+    let mut scene = loaded(60);
+    let mut near = window(30, 180);
+    near.id = 2;
+    near.bounds.top = 75;
+    let mut far = window(30, 180);
+    far.id = 3;
+    far.bounds.top = 90;
+    scene.sync(&[far, near]);
+    assert_eq!(scene.drifts.spills.len(), 10);
+    for _ in 0..10 {
+        scene.drifts.smooth(&scene.world, 0.05);
+    }
+    assert!(scene.drifts.spills.is_empty());
+    assert!(
+        scene.drifts.profiles[0]
+            .drift
+            .heights()
+            .iter()
+            .all(|&h| h == 0.0)
+    );
+    let snow: f32 = scene.drifts.profiles[1].drift.heights().iter().sum();
+    assert!((snow - 16.0).abs() < 0.001);
+}
