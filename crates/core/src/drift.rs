@@ -169,7 +169,8 @@ impl Drift {
     }
 
     pub(super) fn shake(&mut self, edge: &Edge, slots: usize, mut release: impl FnMut([f32; 2])) {
-        let eligible = |x, height| height >= DEPOSIT_HEIGHT && edge.segment_at(x).is_some();
+        let eligible =
+            |[x, _]: [f32; 2], height| height >= DEPOSIT_HEIGHT && edge.segment_at(x).is_some();
         self.shed(slots, eligible, |position, height| {
             release(position);
             *height *= 0.75;
@@ -182,7 +183,9 @@ impl Drift {
         slots: usize,
         mut release: impl FnMut([f32; 2], f32),
     ) {
-        let visible = |x, height| height > 0.0 && crate::world::segment_at(exposed, x).is_some();
+        let visible = |[x, _]: [f32; 2], height| {
+            height > 0.0 && crate::world::segment_at(exposed, x).is_some()
+        };
         self.shed(slots, visible, |position, height| {
             release(position, *height)
         });
@@ -191,7 +194,7 @@ impl Drift {
     fn shed(
         &mut self,
         slots: usize,
-        eligible: impl Fn(f32, f32) -> bool,
+        eligible: impl Fn([f32; 2], f32) -> bool,
         mut release: impl FnMut([f32; 2], &mut f32),
     ) {
         let end = self.edge.end;
@@ -199,10 +202,11 @@ impl Drift {
             let right = left.saturating_add(CELL_WIDTH).min(end);
             (left as f32 + right as f32) * 0.5
         });
+        let position = |x, height: f32| [x, self.y.max(height) - height * 0.5];
         let available = centers
             .clone()
             .zip(&self.heights)
-            .filter(|&(x, &h)| eligible(x, h))
+            .filter(|&(x, &h)| eligible(position(x, h), h))
             .count();
         let budget = slots.min(available);
         if budget == 0 {
@@ -210,15 +214,15 @@ impl Drift {
         }
         let mut balance = available / 2;
         for (x, height) in centers.zip(&mut self.heights) {
-            if !eligible(x, *height) {
+            let point = position(x, *height);
+            if !eligible(point, *height) {
                 continue;
             }
             // Spread a limited burst across the whole exposed profile.
             balance += budget;
             if balance >= available {
                 balance -= available;
-                let y = self.y.max(*height) - *height * 0.5;
-                release([x, y], height);
+                release(point, height);
             }
         }
     }
