@@ -10,6 +10,7 @@ pub(super) struct Ball {
     support: Option<Window>,
     sprite: Sprite,
     area: f32,
+    velocity: [f32; 2],
 }
 
 impl Ball {
@@ -82,6 +83,9 @@ impl Profiles {
         };
         let next = x.max(span.start as f32).min(span.end as f32 - 0.5);
         let path = [ball.sprite.x, next];
+        let support = edge.window.support();
+        let left = x < span.start as f32 && span.start == support.start && edge.free[0];
+        let right = x >= span.end as f32 && span.end == support.end && edge.free[1];
         ball.area += profile.drift.collect(span, path, MAX_AREA - ball.area);
         if ball.area == 0.0 {
             self.balls.pop();
@@ -92,6 +96,11 @@ impl Profiles {
         ball.sprite.x = next;
         ball.sprite.radii = [radius; 2];
         ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
+        if left || right {
+            ball.support = None;
+            ball.velocity = [if left { -42.0 } else { 42.0 }, 0.0];
+            return false;
+        }
         self.active = Some(index);
         true
     }
@@ -121,12 +130,55 @@ impl Profiles {
             support: Some(edge.window),
             sprite,
             area: 0.0,
+            velocity: [0.0; 2],
         });
         Some(index)
     }
 
+    pub(super) fn fall(&mut self, world: &World, dt: f32) {
+        let bottom = world.size()[1] as f32;
+        let mut kept = 0;
+        let mut active = None;
+        for index in 0..self.balls.len() {
+            let ball = &mut self.balls[index];
+            if ball.support.is_none() {
+                let radius = ball.sprite.radii[0];
+                let from = [ball.sprite.x, ball.sprite.y + radius];
+                ball.velocity[1] += 540.0 * dt;
+                ball.sprite.x += ball.velocity[0] * dt;
+                ball.sprite.y += ball.velocity[1] * dt;
+                ball.sprite.rotation += ball.velocity[0] * dt / radius;
+                let to = [ball.sprite.x, ball.sprite.y + radius];
+                if let Some((x, _, _, edge)) = super::first_contact(
+                    &mut self.profiles,
+                    world,
+                    [from, to],
+                    &super::Landing { ignore: None },
+                ) {
+                    ball.support = Some(edge.window);
+                    ball.sprite.x = x;
+                    ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
+                    ball.velocity = [0.0; 2];
+                } else if ball.sprite.y - radius >= bottom {
+                    continue;
+                }
+            }
+            if self.active == Some(index) {
+                active = Some(kept);
+            }
+            self.balls.swap(index, kept);
+            kept += 1;
+        }
+        self.active = active;
+        self.balls.truncate(kept);
+    }
+
     pub(super) fn emit_balls(&self, world: &World, out: &mut Vec<Sprite>) {
-        for ball in self.balls.iter().filter(|b| b.visible(world)) {
+        for ball in self
+            .balls
+            .iter()
+            .filter(|b| b.support.is_none() || b.visible(world))
+        {
             ball.emit(out);
         }
     }

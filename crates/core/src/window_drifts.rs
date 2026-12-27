@@ -223,6 +223,7 @@ impl Profiles {
         if !dt.is_finite() || dt <= 0.0 {
             return;
         }
+        self.fall(world, dt.min(0.05));
         let bottom = world.size()[1] as f32;
         self.spills.retain_mut(|spill| {
             let from = [spill.sprite.x, spill.sprite.y];

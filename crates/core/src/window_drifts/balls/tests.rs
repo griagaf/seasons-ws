@@ -75,3 +75,25 @@ fn moving_support_carries_the_ball_and_occlusion_releases_it() {
     assert!(!scene.mold(&world, Some([45., 400.])));
     assert_eq!(scene.active, None);
 }
+
+#[test]
+fn rolling_off_a_free_end_lands_on_the_first_exposed_lower_edge() {
+    let (mut world, mut scene) = loaded();
+    let mut lower = window(2, 95);
+    lower.bounds.right = 195;
+    let mut far = window(3, 125);
+    far.bounds.right = 195;
+    world.sync([far, lower, window(1, 50)]);
+    scene.sync(&world);
+    assert!(scene.mold(&world, Some([25., 49.])));
+    assert!(!scene.mold(&world, Some([135., 49.])));
+    assert_eq!(scene.active, None);
+    assert_eq!(scene.balls[0].support, None);
+    let radius = scene.balls[0].sprite.radii;
+    for _ in 0..10 {
+        scene.smooth(&world, 0.05);
+    }
+    assert_eq!(scene.balls[0].support, Some(lower));
+    assert_eq!(scene.balls[0].sprite.radii, radius);
+    assert_eq!(scene.balls[0].sprite.y + radius[0], 95.);
+}
