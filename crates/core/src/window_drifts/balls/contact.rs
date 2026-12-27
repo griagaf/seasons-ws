@@ -6,7 +6,7 @@ impl Ball {
         [self.sprite.x, self.sprite.y]
     }
 
-    fn contact(&self, other: &Self) -> Option<[f32; 2]> {
+    fn contact(&self, other: &Self) -> Option<(f32, [f32; 2])> {
         let [x, y] = self.previous;
         let [u, v] = other.previous;
         let (dx, dy) = (x - u, y - v);
@@ -15,19 +15,32 @@ impl Ball {
             self.sprite.y - other.sprite.y - dy,
         );
         let speed2 = vx * vx + vy * vy;
-        let t = if speed2 > 0.0 {
-            (-(dx * vx + dy * vy) / speed2).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
         let radius = self.sprite.radii[0] + other.sprite.radii[0];
-        if (dx + vx * t).hypot(dy + vy * t) >= radius {
-            return None;
-        }
-        Some([
-            (x + u + (self.sprite.x + other.sprite.x - x - u) * t) * 0.5,
-            (y + v + (self.sprite.y + other.sprite.y - y - v) * t) * 0.5,
-        ])
+        let gap = dx * dx + dy * dy - radius * radius;
+        let approach = -(dx * vx + dy * vy);
+        let t = if gap < 0.0 {
+            0.0
+        } else {
+            if approach <= 0.0 {
+                return None;
+            }
+            let discriminant = approach * approach - speed2 * gap;
+            if discriminant < 0.0 {
+                return None;
+            }
+            let fraction = gap / (approach + discriminant.sqrt());
+            if fraction > 1.0 {
+                return None;
+            }
+            fraction
+        };
+        Some((
+            t,
+            [
+                (x + u + (self.sprite.x + other.sprite.x - x - u) * t) * 0.5,
+                (y + v + (self.sprite.y + other.sprite.y - y - v) * t) * 0.5,
+            ],
+        ))
     }
 }
 
@@ -36,16 +49,19 @@ impl Profiles {
         let mut i = 0;
         while i < self.balls.len() {
             let a = &self.balls[i];
-            let hit = (i + 1..self.balls.len()).find_map(|j| {
-                let b = &self.balls[j];
-                if (a.support.is_some() && !a.visible(world))
-                    || (b.support.is_some() && !b.visible(world))
-                {
-                    return None;
-                }
-                Some((j, a.contact(b)?))
-            });
-            if let Some((j, point)) = hit {
+            let hit = (i + 1..self.balls.len())
+                .filter_map(|j| {
+                    let b = &self.balls[j];
+                    if (a.support.is_some() && !a.visible(world))
+                        || (b.support.is_some() && !b.visible(world))
+                    {
+                        return None;
+                    }
+                    let (time, point) = a.contact(b)?;
+                    Some((time, j, point))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((_, j, point)) = hit {
                 let area = self.balls[i].area + self.balls[j].area;
                 self.shatter(j, point);
                 self.shatter(i, point);

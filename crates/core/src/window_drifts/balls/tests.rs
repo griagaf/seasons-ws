@@ -222,3 +222,23 @@ fn release_limits_impulse_and_rotates_during_a_throw() {
     assert!(b.sprite.rotation > 0.);
     assert!(scene.active.is_none());
 }
+
+#[test]
+fn fast_flight_breaks_both_balls_on_contact_and_builds_a_shared_mound() {
+    let (world, mut scene) = loaded();
+    for x in [25., 85.] {
+        assert!(scene.mold(&world, Some([x, 49.])));
+        scene.mold(&world, None);
+    }
+    scene.profiles[0].drift.clear();
+    scene.fall(&world, 0.01);
+    let b = &mut scene.balls[0];
+    b.support = None;
+    b.velocity = [1500., 0.];
+    scene.fall(&world, 0.05);
+    assert!(scene.balls.is_empty());
+    assert!(!scene.spills.is_empty());
+    let heights = scene.profiles[0].drift.heights();
+    assert!(heights[11..14].iter().any(|&h| h > 3.0));
+    assert_eq!(heights[0], 0.0);
+}

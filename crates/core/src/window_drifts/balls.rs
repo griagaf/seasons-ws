@@ -69,8 +69,10 @@ impl Profiles {
             if let Some(window) = ball.support {
                 let left = |w: Window| w.bounds.left as f32;
                 ball.sprite.x += left(window) - left(previous);
+                ball.previous[0] = ball.sprite.x;
                 let radius = ball.sprite.radii[0];
                 ball.sprite.y = (window.bounds.top as f32 - radius).max(radius);
+                ball.previous[1] = ball.sprite.y;
                 let support = window.support();
                 if !(support.start as f32..support.end as f32).contains(&ball.sprite.x) {
                     ball.support = None;
