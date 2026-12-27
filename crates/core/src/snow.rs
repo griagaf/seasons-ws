@@ -1,6 +1,14 @@
 use crate::{Drift, Effect, Sprite, WindowDrifts, World, window_drifts::Profiles};
 
 const PARTICLE_COUNT: usize = 1000;
+const WINDOW_FLAKES: usize = PARTICLE_COUNT / 4;
+
+enum Support<'a> {
+    Air,
+    Single(&'a mut Drift),
+    Windows(&'a mut WindowDrifts),
+    Scene(&'a World),
+}
 
 pub struct Snow {
     sprites: [Sprite; PARTICLE_COUNT],
@@ -42,26 +50,20 @@ impl Snow {
     }
 
     pub fn update(&mut self, dt: f32) {
-        self.advance(dt, |_, _, _| false);
+        self.advance(dt, Support::Air);
     }
 
     pub fn update_with_drift(&mut self, dt: f32, drift: &mut Drift) {
-        self.advance(dt, |_, from, to| {
-            drift.catch(from, to) && !drift.covers_width()
-        });
+        self.advance(dt, Support::Single(drift));
         drift.smooth(dt);
     }
 
     pub fn update_with_windows(&mut self, dt: f32, windows: &mut WindowDrifts) {
-        self.advance(dt, |_, from, to| windows.settle(from, to));
+        self.advance(dt, Support::Windows(windows));
         windows.drifts.smooth(&windows.world, dt);
     }
 
-    fn advance(
-        &mut self,
-        dt: f32,
-        mut settle: impl FnMut(&mut Profiles, [f32; 2], [f32; 2]) -> bool,
-    ) {
+    fn advance(&mut self, dt: f32, mut support: Support<'_>) {
         if dt <= 0.0 || !dt.is_finite() {
             return;
         }
@@ -69,17 +71,23 @@ impl Snow {
         let dt = dt.min(0.05);
         self.wind_time = (self.wind_time + dt) % (std::f32::consts::TAU * 8.0);
         let wind = 10.0 * (self.wind_time * 0.25).sin() + 5.0 * (self.wind_time * 0.875).sin();
-        for sprite in &mut self.sprites {
+        for (index, sprite) in self.sprites.iter_mut().enumerate() {
             let [radius_x, radius_y] = sprite.radii;
             let dx = wind * radius_x * 0.58 * dt;
             let dy = (13.0 + 15.0 * radius_y) * dt;
             let x = sprite.x + dx;
             let y = sprite.y + dy;
-            if settle(
-                &mut self.profiles,
-                [sprite.x, sprite.y + radius_y],
-                [x, y + radius_y],
-            ) {
+            let from = [sprite.x, sprite.y + radius_y];
+            let to = [x, y + radius_y];
+            let respawn = match &mut support {
+                Support::Air => false,
+                Support::Single(drift) => drift.catch(from, to) && !drift.covers_width(),
+                _ if index >= WINDOW_FLAKES => false,
+                _ if y > self.height + radius_y => true,
+                Support::Windows(windows) => windows.settle(from, to),
+                Support::Scene(world) => self.profiles.settle(world, from, to),
+            };
+            if respawn {
                 sprite.x = unit_sample(&mut self.seed) * self.width;
                 sprite.y = -radius_y;
                 continue;
@@ -104,7 +112,7 @@ impl Effect for Snow {
     }
 
     fn update(&mut self, dt: f32, world: &World) {
-        self.advance(dt, |profiles, from, to| profiles.settle(world, from, to));
+        self.advance(dt, Support::Scene(world));
         self.profiles.smooth(world, dt);
     }
 
