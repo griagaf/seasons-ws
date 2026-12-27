@@ -21,6 +21,27 @@ impl Ball {
     }
 }
 
+impl Ball {
+    fn visible(&self, world: &World) -> bool {
+        self.edge(world)
+            .is_some_and(|e| e.segment_at(self.sprite.x).is_some())
+    }
+
+    fn emit(&self, out: &mut Vec<Sprite>) {
+        let sprite = self.sprite;
+        let radius = sprite.radii[0];
+        let (sin, cos) = sprite.rotation.sin_cos();
+        out.push(sprite);
+        out.push(Sprite {
+            x: sprite.x + radius * 0.47 * cos,
+            y: sprite.y + radius * 0.47 * sin,
+            radii: [radius * 0.26; 2],
+            tint: [255; 3],
+            ..sprite
+        });
+    }
+}
+
 impl Profiles {
     pub(crate) fn mold(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
         let active = self.active.take();
@@ -57,6 +78,13 @@ impl Profiles {
     }
 
     fn start(&mut self, world: &World, point: [f32; 2]) -> Option<usize> {
+        let [x, y] = point;
+        if let Some(index) = self.balls.iter().rposition(|b| {
+            let sprite = b.sprite;
+            (sprite.x - x).hypot(sprite.y - y) <= sprite.radii[0] && b.visible(world)
+        }) {
+            return Some(index);
+        }
         if self.balls.len() >= LIMIT {
             return None;
         }
@@ -79,10 +107,11 @@ impl Profiles {
     }
 
     pub(super) fn emit_balls(&self, world: &World, out: &mut Vec<Sprite>) {
-        let visible = self.balls.iter().filter(|b| {
-            b.edge(world)
-                .is_some_and(|e| e.segment_at(b.sprite.x).is_some())
-        });
-        out.extend(visible.map(|b| b.sprite));
+        for ball in self.balls.iter().filter(|b| b.visible(world)) {
+            ball.emit(out);
+        }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -205,9 +205,9 @@ impl Drift {
             }
             let width = (end - start) as f32;
             let height = &mut self.heights[i];
-            let take = (*height * width).min(capacity - area);
-            *height = (*height - take / width).max(0.0);
-            area += take;
+            let take = (*height).min((capacity - area) / width);
+            *height -= take;
+            area += take * width;
             if area >= capacity {
                 break;
             }
