@@ -1,6 +1,8 @@
 use crate::{Drift, Effect, Sprite, WindowDrifts, World, window_drifts::Profiles};
 
 mod gust;
+#[cfg(test)]
+mod sweep_tests;
 
 use gust::Gust;
 
