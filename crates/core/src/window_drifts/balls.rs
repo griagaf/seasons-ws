@@ -66,6 +66,10 @@ impl Profiles {
                 ball.sprite.x += left(window) - left(previous);
                 let radius = ball.sprite.radii[0];
                 ball.sprite.y = (window.bounds.top as f32 - radius).max(radius);
+                let support = window.support();
+                if !(support.start as f32..support.end as f32).contains(&ball.sprite.x) {
+                    ball.support = None;
+                }
             }
             if self.active == Some(index) && !ball.visible(world) {
                 self.active = None;

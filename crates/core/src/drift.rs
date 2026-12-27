@@ -197,7 +197,17 @@ impl Drift {
         }
         let index = |x: f32| ((x as u32 - self.edge.start) / CELL_WIDTH) as usize;
         let mut area = 0.0;
-        for i in index(left)..=index(right) {
+        let first = index(left);
+        let last = index(right).min(self.heights().len().saturating_sub(1));
+        if first > last || self.edge.is_empty() {
+            return 0.0;
+        }
+        for offset in 0..=last - first {
+            let i = if from <= to {
+                first + offset
+            } else {
+                last - offset
+            };
             let start = self.edge.start + i as u32 * CELL_WIDTH;
             let end = start.saturating_add(CELL_WIDTH).min(self.edge.end);
             if start < span.start.max(0) as u32 || end > span.end.max(0) as u32 || start >= end {

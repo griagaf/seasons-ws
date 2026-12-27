@@ -189,3 +189,14 @@ fn track_only_collects_new_snow_from_fully_visible_cells_with_room() {
     assert_eq!(drift.collect(10..30, [11., 11.], 3.), 3.);
     assert!((drift.heights()[0] - 1.1).abs() < 0.001);
 }
+
+#[test]
+fn a_full_ball_leaves_the_far_end_of_a_fast_reverse_pass_untouched() {
+    let mut drift = Drift::new(40);
+    drift.set_edge(10..30, 40);
+    for x in [11., 18., 23., 29.] {
+        assert!(drift.deposit(x));
+    }
+    assert_eq!(drift.collect(10..30, [29., 11.], 3.2), 3.2);
+    assert_eq!(drift.heights(), &[1.6, 1.6, 1.6, 0.]);
+}

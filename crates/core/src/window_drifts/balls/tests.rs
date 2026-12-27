@@ -160,3 +160,24 @@ fn reaching_the_limit_preserves_the_next_cell_and_a_lost_ball_frees_space() {
     assert_eq!(scene.balls.len(), LIMIT);
     assert_eq!(scene.balls.as_ptr(), buffer);
 }
+
+#[test]
+fn fast_tracks_stop_before_a_cover_and_resize_can_remove_support() {
+    let (mut world, mut scene) = loaded();
+    let mut cover = window(2, 45);
+    cover.bounds.left = 47;
+    cover.bounds.right = 62;
+    world.sync([cover, window(1, 50)]);
+    scene.sync(&world);
+    let heights = scene.profiles[1].drift.heights().to_vec();
+    assert!(scene.mold(&world, Some([25., 49.])));
+    assert!(scene.mold(&world, Some([120., 49.])));
+    assert_eq!(scene.balls[0].sprite.x, 46.5);
+    assert_eq!(&scene.profiles[1].drift.heights()[6..], &heights[6..]);
+    let mut smaller = window(1, 50);
+    smaller.bounds.right = 30;
+    world.sync([smaller]);
+    scene.sync(&world);
+    assert_eq!(scene.active, None);
+    assert_eq!(scene.balls[0].support, None);
+}
