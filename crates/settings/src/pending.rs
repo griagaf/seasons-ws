@@ -13,6 +13,7 @@ const QUIET_TIME: Duration = Duration::from_millis(400);
 pub struct PendingSave {
     path: PathBuf,
     changed: Option<Instant>,
+    retry_on_exit: bool,
 }
 
 impl PendingSave {
@@ -22,6 +23,7 @@ impl PendingSave {
         Self {
             path,
             changed: None,
+            retry_on_exit: false,
         }
     }
 
@@ -49,8 +51,10 @@ impl PendingSave {
     /// # Errors
     /// Propagates [`Settings::save`] errors.
     pub fn flush(&mut self, settings: &Settings) -> Result<(), Error> {
-        if self.changed.take().is_some() {
+        if self.changed.take().is_some() || self.retry_on_exit {
+            self.retry_on_exit = true;
             settings.save(&self.path)?;
+            self.retry_on_exit = false;
         }
         Ok(())
     }
@@ -77,5 +81,26 @@ fn burst_writes_latest_once_and_exit_drains_pending() -> Result<(), Error> {
     timer.flush(&value)?;
     assert!(Settings::parse(&fs::read_to_string(&path)?)?.enabled);
     fs::remove_file(path)?;
+    Ok(())
+}
+
+#[test]
+fn failure_stops_frame_retries_but_keeps_the_exit_write() -> Result<(), Error> {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("seasons-retry-{}", std::process::id()));
+    fs::File::create_new(&dir)?;
+    let path = dir.join("settings.toml");
+    let mut timer = PendingSave::new(path.clone());
+    let start = Instant::now();
+    timer.changed(start);
+    let settings = Settings::default();
+    assert!(timer.poll(start + QUIET_TIME, &settings).is_err());
+    fs::remove_file(&dir)?;
+    timer.poll(start + QUIET_TIME * 2, &settings)?;
+    assert!(!path.exists());
+    timer.flush(&settings)?;
+    assert!(matches!(crate::load(&path)?, crate::Loaded::Ready(_)));
+    fs::remove_file(path)?;
+    fs::remove_dir(dir)?;
     Ok(())
 }
