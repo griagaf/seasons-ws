@@ -57,6 +57,7 @@ impl Default for Settings {
 }
 
 mod storage;
+pub use storage::{Loaded, load};
 mod validation;
 
 const VERSION: i64 = 1;

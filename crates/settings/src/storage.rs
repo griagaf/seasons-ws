@@ -63,3 +63,87 @@ fn replacement_preserves_old_contents_on_failure() -> Result<(), Error> {
     fs::remove_dir(dir)?;
     Ok(())
 }
+
+/// Startup action for a successfully read preferences path.
+#[derive(Debug)]
+pub enum Loaded {
+    /// Validated user preferences.
+    Ready(Settings),
+    /// First launch, schedule a default file.
+    Missing,
+    /// Invalid contents were backed up, schedule defaults and log the incident.
+    Recovered(std::path::PathBuf),
+}
+
+/// Reads a bounded document and backs up corrupt bytes, including invalid UTF-8.
+///
+/// # Errors
+/// Returns an error for inaccessible files, unsupported versions, excessive size or
+/// backup failures. Callers must suspend writes on error.
+pub fn load(path: &Path) -> Result<Loaded, Error> {
+    use std::io::Read;
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Loaded::Missing),
+        Err(e) => return Err(e.into()),
+    };
+    let mut data = Vec::new();
+    file.take(MAX_BYTES + 1).read_to_end(&mut data)?;
+    if data.len() as u64 > MAX_BYTES {
+        return Err(Error::TooLarge);
+    }
+    let source = str::from_utf8(&data).map_err(|_| Error::Invalid);
+    match source.and_then(Settings::parse) {
+        Ok(mut settings) => {
+            settings.normalize();
+            Ok(Loaded::Ready(settings))
+        }
+        Err(Error::Invalid) => backup(path, &data),
+        Err(error) => Err(error),
+    }
+}
+
+fn backup(path: &Path, data: &[u8]) -> Result<Loaded, Error> {
+    const BACKUP_SLOTS: usize = 32;
+    for index in 0..BACKUP_SLOTS {
+        let mut name = path.as_os_str().to_owned();
+        if index != 0 {
+            name.push(format!(".{index}"));
+        }
+        name.push(".bad");
+        let copy = Path::new(&name);
+        match File::create_new(copy) {
+            Ok(file) => {
+                write_snapshot(file, data)?;
+                return Ok(Loaded::Recovered(copy.to_owned()));
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Err(io::Error::other("settings backup slots exhausted").into())
+}
+
+#[test]
+fn corruption_keeps_previous_backups_and_future_versions() -> Result<(), Error> {
+    let dir = std::env::temp_dir().join(format!("seasons-read-{}", std::process::id()));
+    fs::create_dir(&dir)?;
+    let path = dir.join("settings.toml");
+    assert!(matches!(load(&path)?, Loaded::Missing));
+    for bytes in [b"version=1\nenabled=42".as_slice(), &[255]] {
+        fs::write(&path, bytes)?;
+        let Loaded::Recovered(copy) = load(&path)? else {
+            panic!("backup required")
+        };
+        assert_eq!(fs::read(copy)?, bytes);
+    }
+    assert_eq!(
+        fs::read(dir.join("settings.toml.bad"))?,
+        b"version=1\nenabled=42"
+    );
+    fs::write(&path, "version=3")?;
+    assert!(matches!(load(&path), Err(Error::Version(3))));
+    assert_eq!(fs::read(&path)?, b"version=3");
+    fs::remove_dir_all(dir)?;
+    Ok(())
+}
