@@ -56,6 +56,8 @@ impl Default for Settings {
     }
 }
 
+mod validation;
+
 const VERSION: i64 = 1;
 
 /// Failure to decode a versioned preferences file.

@@ -52,6 +52,9 @@ pub struct Snow {
 }
 
 impl Snow {
+    /// Stable control grids shared by the snow layer, preferences and panel.
+    pub const PARAMS: &'static [crate::ParamSpec] = &parameters::CONTROLS;
+
     #[must_use]
     /// Seeds flakes across a physical display, clamping each zero extent to one pixel.
     pub fn new(width: u32, height: u32) -> Self {
