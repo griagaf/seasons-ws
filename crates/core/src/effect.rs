@@ -13,6 +13,7 @@ pub trait Effect {
 }
 
 pub struct Effects {
+    sprites: Vec<Sprite>,
     world: World,
     layers: Vec<Box<dyn Effect>>,
 }
@@ -21,6 +22,7 @@ impl Effects {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             world: World::new(width, height),
+            sprites: Vec::new(),
             layers: vec![Box::new(Snow::new(width, height))],
         }
     }
@@ -54,12 +56,29 @@ impl Effects {
     }
 
     pub fn frame(&mut self, dt: f32, cursor: Option<CursorPath>, out: &mut Vec<Sprite>) {
+        std::mem::swap(out, &mut self.sprites);
+        self.advance(dt, cursor);
+        std::mem::swap(out, &mut self.sprites);
+    }
+
+    /// Advances one frame in seconds and rebuilds the scene-owned drawing buffer.
+    pub fn advance(&mut self, dt: f32, cursor: Option<CursorPath>) {
         self.world.cursor = cursor;
-        out.clear();
+        self.sprites.clear();
         for effect in &mut self.layers {
             effect.update(dt, &self.world);
-            effect.emit(&self.world, out);
+            effect.emit(&self.world, &mut self.sprites);
         }
         self.world.cursor = None;
+    }
+
+    /// Borrows the current frame in painter's order until the next mutation.
+    pub fn sprites(&self) -> &[Sprite] {
+        &self.sprites
+    }
+
+    /// Appends transient foreground geometry after all effect layers.
+    pub fn overlay(&mut self, foreground: impl IntoIterator<Item = Sprite>) {
+        self.sprites.extend(foreground);
     }
 }

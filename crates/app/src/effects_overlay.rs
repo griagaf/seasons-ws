@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use seasons_core::{Cursor, CursorPath, Effects, Rect, Sprite, Window};
+use seasons_core::{Cursor, CursorPath, Effects, Rect, Window};
 use seasons_platform::{Overlay, SessionEnd, WindowBounds, WindowTracker};
 use seasons_render::{RenderError, Renderer, is_device_lost};
 
@@ -14,7 +14,7 @@ const DEVICE_RETRY: Duration = Duration::from_millis(250);
 struct Screen<'a> {
     overlay: &'a Overlay<'a>,
     effects: Effects,
-    sprites: Vec<Sprite>,
+
     renderer: Option<Renderer<'a>>,
 }
 
@@ -23,7 +23,7 @@ impl<'a> Screen<'a> {
         let [width, height] = overlay.size();
         Self {
             overlay,
-            sprites: Vec::new(),
+
             effects: Effects::new(width, height),
             renderer: None,
         }
@@ -48,14 +48,14 @@ impl<'a> Screen<'a> {
         point: Option<[f32; 2]>,
     ) -> Result<(), RenderError> {
         let local = path.map(|p| p.relative_to(self.overlay.origin()));
-        self.effects.frame(dt, local, &mut self.sprites);
+        self.effects.advance(dt, local);
         if let Some(position) = point {
-            gesture::marker(position, &mut self.sprites);
+            self.effects.overlay(gesture::marker(position));
         }
         recovery::draw(
             &mut self.renderer,
-            || Renderer::new(self.overlay, self.sprites.len()),
-            |renderer| renderer.draw(&self.sprites),
+            || Renderer::new(self.overlay, self.effects.sprites().len()),
+            |renderer| renderer.draw(self.effects.sprites()),
         )
     }
 }
