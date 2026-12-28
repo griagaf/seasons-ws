@@ -2,6 +2,7 @@ use crate::pixels::Pixels;
 use crate::{Effect, FrameInput, Interactive, Sprite, World, window_drifts::WindowSnow};
 
 mod gust;
+mod parameters;
 #[cfg(test)]
 mod sweep_tests;
 
@@ -183,6 +184,10 @@ impl Interactive for Snow {
     }
 }
 impl Effect for Snow {
+    fn params(&self) -> &'static [crate::ParamSpec] {
+        &parameters::CONTROLS
+    }
+
     fn on_windows(&mut self, world: &World) {
         self.profiles.sync(world);
         self.rebuild(world);

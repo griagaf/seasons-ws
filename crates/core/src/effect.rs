@@ -33,6 +33,11 @@ impl FrameInput {
 }
 /// Simulation layer that owns its evolving state and ordered geometry.
 pub trait Effect {
+    /// Returns static, language-independent parameter keys in preferred display order.
+    fn params(&self) -> &'static [crate::ParamSpec] {
+        &[]
+    }
+
     /// Receives one immutable snapshot when the visible desktop changes.
     fn on_windows(&mut self, _world: &World) {}
     /// Accesses the optional interaction capability of this layer.
@@ -75,6 +80,12 @@ impl Effects {
             direct: false,
             layers,
         }
+    }
+
+    /// Returns control descriptions for a specific layer, or None for a missing layer.
+    #[must_use]
+    pub fn params(&self, index: usize) -> Option<&'static [crate::ParamSpec]> {
+        self.layers.get(index).map(|effect| effect.params())
     }
 
     /// Appends a layer after synchronizing it to the latest snapshot.
