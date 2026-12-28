@@ -101,3 +101,7 @@ app → render → core, platform, windows
 ~~~
 
 Читать API локально через `cargo doc --workspace --no-deps --open`.
+
+Для цели DirectComposition render заимствует Overlay из platform на весь срок
+жизни Target. Из окна берутся только HWND и размер в физических пикселях.
+Выбор границы разобран в DECISIONS, этап 5C8.
