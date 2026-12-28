@@ -245,7 +245,7 @@ fn snowfall_collects_on_front_and_exposed_background_edges() {
     }
 
     let mut sprites = Vec::new();
-    Effect::emit(&snow, &scene, &mut sprites);
+    sprites.extend_from_slice(snow.sprites());
     sprites.retain(|s| s.profile.is_some());
     assert!(sprites.iter().any(|sprite| sprite.y < 36.0));
     let mut background = sprites.iter().filter(|sprite| sprite.y > 36.0);

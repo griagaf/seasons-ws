@@ -41,8 +41,7 @@ fn crossing_flakes_feed_the_drift_and_respawn_above_the_screen() {
         assert_eq!(actual, falling);
     }
     assert!(landed > 0);
-    let mut scene = Vec::new();
-    Effect::emit(&snow, &world, &mut scene);
+    let scene = snow.sprites();
     assert!(scene.iter().any(|s| s.profile().is_some()));
 }
 
@@ -55,8 +54,7 @@ fn full_width_top_edge_collects_visible_snow_without_stopping_fall_below_it() {
         Effect::update(&mut snow, 0.05, &world);
     }
 
-    let mut sprites = Vec::new();
-    Effect::emit(&snow, &world, &mut sprites);
+    let mut sprites = snow.sprites().to_vec();
     sprites.retain(|s| s.profile().is_some());
     assert!(sprites.iter().any(|sprite| sprite.y() > 2.0));
     assert!(

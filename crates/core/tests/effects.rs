@@ -3,6 +3,7 @@ use std::time::Duration;
 
 #[derive(Default)]
 struct Dots {
+    output: Vec<Sprite>,
     phase: f32,
     count: usize,
 }
@@ -14,18 +15,19 @@ impl Effect for Dots {
 
     fn update(&mut self, dt: f32, world: &World) {
         self.phase += dt * world.size()[0] as f32;
-    }
-
-    fn emit(&self, world: &World, out: &mut Vec<Sprite>) {
+        self.output.clear();
         for edge in world.edges() {
             if let Some((_, x, _)) = edge.crossing([self.phase, 0.0], [self.phase, 50.0]) {
-                out.push(Sprite::new(
+                self.output.push(Sprite::new(
                     Region::Leaf,
                     [x, edge.window().bounds().top() as f32],
                     [self.count as f32; 2],
                 ));
             }
         }
+    }
+    fn sprites(&self) -> &[Sprite] {
+        &self.output
     }
 }
 
@@ -72,7 +74,6 @@ fn layered_snow_matches_the_standalone_effect_and_draw_order() {
     let mut snow = Snow::new(120, 60);
     let mut world = World::new(120, 60);
 
-    let mut expected = Vec::new();
     for x in [30, 45, 70] {
         let windows = [window(2, x, x + 20, 10), window(1, 0, 120, 30)];
         effects.sync_at(windows, Duration::ZERO);
@@ -81,16 +82,15 @@ fn layered_snow_matches_the_standalone_effect_and_draw_order() {
         for _ in 0..50 {
             effects.frame(0.05, None);
             Effect::update(&mut snow, 0.05, &world);
-            expected.clear();
-            Effect::emit(&snow, &world, &mut expected);
-            assert_eq!(effects.sprites(), expected);
+
+            assert_eq!(effects.sprites(), snow.sprites());
         }
     }
 }
 
 #[test]
 fn layers_receive_screen_local_gestures_and_release() {
-    struct Capture(bool);
+    struct Capture(bool, Sprite);
     impl Effect for Capture {
         fn mold(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
             assert_eq!(world.size(), [120, 60]);
@@ -100,17 +100,19 @@ fn layers_receive_screen_local_gestures_and_release() {
 
         fn update(&mut self, _: f32, _: &World) {}
 
-        fn emit(&self, _: &World, out: &mut Vec<Sprite>) {
+        fn sprites(&self) -> &[Sprite] {
             if self.0 {
-                out.push(Sprite::default());
+                std::slice::from_ref(&self.1)
+            } else {
+                &[]
             }
         }
     }
 
     let mut effects = Effects::new(120, 60);
     assert!(!effects.mold(Some([50., 40.])));
-    effects.add(Capture(false));
-    effects.add(Capture(false));
+    effects.add(Capture(false, Sprite::default()));
+    effects.add(Capture(false, Sprite::default()));
     assert!(effects.mold(Some([50., 40.])));
 
     effects.frame(0.01, None);

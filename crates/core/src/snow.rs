@@ -41,6 +41,7 @@ pub struct Snow {
     wind_time: f32,
     seed: Samples,
     profiles: WindowSnow,
+    output: Vec<Sprite>,
 }
 
 impl Snow {
@@ -69,6 +70,7 @@ impl Snow {
             wind_time: 0.0,
             seed,
             profiles: WindowSnow::new(),
+            output: Vec::with_capacity(PARTICLE_COUNT),
         }
     }
 
@@ -152,8 +154,10 @@ impl Snow {
         &self.sprites
     }
 
-    pub fn emit(&self, out: &mut Vec<Sprite>) {
-        out.extend_from_slice(&self.sprites);
+    fn rebuild(&mut self, world: &World) {
+        self.output.clear();
+        self.profiles.emit(world, &mut self.output);
+        self.output.extend_from_slice(&self.sprites);
     }
 
     pub fn sprite_count(&self) -> usize {
@@ -164,6 +168,7 @@ impl Snow {
 impl Effect for Snow {
     fn on_windows(&mut self, world: &World) {
         self.profiles.sync(world);
+        self.rebuild(world);
     }
 
     fn mold(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
@@ -177,11 +182,15 @@ impl Effect for Snow {
     fn update(&mut self, dt: f32, world: &World) {
         self.advance(dt, world);
         self.profiles.smooth(world, dt);
+        self.rebuild(world);
     }
 
-    fn emit(&self, world: &World, out: &mut Vec<Sprite>) {
-        self.profiles.emit(world, out);
-        self.emit(out);
+    fn sprites(&self) -> &[Sprite] {
+        if self.output.is_empty() {
+            self.flakes()
+        } else {
+            &self.output
+        }
     }
 }
 

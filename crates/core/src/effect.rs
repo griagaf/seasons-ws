@@ -9,7 +9,8 @@ pub trait Effect {
     }
     fn toss(&mut self, _velocity: [f32; 2]) {}
     fn update(&mut self, dt: f32, world: &World);
-    fn emit(&self, world: &World, out: &mut Vec<Sprite>);
+    /// Borrows the current layer in draw order until the next update.
+    fn sprites(&self) -> &[Sprite];
 }
 
 pub struct Effects {
@@ -61,7 +62,7 @@ impl Effects {
         self.sprites.clear();
         for effect in &mut self.layers {
             effect.update(dt, &self.world);
-            effect.emit(&self.world, &mut self.sprites);
+            self.sprites.extend_from_slice(effect.sprites());
         }
         self.world.cursor = None;
     }

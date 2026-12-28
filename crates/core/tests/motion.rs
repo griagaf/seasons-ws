@@ -11,8 +11,7 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
     for _ in 0..15 {
         Effect::update(&mut snow, 0.05, &world);
     }
-    let mut expected = Vec::new();
-    Effect::emit(&snow, &world, &mut expected);
+    let mut expected = snow.sprites().to_vec();
     assert!(expected.iter().any(|s| s.profile().is_some()));
 
     for step in 1..=8 {
@@ -24,8 +23,7 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
                 *sprite = sprite.translated([4.0, 0.0]);
             }
         }
-        let mut actual = Vec::new();
-        Effect::emit(&snow, &world, &mut actual);
+        let actual = snow.sprites();
         assert_eq!(actual.len(), expected.len());
         assert!(actual == expected);
     }
@@ -114,7 +112,9 @@ impl Effect for Probe {
     }
 
     fn update(&mut self, _: f32, _: &World) {}
-    fn emit(&self, _: &World, _: &mut Vec<Sprite>) {}
+    fn sprites(&self) -> &[Sprite] {
+        &[]
+    }
 }
 
 #[test]
