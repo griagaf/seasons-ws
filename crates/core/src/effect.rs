@@ -14,7 +14,7 @@ pub trait Effect {
 }
 
 pub struct Effects {
-    sprites: Vec<Sprite>,
+    sprites: crate::SpriteBuffer,
     world: World,
     layers: Vec<Box<dyn Effect>>,
 }
@@ -23,7 +23,7 @@ impl Effects {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             world: World::new(width, height),
-            sprites: Vec::new(),
+            sprites: crate::SpriteBuffer::default(),
             layers: vec![Box::new(Snow::new(width, height))],
         }
     }
@@ -62,14 +62,14 @@ impl Effects {
         self.sprites.clear();
         for effect in &mut self.layers {
             effect.update(dt, &self.world);
-            self.sprites.extend_from_slice(effect.sprites());
+            self.sprites.append(effect.sprites());
         }
         self.world.cursor = None;
     }
 
     /// Borrows the current frame in painter's order until the next mutation.
     pub fn sprites(&self) -> &[Sprite] {
-        &self.sprites
+        self.sprites.as_slice()
     }
 
     /// Appends transient foreground geometry after all effect layers.

@@ -24,8 +24,9 @@ fn pass(dt: f32, from: [f32; 2], to: [f32; 2]) -> Vec<f32> {
     }
     world.cursor = Some(CursorPath { from, to });
     Effect::update(&mut snow, dt, &world);
-    let mut sprites = Vec::new();
+    let mut sprites = crate::SpriteBuffer::default();
     snow.profiles.emit(&world, &mut sprites);
+    let sprites = sprites.into_vec();
     sprites
         .iter()
         .filter(|s| s.profile.is_none())

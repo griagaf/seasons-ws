@@ -72,17 +72,17 @@ impl SnowProfile {
     }
 
     #[cfg(test)]
-    pub(crate) fn emit(&self, out: &mut Vec<Sprite>) {
+    pub(crate) fn emit(&self, out: &mut crate::SpriteBuffer) {
         self.emit_span(self.edge.clone(), out);
     }
 
-    pub(crate) fn emit_segment(&self, x: Range<i32>, out: &mut Vec<Sprite>) {
+    pub(crate) fn emit_segment(&self, x: Range<i32>, out: &mut crate::SpriteBuffer) {
         let start = self.edge.start.max(pixels::clipped(x.start));
         let end = self.edge.end.min(pixels::clipped(x.end));
         self.emit_span(start..end, out);
     }
 
-    fn emit_span(&self, span: Range<u32>, out: &mut Vec<Sprite>) {
+    fn emit_span(&self, span: Range<u32>, out: &mut crate::SpriteBuffer) {
         if span.is_empty() {
             return;
         }

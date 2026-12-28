@@ -150,7 +150,7 @@ fn invalid_geometry_cannot_reach_the_vertex_buffer_through_the_public_api() {
 
 /// Reusable insertion-ordered geometry for one scene frame.
 #[derive(Default, Debug, PartialEq)]
-pub struct SpriteBuffer(Vec<Sprite>);
+pub(crate) struct SpriteBuffer(Vec<Sprite>);
 
 impl SpriteBuffer {
     /// Reserves storage for the specified number of instances.
@@ -159,6 +159,7 @@ impl SpriteBuffer {
     }
 
     /// Takes the underlying vector for independent post-processing.
+    #[cfg(test)]
     pub fn into_vec(self) -> Vec<Sprite> {
         self.0
     }

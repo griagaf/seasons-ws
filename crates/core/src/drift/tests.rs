@@ -7,10 +7,12 @@ fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {
     for x in (0..240).step_by(6).cycle().take(400) {
         assert!(drift.deposit(x as f32));
     }
-    let mut full = Vec::new();
+    let mut full = crate::SpriteBuffer::default();
     drift.emit(&mut full);
-    let mut repeated = Vec::new();
+    let full = full.into_vec();
+    let mut repeated = crate::SpriteBuffer::default();
     drift.emit(&mut repeated);
+    let repeated = repeated.into_vec();
     assert_eq!(full, repeated);
     let heights: Vec<_> = full
         .iter()
@@ -24,14 +26,16 @@ fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {
     assert!(distinct.len() > 3);
     for (sprite, [left, right]) in full.iter().zip(heights) {
         let x = sprite.x as i32;
-        let mut clipped = Vec::new();
+        let mut clipped = crate::SpriteBuffer::default();
         drift.emit_segment(x..x + 3, &mut clipped);
+        let clipped = clipped.into_vec();
         let [middle, end] = clipped[0].profile.expect("bank profile");
         assert!((middle - (left + right) * 0.5).abs() < 0.0001 && end == right);
     }
     drift.set_edge(0..240, 0);
-    let mut top = Vec::new();
+    let mut top = crate::SpriteBuffer::default();
     drift.emit(&mut top);
+    let top = top.into_vec();
     assert!(top.iter().all(|s| s.inverted));
     assert!(full.iter().all(|s| !s.inverted));
     assert!(top.iter().all(|s| s.y - s.radii[1] == 0.0));
@@ -50,8 +54,9 @@ fn saturated_cells_tile_the_frame_including_the_partial_end() {
     for x in (3..22).cycle().take(190) {
         assert!(drift.deposit(x as f32));
     }
-    let mut sprites = Vec::new();
+    let mut sprites = crate::SpriteBuffer::default();
     drift.emit(&mut sprites);
+    let sprites = sprites.into_vec();
     let mut left = 3.0;
     for sprite in sprites {
         assert!(sprite.profile.is_some() && sprite.y + sprite.radii[1] == 25.0);
@@ -69,8 +74,9 @@ fn clipping_keeps_partial_cells_and_never_draws_under_the_cover() {
         assert!(drift.deposit(x));
     }
 
-    let mut sprites = Vec::new();
+    let mut sprites = crate::SpriteBuffer::default();
     drift.emit_segment(5..8, &mut sprites);
+    let sprites = sprites.into_vec();
     assert_eq!(sprites.len(), 2);
     for sprite in sprites {
         assert!(sprite.radii[0] > 0.0);
@@ -119,8 +125,9 @@ fn profile_follows_the_edge_and_stays_inside_both_ends() {
     for x in [2.0, 8.0, 14.0] {
         assert!(drift.deposit(x));
     }
-    let mut before = Vec::with_capacity(drift.max_sprites());
+    let mut before = crate::SpriteBuffer::with_capacity(drift.max_sprites());
     drift.emit(&mut before);
+    let before = before.into_vec();
     assert_eq!(before.len(), 3);
     for sprite in &before {
         assert!(sprite.x - sprite.radii[0] >= 2.0 && sprite.x + sprite.radii[0] <= 15.0);
@@ -128,8 +135,9 @@ fn profile_follows_the_edge_and_stays_inside_both_ends() {
         assert!((0.0..1.0).contains(&sprite.opacity));
     }
     drift.set_edge(12..25, 30);
-    let mut after = Vec::new();
+    let mut after = crate::SpriteBuffer::default();
     drift.emit(&mut after);
+    let after = after.into_vec();
     assert_eq!(after.len(), before.len());
     for (before, after) in before.iter().zip(&after) {
         assert_eq!(after.x - before.x, 10.0);
@@ -163,8 +171,9 @@ fn hit_test_matches_the_crest_and_inverted_ceiling() {
         for _ in 0..10 {
             assert!(drift.deposit(23.0));
         }
-        let mut sprites = Vec::new();
+        let mut sprites = crate::SpriteBuffer::default();
         drift.emit(&mut sprites);
+        let sprites = sprites.into_vec();
         let [lo, hi] = sprites[0].profile.expect("strip");
         let depth = (lo + hi) * 0.5;
         let y = |d: f32| if top == 0 { d } else { 40.0 - d };
