@@ -1,3 +1,4 @@
+#![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
 //! Pure effect simulation and monitor-local scene geometry.

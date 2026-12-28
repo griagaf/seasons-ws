@@ -1,0 +1,2 @@
+# A failed fixture precondition should identify the exact test case and its input.
+allow-expect-in-tests = true

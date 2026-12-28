@@ -1,3 +1,4 @@
+#![warn(missing_docs)]
 //! Renders sprite layers with `Direct3D` 11 and `DirectComposition`.
 
 mod atlas;

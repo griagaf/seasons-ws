@@ -1,3 +1,6 @@
+// The expected flake position is copied or reset to exactly minus its radius.
+#![allow(clippy::float_cmp)]
+
 //! End-to-end settling checks on deterministic scene snapshots.
 
 use seasons_core::{Effect, Rect, Snow, Window, World};

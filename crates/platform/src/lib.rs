@@ -1,3 +1,4 @@
+#![warn(missing_docs)]
 //! Windows overlay, window tracking, input sampling and message dispatch.
 
 mod console;

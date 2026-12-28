@@ -1,3 +1,4 @@
+#![warn(missing_docs)]
 //! Desktop effect host and Windows command-line entry point.
 
 #![forbid(unsafe_code)]

@@ -1,3 +1,8 @@
+// Fixture failures require the test-specific reason from expect.
+#![allow(clippy::expect_used)]
+// Screen transforms and path endpoints originate from exact integer samples.
+#![allow(clippy::float_cmp)]
+
 //! End-to-end cursor checks on deterministic scene snapshots.
 
 use seasons_core::{Cursor, CursorPath, Effects};

@@ -156,6 +156,8 @@ fn finite(value: f32) -> f32 {
     if value.is_finite() { value } else { 0.0 }
 }
 
+// Non-finite inputs must collapse to exactly zero in the GPU payload.
+#[allow(clippy::float_cmp)]
 #[test]
 fn invalid_geometry_cannot_reach_the_vertex_buffer_through_the_public_api() {
     let sprite = Sprite::new(

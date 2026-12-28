@@ -1,3 +1,6 @@
+// Clipping must preserve the original cells exactly.
+#![allow(clippy::float_cmp)]
+
 use crate::{Effect, Rect, Snow, Window, WindowDrifts, World};
 
 #[test]

@@ -1,3 +1,6 @@
+// Tangency, reversal and full release must produce identical samples.
+#![allow(clippy::float_cmp)]
+
 use super::{CursorPath, Gust, Sprite};
 
 fn push(from: [f32; 2], to: [f32; 2], radius: f32) -> [f32; 2] {

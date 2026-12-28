@@ -1,3 +1,6 @@
+// Carried coordinates, retained areas and velocities are copied without interpolation.
+#![allow(clippy::float_cmp)]
+
 use super::*;
 use crate::Rect;
 use std::time::Duration;

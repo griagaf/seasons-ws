@@ -1,3 +1,6 @@
+// The packed profile and shape fields must preserve every input bit.
+#![allow(clippy::float_cmp)]
+
 use super::{MAX_CAPACITY, next_capacity};
 
 #[test]
@@ -67,6 +70,6 @@ fn atlas_layers_cover_exactly_the_available_indices() {
             ]
         );
         assert_eq!(packed.shape, [-1.25, -0.5]);
-        assert_eq!(packed.opacity, sprite.opacity());
+        assert_eq!(packed.opacity.to_bits(), sprite.opacity().to_bits());
     }
 }

@@ -1,3 +1,6 @@
+// Fixture failures require the test-specific reason from expect.
+#![allow(clippy::expect_used)]
+
 //! End-to-end motion checks on deterministic scene snapshots.
 
 use std::time::Duration;

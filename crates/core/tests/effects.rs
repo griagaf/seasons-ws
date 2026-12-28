@@ -1,3 +1,6 @@
+// Fixture failures require the test-specific reason from expect.
+#![allow(clippy::expect_used)]
+
 //! End-to-end effects checks on deterministic scene snapshots.
 
 use seasons_core::{Effect, Effects, Rect, Region, Snow, Sprite, Window, World};
