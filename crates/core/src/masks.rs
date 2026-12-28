@@ -3,6 +3,31 @@
 /// Stable seven-bit slot and one shading flag, packed into the existing material byte.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Region(u8);
+/// Procedural texture declaration. Sampling happens only when building an atlas.
+#[derive(Clone, Copy)]
+pub struct Mask {
+    region: Region,
+    sample: fn([f32; 2]) -> u8,
+}
+
+impl Mask {
+    /// Declares an R8 texture. The sampler receives normalized coordinates from -1 to 1.
+    #[must_use]
+    pub const fn new(region: Region, sample: fn([f32; 2]) -> u8) -> Self {
+        Self { region, sample }
+    }
+    /// Stable layer and sampling mode associated with this mask.
+    #[must_use]
+    pub fn region(&self) -> Region {
+        self.region
+    }
+    /// Returns linear coverage or a signed distance with boundary at byte 128.
+    #[must_use]
+    pub fn sample(&self, point: [f32; 2]) -> u8 {
+        (self.sample)(point)
+    }
+}
+
 impl Region {
     /// Constructs a mask identifier, reserving the high bit for distance shading.
     #[must_use]
