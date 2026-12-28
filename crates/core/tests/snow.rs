@@ -1,4 +1,4 @@
-use seasons_core::{Snow, Sprite};
+use seasons_core::{Effect, Snow, Sprite, World};
 
 #[test]
 fn emits_a_thousand_sprites_into_the_callers_buffer() {
@@ -29,11 +29,12 @@ fn emits_a_thousand_sprites_into_the_callers_buffer() {
 
 #[test]
 fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
+    let world = World::new(240, 160);
     let mut snow = Snow::new(240, 160);
     let mut first = Vec::with_capacity(1000);
     let mut current = Vec::with_capacity(1000);
     snow.emit(&mut first);
-    snow.update(1.0 / 60.0);
+    snow.update(1.0 / 60.0, &world);
     snow.emit(&mut current);
     let pointer = current.as_ptr();
     for upper_y in [20.0, 160.0] {
@@ -48,7 +49,7 @@ fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
     for _ in 0..180 {
         first.clear();
         first.extend_from_slice(&current);
-        snow.update(1.0 / 60.0);
+        snow.update(1.0 / 60.0, &world);
         current.clear();
         snow.emit(&mut current);
         assert!(current.iter().all(|s| s.x >= -s.radii[0]
@@ -66,11 +67,12 @@ fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
 
 #[test]
 fn invalid_time_steps_do_not_move_snow() {
+    let world = World::new(100, 100);
     let mut snow = Snow::new(100, 100);
     let mut expected = Vec::new();
     snow.emit(&mut expected);
     for dt in [f32::NAN, f32::INFINITY, -1.0, 0.0] {
-        snow.update(dt);
+        snow.update(dt, &world);
     }
     let mut actual = Vec::new();
     snow.emit(&mut actual);

@@ -1,25 +1,44 @@
-use seasons_core::{Drift, Snow};
+use seasons_core::{Effect, Rect, Snow, Window, World};
+use std::time::Duration;
+
+fn frame(left: i32, right: i32, top: i32) -> World {
+    let mut world = World::new(120, 90);
+    world.sync_at(
+        [Window {
+            id: 1,
+            corner: 0,
+            bounds: Rect {
+                left,
+                top,
+                right,
+                bottom: 80,
+            },
+        }],
+        Duration::ZERO,
+    );
+    world
+}
 
 #[test]
 fn crossing_flakes_feed_the_drift_and_respawn_above_the_screen() {
     let mut snow = Snow::new(120, 90);
     let mut falling = Snow::new(120, 90);
-    let mut drift = Drift::new(120);
     let edge_y = 45.0;
-    drift.set_edge(30..90, edge_y as i32);
+    let world = frame(30, 90, 45);
+    snow.on_windows(&world);
 
     let (mut before, mut after, mut expected) = (Vec::new(), Vec::new(), Vec::new());
     snow.emit(&mut before);
-    falling.update(0.05);
+    falling.update(0.05, &World::new(120, 90));
     falling.emit(&mut expected);
-    snow.update_with_drift(0.05, &mut drift);
+    Effect::update(&mut snow, 0.05, &world);
     snow.emit(&mut after);
 
     let mut landed = 0;
-    for ((start, falling), actual) in before.iter().zip(&expected).zip(&after) {
+    for (i, ((start, falling), actual)) in before.iter().zip(&expected).zip(&after).enumerate() {
         let bottom = start.y + start.radii[1];
         let next_bottom = falling.y + falling.radii[1];
-        if bottom < edge_y && next_bottom >= edge_y {
+        if i < 250 && bottom < edge_y && next_bottom >= edge_y {
             let fraction = (edge_y - bottom) / (next_bottom - bottom);
             let x = start.x + (falling.x - start.x) * fraction;
             if (30.0..90.0).contains(&x) {
@@ -31,20 +50,23 @@ fn crossing_flakes_feed_the_drift_and_respawn_above_the_screen() {
         assert_eq!(actual, falling);
     }
     assert!(landed > 0);
-    assert!(drift.heights().iter().any(|&height| height > 0.0));
+    let mut scene = Vec::new();
+    Effect::emit(&snow, &world, &mut scene);
+    assert!(scene.iter().any(|s| s.profile.is_some()));
 }
 
 #[test]
 fn full_width_top_edge_collects_visible_snow_without_stopping_fall_below_it() {
     let mut snow = Snow::new(120, 90);
-    let mut drift = Drift::new(120);
-    drift.set_edge(0..120, 0);
+    let world = frame(0, 120, 0);
+    snow.on_windows(&world);
     for _ in 0..400 {
-        snow.update_with_drift(0.05, &mut drift);
+        Effect::update(&mut snow, 0.05, &world);
     }
 
     let mut sprites = Vec::new();
-    drift.emit(&mut sprites);
+    Effect::emit(&snow, &world, &mut sprites);
+    sprites.retain(|s| s.profile.is_some());
     assert!(sprites.iter().any(|sprite| sprite.y > 2.0));
     assert!(
         sprites

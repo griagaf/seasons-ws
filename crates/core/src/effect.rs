@@ -30,10 +30,6 @@ impl Effects {
         self.layers.push(Box::new(effect));
     }
 
-    pub fn sync(&mut self, windows: impl IntoIterator<Item = Window>) {
-        self.sync_at(windows, Duration::ZERO);
-    }
-
     pub fn sync_at(&mut self, windows: impl IntoIterator<Item = Window>, time: Duration) {
         self.world.sync_at(windows, time);
         for effect in &mut self.layers {
@@ -57,16 +53,7 @@ impl Effects {
         }
     }
 
-    pub fn frame(&mut self, dt: f32, out: &mut Vec<Sprite>) {
-        self.frame_with_cursor(dt, None, out);
-    }
-
-    pub fn frame_with_cursor(
-        &mut self,
-        dt: f32,
-        cursor: Option<CursorPath>,
-        out: &mut Vec<Sprite>,
-    ) {
+    pub fn frame(&mut self, dt: f32, cursor: Option<CursorPath>, out: &mut Vec<Sprite>) {
         self.world.cursor = cursor;
         out.clear();
         for effect in &mut self.layers {

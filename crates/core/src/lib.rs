@@ -20,4 +20,5 @@ pub use motion::Motion;
 pub use snow::Snow;
 pub use sprite::{Region, Sprite};
 pub use window::{Rect, Window};
-pub use window_drifts::WindowDrifts;
+#[cfg(test)]
+use window_drifts::fixture::WindowDrifts;

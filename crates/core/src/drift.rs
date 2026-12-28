@@ -49,18 +49,6 @@ impl Drift {
         self.heights.len()
     }
 
-    pub(super) fn catch(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
-        self.crossing(from, to)
-            .is_some_and(|(_, x)| self.deposit(x))
-    }
-
-    pub(super) fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32)> {
-        if self.edge.is_empty() {
-            return None;
-        }
-        crate::world::crossing(self.y, from, to)
-    }
-
     pub(super) fn covers_width(&self) -> bool {
         self.edge.len() == self.width as usize
     }

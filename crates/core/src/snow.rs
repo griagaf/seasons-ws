@@ -1,4 +1,4 @@
-use crate::{Drift, Effect, Sprite, WindowDrifts, World, window_drifts::Profiles};
+use crate::{Effect, Sprite, World, window_drifts::Profiles};
 
 mod gust;
 #[cfg(test)]
@@ -30,13 +30,6 @@ const GUST_DECAY_PER_SEC: f32 = 12.0;
 
 const PARTICLE_COUNT: usize = 1000;
 const WINDOW_FLAKES: usize = PARTICLE_COUNT / 4;
-
-enum Support<'a> {
-    Air,
-    Single(&'a mut Drift),
-    Windows(&'a mut WindowDrifts),
-    Scene(&'a World),
-}
 
 pub struct Snow {
     sprites: [Sprite; PARTICLE_COUNT],
@@ -78,26 +71,12 @@ impl Snow {
         }
     }
 
-    pub fn update(&mut self, dt: f32) {
-        self.advance(dt, Support::Air);
-    }
-
-    pub fn update_with_drift(&mut self, dt: f32, drift: &mut Drift) {
-        self.advance(dt, Support::Single(drift));
-        drift.smooth(dt);
-    }
-
-    pub fn update_with_windows(&mut self, dt: f32, windows: &mut WindowDrifts) {
-        self.advance(dt, Support::Windows(windows));
-        windows.drifts.smooth(&windows.world, dt);
-    }
-
-    fn advance(&mut self, dt: f32, mut support: Support<'_>) {
+    fn advance(&mut self, dt: f32, world: &World) {
         if dt <= 0.0 || !dt.is_finite() {
             return;
         }
 
-        let gust = self.apply_stroke(dt, &support);
+        let gust = self.apply_stroke(dt, world);
         let release = self.gust_release(dt, gust.is_some());
         let dt = dt.min(MAX_STEP_SECONDS);
         let motion = FlakeMotion {
@@ -111,14 +90,8 @@ impl Snow {
             let [radius_x, radius_y] = sprite.radii;
             let from = [sprite.x, sprite.y + radius_y];
             let to = [x, y + radius_y];
-            let respawn = match &mut support {
-                Support::Air => false,
-                Support::Single(drift) => drift.catch(from, to) && !drift.covers_width(),
-                _ if index >= WINDOW_FLAKES => false,
-                _ if y > self.height + radius_y => true,
-                Support::Windows(windows) => windows.settle(from, to),
-                Support::Scene(world) => self.profiles.settle(world, from, to),
-            };
+            let respawn = index < WINDOW_FLAKES
+                && (y > self.height + radius_y || self.profiles.settle(world, from, to));
             if respawn {
                 self.pending[index] = [0.0; 2];
                 sprite.x = unit_sample(&mut self.seed) * self.width;
@@ -131,14 +104,13 @@ impl Snow {
         }
     }
 
-    fn apply_stroke(&mut self, dt: f32, support: &Support<'_>) -> Option<Gust> {
-        let gust = match support {
-            Support::Scene(world) if dt <= crate::motion::MAX_GAP.as_secs_f32() => {
-                world.cursor().and_then(Gust::new)
-            }
-            _ => None,
+    fn apply_stroke(&mut self, dt: f32, world: &World) -> Option<Gust> {
+        let gust = if dt <= crate::motion::MAX_GAP.as_secs_f32() {
+            world.cursor().and_then(Gust::new)
+        } else {
+            None
         };
-        if let (Support::Scene(world), Some(stroke)) = (support, &gust)
+        if let Some(stroke) = &gust
             && let Some(velocity) = stroke.sweep_velocity(dt)
         {
             self.profiles
@@ -197,7 +169,7 @@ impl Effect for Snow {
     }
 
     fn update(&mut self, dt: f32, world: &World) {
-        self.advance(dt, Support::Scene(world));
+        self.advance(dt, world);
         self.profiles.smooth(world, dt);
     }
 

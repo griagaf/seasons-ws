@@ -4,7 +4,7 @@ fn sweep(fps: usize) -> f32 {
     let dt = 1.0 / fps as f32;
     let mut scene = Effects::new(1920, 1080);
     let mut out = Vec::new();
-    scene.frame(0.0, &mut out);
+    scene.frame(0.0, None, &mut out);
     let (index, flake) = out
         .iter()
         .enumerate()
@@ -21,19 +21,19 @@ fn sweep(fps: usize) -> f32 {
             from: target(i),
             to: target(i + 1),
         };
-        scene.frame_with_cursor(dt, Some(path), &mut out);
-        calm.frame(dt, &mut baseline);
+        scene.frame(dt, Some(path), &mut out);
+        calm.frame(dt, None, &mut baseline);
     }
     let offset = out[index].x - baseline[index].x;
     assert!(offset > 10.0);
     for _ in 0..fps / 2 {
-        scene.frame(dt, &mut out);
-        calm.frame(dt, &mut baseline);
+        scene.frame(dt, None, &mut out);
+        calm.frame(dt, None, &mut baseline);
     }
     let settled = out[index].x - baseline[index].x;
     assert!(settled > offset);
-    scene.frame(dt, &mut out);
-    calm.frame(dt, &mut baseline);
+    scene.frame(dt, None, &mut out);
+    calm.frame(dt, None, &mut baseline);
     assert!((out[index].x - baseline[index].x - settled).abs() < 0.001);
     settled
 }
@@ -46,9 +46,9 @@ fn resuming_does_not_dump_the_remaining_push_into_one_frame() {
         from: [0.0, 540.0],
         to: [1920.0, 540.0],
     };
-    scene.frame_with_cursor(0.016, Some(path), &mut out);
+    scene.frame(0.016, Some(path), &mut out);
     let previous = out.clone();
-    scene.frame(0.25, &mut out);
+    scene.frame(0.25, None, &mut out);
     let (before, after) = previous
         .iter()
         .zip(&out)

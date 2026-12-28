@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use crate::{Drift, Edge, Sprite, Window, World};
+use crate::{Drift, Edge, Sprite, World};
 
 mod balls;
 
@@ -115,32 +115,10 @@ fn first_contact<'a>(
     Some((x, span, drift, edge))
 }
 
-pub struct WindowDrifts {
-    pub(super) world: World,
-    pub(super) drifts: Profiles,
-}
-
-impl WindowDrifts {
-    pub fn new(width: u32, height: u32) -> Self {
-        Self {
-            world: World::new(width, height),
-            drifts: Profiles::new(),
-        }
-    }
-
-    pub fn sync(&mut self, windows: &[Window]) {
-        self.world.sync(windows.iter().copied());
-        self.drifts.sync(&self.world);
-    }
-
-    pub fn emit(&self, out: &mut Vec<Sprite>) {
-        self.drifts.emit(&self.world, out);
-    }
-
-    pub fn settle(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
-        self.drifts.settle(&self.world, from, to)
-    }
-}
+#[cfg(test)]
+mod edge_tests;
+#[cfg(test)]
+pub(crate) mod fixture;
 
 #[derive(Default)]
 pub(super) struct Profiles {

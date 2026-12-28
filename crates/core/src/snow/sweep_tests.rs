@@ -1,17 +1,21 @@
 use crate::{CursorPath, Effect, Rect, Snow, Window, World};
+use std::time::Duration;
 
 fn pass(dt: f32, from: [f32; 2], to: [f32; 2]) -> Vec<f32> {
     let mut world = World::new(800, 600);
-    world.sync([Window {
-        id: 1,
-        corner: 0,
-        bounds: Rect {
-            left: 100,
-            top: 100,
-            right: 160,
-            bottom: 200,
-        },
-    }]);
+    world.sync_at(
+        [Window {
+            id: 1,
+            corner: 0,
+            bounds: Rect {
+                left: 100,
+                top: 100,
+                right: 160,
+                bottom: 200,
+            },
+        }],
+        Duration::ZERO,
+    );
     let mut snow = Snow::new(800, 600);
     snow.on_windows(&world);
     for x in (103..160).step_by(6) {
