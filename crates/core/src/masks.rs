@@ -1,6 +1,26 @@
 //! Coverage functions declared by the simulation rather than the graphics backend.
 
-use crate::Region;
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+/// Mask layer selected by a textured primitive.
+pub enum Region {
+    #[default]
+    /// Soft circular mask.
+    Flake,
+    /// Tapered droplet silhouette.
+    Drop,
+    /// Pointed leaf silhouette.
+    Leaf,
+    /// Soft radial point of light.
+    Light,
+    /// Signed distance to a rounded irregular edge.
+    Snowball,
+}
+
+impl Region {
+    /// Number of packed atlas layers.
+    pub const COUNT: usize = Self::Snowball as usize + 1;
+}
 
 /// R8 stores a normalized byte. Rounding a clamped finite sample stays in 0..=255.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]

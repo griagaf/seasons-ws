@@ -21,10 +21,11 @@ pub use world::{Edge, World};
 pub use cursor::{Cursor, CursorPath};
 use drift::SnowProfile;
 pub use effect::{Effect, Effects, FrameInput, Interactive};
+pub use masks::Region;
 pub use motion::Motion;
 pub use params::ParamSpec;
 pub use snow::Snow;
-pub use sprite::{Crest, Primitive, Quad, Region, Sprite};
+pub use sprite::{Crest, Primitive, Quad, Sprite};
 use sprite_buffer::SpriteBuffer;
 pub use window::{Rect, Window};
 #[cfg(test)]
