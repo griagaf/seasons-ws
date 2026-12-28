@@ -5,11 +5,11 @@
 
 //! End-to-end cursor checks on deterministic scene snapshots.
 
-use seasons_core::{Cursor, CursorPath, Effects};
+use seasons_core::{Cursor, CursorPath};
 
 fn sweep(fps: u16) -> f32 {
     let dt = 1.0 / f32::from(fps);
-    let mut scene = Effects::new(1920, 1080);
+    let mut scene = seasons_core::default_scene(1920, 1080);
 
     scene.frame(0.0, None);
     let (index, flake) = scene
@@ -22,7 +22,7 @@ fn sweep(fps: u16) -> f32 {
         .expect("large flake near the center");
     let origin = *flake;
     let target = |i: u16| [origin.x() - 300.0 + 1800.0 * f32::from(i) * dt, origin.y()];
-    let mut calm = Effects::new(1920, 1080);
+    let mut calm = seasons_core::default_scene(1920, 1080);
 
     for i in 0..fps / 3 {
         let path = CursorPath::new(target(i), target(i + 1)).expect("finite path");
@@ -45,7 +45,7 @@ fn sweep(fps: u16) -> f32 {
 
 #[test]
 fn resuming_does_not_dump_the_remaining_push_into_one_frame() {
-    let mut scene = Effects::new(1920, 1080);
+    let mut scene = seasons_core::default_scene(1920, 1080);
 
     let path = CursorPath::new([0.0, 540.0], [1920.0, 540.0]).expect("finite path");
     scene.frame(0.016, Some(path));

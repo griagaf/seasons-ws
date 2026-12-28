@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use seasons_core::{Effect, Effects, Motion, Rect, Snow, Sprite, Window, World};
+use seasons_core::{Effect, Motion, Rect, Snow, Sprite, Window, World};
 
 #[test]
 fn uniform_translation_carries_the_drift_without_releasing_particles() {
@@ -91,7 +91,7 @@ fn window(id: usize, left: i32, top: i32) -> Window {
 #[test]
 fn shake_requires_more_than_twenty_thousand_pixels_per_second_squared() {
     for (distance, shakes) in [(7, false), (8, false), (9, true)] {
-        let mut effects = Effects::new(200, 200);
+        let mut effects = seasons_core::default_scene(200, 200);
         effects.sync_at([window(1, 50, 80)], Duration::ZERO);
 
         for _ in 0..15 {
@@ -137,7 +137,7 @@ impl Effect for Probe {
 
 #[test]
 fn effects_receive_signed_motion_only_with_the_changed_snapshot() {
-    let mut effects = Effects::new(200, 200);
+    let mut effects = seasons_core::default_scene(200, 200);
     effects.sync_at([window(1, 0, 60)], Duration::ZERO);
     let moving = Motion::new([100.0, -200.0], [0.0; 2]).expect("finite motion");
     effects.add(Probe(vec![Motion::default(), moving].into_iter()));

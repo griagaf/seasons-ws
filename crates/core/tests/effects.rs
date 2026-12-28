@@ -45,7 +45,7 @@ fn window(id: usize, left: i32, right: i32, top: i32) -> Window {
 
 #[test]
 fn additional_layer_observes_occlusion_and_appends_after_snow() {
-    let mut effects = Effects::new(100, 60);
+    let mut effects = seasons_core::default_scene(100, 60);
     effects.sync_at([window(2, 0, 20, 5), window(1, 0, 90, 15)], Duration::ZERO);
     effects.add(Dots::default());
 
@@ -78,7 +78,7 @@ fn additional_layer_observes_occlusion_and_appends_after_snow() {
 
 #[test]
 fn layered_snow_matches_the_standalone_effect_and_draw_order() {
-    let mut effects = Effects::new(120, 60);
+    let mut effects = seasons_core::default_scene(120, 60);
     let mut snow = Snow::new(120, 60);
     let mut world = World::new(120, 60);
 
@@ -117,7 +117,7 @@ fn layers_receive_screen_local_gestures_and_release() {
         }
     }
 
-    let mut effects = Effects::new(120, 60);
+    let mut effects = seasons_core::default_scene(120, 60);
     assert!(!effects.mold(Some([50., 40.])));
     effects.add(Capture(false, Sprite::default()));
     effects.add(Capture(false, Sprite::default()));
@@ -132,7 +132,7 @@ fn layers_receive_screen_local_gestures_and_release() {
 
 #[test]
 fn foreground_is_transient_and_does_not_replace_the_single_layer() {
-    let mut fx = Effects::new(120, 60);
+    let mut fx = seasons_core::default_scene(120, 60);
     assert_eq!(fx.sprites(), []);
     fx.frame(0.0, None);
     let snow = fx.sprites().to_vec();
@@ -145,4 +145,16 @@ fn foreground_is_transient_and_does_not_replace_the_single_layer() {
     fx.frame(0.0, None);
     assert_eq!(fx.sprites(), snow);
     assert_eq!(fx.sprites().as_ptr(), base);
+}
+
+#[test]
+fn the_scene_only_instantiates_the_requested_layers() {
+    let mut empty = Effects::new(1, 1, Vec::new());
+    empty.frame(0.01, None);
+    assert!(empty.sprites().is_empty());
+    let mut dots = Effects::new(100, 60, vec![Box::new(Dots::default())]);
+    dots.sync_at([window(7, 0, 90, 15)], Duration::ZERO);
+    dots.frame(0.1, None);
+    assert_eq!(dots.sprites().len(), 1);
+    assert_eq!(dots.sprites()[0].region(), Region::Leaf);
 }

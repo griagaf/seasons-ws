@@ -24,7 +24,7 @@ impl<'a> Screen<'a> {
         Self {
             overlay,
 
-            effects: Effects::new(width, height),
+            effects: seasons_core::default_scene(width, height),
             renderer: recovery::Device::empty(),
         }
     }

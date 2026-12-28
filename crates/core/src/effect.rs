@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use crate::{CursorPath, Snow, Sprite, Window, World};
+use crate::{CursorPath, Sprite, Window, World};
 
 /// Simulation layer that owns its evolving state and ordered geometry.
 pub trait Effect {
@@ -28,13 +28,17 @@ pub struct Effects {
 
 impl Effects {
     #[must_use]
-    /// Starts a snowfall scene for a physical pixel extent.
-    pub fn new(width: u32, height: u32) -> Self {
+    /// Creates a local scene with layers in painter's order. An empty list draws nothing.
+    pub fn new(width: u32, height: u32, mut layers: Vec<Box<dyn Effect>>) -> Self {
+        let world = World::new(width, height);
+        for layer in &mut layers {
+            layer.on_windows(&world);
+        }
         Self {
-            world: World::new(width, height),
+            world,
             foreground: crate::SpriteBuffer::default(),
             direct: false,
-            layers: vec![Box::new(Snow::new(width, height))],
+            layers,
         }
     }
 
