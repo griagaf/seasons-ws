@@ -13,14 +13,14 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
     }
     let mut expected = Vec::new();
     Effect::emit(&snow, &world, &mut expected);
-    assert!(expected.iter().any(|s| s.profile.is_some()));
+    assert!(expected.iter().any(|s| s.profile().is_some()));
 
     for step in 1..=8 {
         let time = Duration::from_millis(step * 20);
         world.sync_at([window(1, 50 + step as i32 * 4, 80)], time);
         snow.on_windows(&world);
         for sprite in &mut expected {
-            if sprite.profile.is_some() {
+            if sprite.profile().is_some() {
                 sprite.x += 4.0;
             }
         }

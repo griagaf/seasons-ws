@@ -50,7 +50,7 @@ fn additional_layer_observes_occlusion_and_appends_after_snow() {
     effects.sync_at([], Duration::ZERO);
     effects.frame(0.1, None, &mut out);
     assert!((1001..=1064).contains(&out.len()));
-    assert!(out.iter().all(|sprite| sprite.profile.is_none()));
+    assert!(out.iter().all(|sprite| sprite.profile().is_none()));
     for _ in 0..52 {
         effects.frame(0.05, None, &mut out);
     }

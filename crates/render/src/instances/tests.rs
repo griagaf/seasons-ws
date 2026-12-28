@@ -59,6 +59,6 @@ fn atlas_layers_cover_exactly_the_available_indices() {
         assert_eq!(packed.bounds, [-1.0, 1.0, 0.75, 3.5]);
         assert_eq!(packed.material, [9, 17, 234, index as u8]);
         assert_eq!(packed.shape, [-1.25, -0.5]);
-        assert_eq!(packed.opacity, 0.376);
+        assert_eq!(packed.opacity, sprite.opacity());
     }
 }

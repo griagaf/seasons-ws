@@ -17,7 +17,7 @@ fn emits_a_thousand_sprites_into_the_callers_buffer() {
             .any(|sprite| sprite.y < 200.0 && sprite.radii[0] > 0.0)
     );
     assert!(sprites.iter().any(|sprite| sprite.y > 880.0));
-    assert!(sprites.iter().any(|sprite| sprite.opacity > 0.45));
+    assert!(sprites.iter().any(|sprite| sprite.opacity() > 0.45));
 }
 
 #[test]
@@ -80,9 +80,9 @@ fn the_nearest_flakes_are_brighter_than_the_distant_layer() {
     let (layers, _) = sprites.as_chunks::<3>();
     assert!(!layers.is_empty());
     for layer in layers {
-        assert!(layer[0].tint[0] < layer[1].tint[0]);
-        assert!(layer[1].tint[0] < layer[2].tint[0]);
-        assert!(layer[0].opacity < layer[2].opacity);
-        assert!(layer[2].opacity > 0.54);
+        assert!(layer[0].tint()[0] < layer[1].tint()[0]);
+        assert!(layer[1].tint()[0] < layer[2].tint()[0]);
+        assert!(layer[0].opacity() < layer[2].opacity());
+        assert!(layer[2].opacity() > 0.54);
     }
 }
