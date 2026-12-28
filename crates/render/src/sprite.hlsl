@@ -72,7 +72,9 @@ float4 pixel_main(Vertex input) : SV_Target
         float grain = snow_grain(p * 4.0) * 0.054 + snow_grain(p * 13.0) * 0.034;
         float detail = 1.0 - smoothstep(0.075, 0.24, length(ddx(p)));
         color = lerp(float3(0.62, 0.75, 0.90), color, diffuse);
-        color += 0.055 * rim + 0.025 * diffuse + detail * grain;
+        color += 0.036 * rim + 0.019 * diffuse + detail * grain;
+        float frost = smoothstep(0.42, 1.0, dot(p, p));
+        color -= frost * diffuse * float3(0.125, 0.092, 0.058);
     }
     return float4(saturate(color) * alpha, alpha);
 }
