@@ -21,6 +21,8 @@ Vertex vertex_main(uint vertex_id : SV_VertexID, float4 bounds : BOUNDS,
         sincos(shape.x, sine, cosine);
         offset = cosine * offset + sine * float2(-shape.y * offset.y, offset.x / shape.y);
     }
+    if (material.a == 4)
+        offset *= 1.25; // Leave room for edge coverage on small snowballs.
     Vertex output;
     output.position = float4(bounds.xy + offset, 0.0, 1.0);
     output.uv = corner;
@@ -43,11 +45,14 @@ float4 pixel_main(Vertex input) : SV_Target
         float3 tint = lerp(float3(0.70, 0.83, 0.96), float3(1, 1, 1), exp(-depth * 0.24));
         return float4(tint * input.material.rgb, 1.0) * (input.opacity * coverage);
     }
-    float alpha = atlas.Sample(atlas_sampler, float3(input.uv, input.material.a)) * input.opacity;
+    float mask = atlas.Sample(atlas_sampler, float3(input.uv, input.material.a));
+    float alpha = mask * input.opacity;
     float3 color = input.material.rgb;
     if (input.material.a == 4.0)
     {
-        float2 p = input.uv * 2.0 - 1.0;
+        float2 p = (input.uv * 2.0 - 1.0) * 1.25;
+        float halfWidth = clamp(1.55 * length(ddx(p)), 0.001, 0.5);
+        alpha = smoothstep(0.5 - halfWidth, 0.5 + halfWidth, mask) * input.opacity;
         float sine, cosine;
         sincos(input.profile.x, sine, cosine);
         float2 normal = float2(cosine * p.x - sine * p.y, sine * p.x + cosine * p.y);
