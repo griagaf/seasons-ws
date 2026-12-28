@@ -2,6 +2,8 @@
 //! Windows overlay, window tracking, input sampling and message dispatch.
 
 mod console;
+mod startup;
+pub use startup::set_autostart;
 mod overlay;
 pub use console::{prepare_output, show_error};
 mod window_snapshot;

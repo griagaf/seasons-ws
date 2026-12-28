@@ -29,7 +29,12 @@ impl Preferences {
         let path = dir.join("settings.toml");
         let mut timer = PendingSave::new(path.clone());
         let values = match settings::load(&path) {
-            Ok(Loaded::Ready(values)) => values,
+            Ok(Loaded::Ready(values)) => {
+                if let Err(error) = seasons_platform::set_autostart(values.autostart) {
+                    diagnostic(&error);
+                }
+                values
+            }
             Ok(status) => {
                 if let Loaded::Recovered(copy) = status {
                     diagnostic(&format!("invalid TOML, backup {}", copy.display()));
