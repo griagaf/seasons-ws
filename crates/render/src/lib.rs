@@ -1,4 +1,4 @@
-//! Отрисовка спрайтов через Direct3D 11 и DirectComposition.
+//! Presents sprite layers using `Direct3D` 11 and `DirectComposition`.
 
 mod atlas;
 mod device;

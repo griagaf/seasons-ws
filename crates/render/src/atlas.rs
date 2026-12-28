@@ -16,13 +16,32 @@ use windows::{
 };
 
 const SIDE: usize = 32;
+
+// SIDE and the layer count are compile-time dimensions of a small D3D11 texture.
+#[allow(clippy::cast_possible_truncation)]
+const SIDE_D3D: u32 = SIDE as u32;
+#[allow(clippy::cast_possible_truncation)]
+const ARRAY_D3D: u32 = Region::COUNT as u32;
+
+fn texel_center(i: usize) -> f32 {
+    let local = f32::from(u16::try_from(i).unwrap_or_default());
+    let extent = f32::from(u16::try_from(SIDE).unwrap_or_default());
+    (local + 0.5) * 2.0 / extent - 1.0
+}
+
+/// R8 stores a normalized byte. Rounding a clamped finite sample stays in 0..=255.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn unorm(value: f32) -> u8 {
+    (value.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
 // Matches the padded snowball quad in sprite.hlsl.
 const BALL_SCALE: f32 = 1.25;
 
 fn texels(region: Region) -> [u8; SIDE * SIDE] {
     std::array::from_fn(|index| {
-        let x = ((index % SIDE) as f32 + 0.5) * 2.0 / SIDE as f32 - 1.0;
-        let y = ((index / SIDE) as f32 + 0.5) * 2.0 / SIDE as f32 - 1.0;
+        let x = texel_center(index % SIDE);
+        let y = texel_center(index / SIDE);
         let (distance, softness) = match region {
             Region::Flake => (x.hypot(y), 0.75),
             Region::Drop => (x.hypot(y) - y * 0.22 + 0.24, 0.18),
@@ -33,12 +52,12 @@ fn texels(region: Region) -> [u8; SIDE * SIDE] {
                 let curve = 0.016 * (3.0 * a + 0.4).sin() + 0.009 * (5.0 * a - 0.7).cos();
                 // Store signed distance with the boundary at 0.5 for screen-space smoothing.
                 let distance = 0.96 + curve - BALL_SCALE * x.hypot(y);
-                return ((0.5 + 2.0 * distance).clamp(0.0, 1.0) * 255.0).round() as u8;
+                return unorm(0.5 + 2.0 * distance);
             }
         };
         let falloff = ((0.95 - distance) / softness).clamp(0.0, 1.0);
         let alpha = falloff * falloff * (3.0 - 2.0 * falloff);
-        (alpha * 255.0).round() as u8
+        unorm(alpha)
     })
 }
 
@@ -53,14 +72,14 @@ pub fn texture_view(device: &ID3D11Device) -> Result<ID3D11ShaderResourceView> {
     .map(texels);
     let data: [_; Region::COUNT] = pixels.each_ref().map(|pixels| D3D11_SUBRESOURCE_DATA {
         pSysMem: pixels.as_ptr().cast(),
-        SysMemPitch: SIDE as u32,
+        SysMemPitch: SIDE_D3D,
         ..Default::default()
     });
     let desc = D3D11_TEXTURE2D_DESC {
-        Width: SIDE as u32,
-        Height: SIDE as u32,
+        Width: SIDE_D3D,
+        Height: SIDE_D3D,
         MipLevels: 1,
-        ArraySize: Region::COUNT as u32,
+        ArraySize: ARRAY_D3D,
         Format: DXGI_FORMAT_R8_UNORM,
         SampleDesc: DXGI_SAMPLE_DESC {
             Count: 1,
@@ -102,7 +121,7 @@ pub fn sampler(device: &ID3D11Device) -> Result<ID3D11SamplerState> {
 #[test]
 fn dense_snow_has_a_continuous_round_outline_with_a_small_variation() {
     let mask = texels(Region::Snowball);
-    let p = |v: usize| ((v as f32 + 0.5) * 2.0 / SIDE as f32 - 1.0) * BALL_SCALE;
+    let p = |v: usize| texel_center(v) * BALL_SCALE;
     let mut min_radius = 1.0_f32;
     let mut max_radius = 0.0_f32;
     for (i, &sample) in mask.iter().enumerate() {
@@ -120,7 +139,7 @@ fn dense_snow_has_a_continuous_round_outline_with_a_small_variation() {
             assert!(sample < 128);
         }
         if (1..255).contains(&sample) {
-            let radius = r + (sample as f32 / 255.0 - 0.5) * 0.5;
+            let radius = r + (f32::from(sample) / 255.0 - 0.5) * 0.5;
             min_radius = min_radius.min(radius);
             max_radius = max_radius.max(radius);
         }
