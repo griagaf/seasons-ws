@@ -4,7 +4,7 @@ fn sweep(fps: usize) -> f32 {
     let dt = 1.0 / fps as f32;
     let mut scene = Effects::new(1920, 1080);
 
-    scene.advance(0.0, None);
+    scene.frame(0.0, None);
     let (index, flake) = scene
         .sprites()
         .iter()
@@ -19,19 +19,19 @@ fn sweep(fps: usize) -> f32 {
 
     for i in 0..fps / 3 {
         let path = CursorPath::new(target(i), target(i + 1)).expect("finite path");
-        scene.advance(dt, Some(path));
-        calm.advance(dt, None);
+        scene.frame(dt, Some(path));
+        calm.frame(dt, None);
     }
     let offset = scene.sprites()[index].x() - calm.sprites()[index].x();
     assert!(offset > 10.0);
     for _ in 0..fps / 2 {
-        scene.advance(dt, None);
-        calm.advance(dt, None);
+        scene.frame(dt, None);
+        calm.frame(dt, None);
     }
     let settled = scene.sprites()[index].x() - calm.sprites()[index].x();
     assert!(settled > offset);
-    scene.advance(dt, None);
-    calm.advance(dt, None);
+    scene.frame(dt, None);
+    calm.frame(dt, None);
     assert!((scene.sprites()[index].x() - calm.sprites()[index].x() - settled).abs() < 0.001);
     settled
 }
@@ -41,9 +41,9 @@ fn resuming_does_not_dump_the_remaining_push_into_one_frame() {
     let mut scene = Effects::new(1920, 1080);
 
     let path = CursorPath::new([0.0, 540.0], [1920.0, 540.0]).expect("finite path");
-    scene.advance(0.016, Some(path));
+    scene.frame(0.016, Some(path));
     let previous = scene.sprites().to_vec();
-    scene.advance(0.25, None);
+    scene.frame(0.25, None);
     let (before, after) = previous
         .iter()
         .zip(scene.sprites())

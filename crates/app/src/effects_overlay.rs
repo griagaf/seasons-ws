@@ -48,7 +48,7 @@ impl<'a> Screen<'a> {
         point: Option<[f32; 2]>,
     ) -> Result<(), RenderError> {
         let local = path.map(|p| p.relative_to(self.overlay.origin()));
-        self.effects.advance(dt, local);
+        self.effects.frame(dt, local);
         if let Some(position) = point {
             self.effects.overlay(gesture::marker(position));
         }

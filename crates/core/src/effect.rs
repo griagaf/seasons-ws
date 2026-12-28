@@ -55,14 +55,8 @@ impl Effects {
         }
     }
 
-    pub fn frame(&mut self, dt: f32, cursor: Option<CursorPath>, out: &mut Vec<Sprite>) {
-        std::mem::swap(out, &mut self.sprites);
-        self.advance(dt, cursor);
-        std::mem::swap(out, &mut self.sprites);
-    }
-
     /// Advances one frame in seconds and rebuilds the scene-owned drawing buffer.
-    pub fn advance(&mut self, dt: f32, cursor: Option<CursorPath>) {
+    pub fn frame(&mut self, dt: f32, cursor: Option<CursorPath>) {
         self.world.cursor = cursor;
         self.sprites.clear();
         for effect in &mut self.layers {
