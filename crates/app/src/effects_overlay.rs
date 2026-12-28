@@ -116,7 +116,7 @@ pub fn run(
             }
         }
         let dt = now.duration_since(last_frame).as_secs_f32();
-        let input = group.sample(dt);
+        let input = group.sample(dt, &preferences.values);
         let frame = group
             .screens
             .iter_mut()
@@ -133,6 +133,14 @@ pub fn run(
             Err(error) if is_device_lost(&error) => Instant::now() + DEVICE_RETRY,
             Err(error) => return Err(error.into()),
         };
+    }
+}
+
+fn mold_key() -> MoldKey {
+    match seasons_platform::mold_key() {
+        seasons_platform::MoldKey::Released => MoldKey::Released,
+        seasons_platform::MoldKey::Held => MoldKey::Held,
+        seasons_platform::MoldKey::Cancelled => MoldKey::Cancelled,
     }
 }
 
@@ -185,23 +193,34 @@ fn configure(mut effects: Effects, settings: &Settings) -> Effects {
 }
 
 impl ScreenGroup<'_> {
-    fn sample(&mut self, dt: f32) -> FrameInput {
-        let position = seasons_platform::cursor_position();
-        let key = match seasons_platform::mold_key() {
-            seasons_platform::MoldKey::Released => MoldKey::Released,
-            seasons_platform::MoldKey::Held => MoldKey::Held,
-            seasons_platform::MoldKey::Cancelled => MoldKey::Cancelled,
+    fn sample(&mut self, dt: f32, settings: &Settings) -> FrameInput {
+        let position = (settings.cursor_wind || settings.snowballs)
+            .then(seasons_platform::cursor_position)
+            .flatten();
+        let key = if settings.snowballs {
+            mold_key()
+        } else {
+            MoldKey::Released
         };
         let (marker, release) = self.pointer.begin(key, position, dt);
+        if settings.snowballs {
+            self.interact(&marker, release);
+        }
+        let wind = self
+            .pointer
+            .finish(&marker)
+            .filter(|_| settings.cursor_wind);
+        FrameInput { wind, marker }
+    }
+
+    fn interact(&mut self, marker: &PointerFrame, release: Option<[f32; 2]>) {
         for (index, screen) in self.screens.iter_mut().enumerate() {
             if let Some(velocity) = release {
                 screen.effects.toss(velocity);
             }
-            let local = self.pointer.local(&marker, index, screen.overlay.origin());
+            let local = self.pointer.local(marker, index, screen.overlay.origin());
             self.pointer.contact(index, screen.effects.mold(local));
         }
-        let wind = self.pointer.finish(&marker);
-        FrameInput { wind, marker }
     }
 }
 
