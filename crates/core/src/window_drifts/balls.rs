@@ -1,13 +1,32 @@
 use std::f32::consts::PI;
 
-use super::{MAX_SPILLS, Profiles, Spill};
+use super::{GRAVITY_PX_PER_SEC2, MAX_SPILLS, Profiles, Spill};
 use crate::{Edge, Region, Sprite, Window, World};
 
 pub(super) const LIMIT: usize = 16;
 mod contact;
 
+const BOUNCE_PX_PER_SEC: f32 = 240.0;
 const BREAK_SPEED: f32 = 360.0;
-const MAX_AREA: f32 = PI * 24.0 * 24.0;
+const SIDE_RETENTION: f32 = 0.55;
+const RESTITUTION: f32 = 0.23;
+const MAX_RADIUS_PX: f32 = 24.0;
+const MAX_AREA: f32 = PI * MAX_RADIUS_PX * MAX_RADIUS_PX;
+const MIN_RADIUS_PX: f32 = 3.0;
+const BALL_TINT: [u8; 3] = [242, 249, 255];
+const LIFT_PX: f32 = 8.0;
+const EDGE_PX_PER_SEC: f32 = 42.0;
+const MIN_TOSS_PX_PER_SEC: f32 = 60.0;
+const MAX_TOSS_PX_PER_SEC: f32 = 840.0;
+const TOSS_TRANSFER: f32 = 0.55;
+const CHIP_SPREAD_PX_PER_SEC: f32 = 150.0;
+const CHIP_LIFT_PX_PER_SEC: f32 = 20.0;
+const CHIP_RANGE_PX_PER_SEC: f32 = 40.0;
+const CHIP_PHASE: f32 = 3.7;
+const CHIP_OPACITY: f32 = 0.96;
+const CHIP_RATIO: f32 = 0.16;
+const MIN_CHIP_PX: f32 = 1.6;
+const MAX_CHIP_PX: f32 = 3.8;
 
 pub(super) struct Ball {
     previous: [f32; 2],
@@ -35,12 +54,14 @@ impl Ball {
             let variation = (index as f32 + 0.5) / count as f32;
             let position = [self.sprite.x, self.sprite.y];
             let velocity = [
-                150.0 * (variation - 0.5),
-                -20.0 - 40.0 * (variation * 3.7).fract(),
+                CHIP_SPREAD_PX_PER_SEC * (variation - 0.5),
+                -CHIP_LIFT_PX_PER_SEC - CHIP_RANGE_PX_PER_SEC * (variation * CHIP_PHASE).fract(),
             ];
             let mut chip = Spill::new(position, velocity, variation);
-            chip.sprite.opacity = 0.96;
-            chip.sprite.radii = [(self.sprite.radii[0] * 0.16).clamp(1.6, 3.8) + variation; 2];
+            chip.sprite.opacity = CHIP_OPACITY;
+            chip.sprite.radii = [(self.sprite.radii[0] * CHIP_RATIO)
+                .clamp(MIN_CHIP_PX, MAX_CHIP_PX)
+                + variation; 2];
             spills.push(chip);
         }
     }
@@ -91,7 +112,7 @@ impl Profiles {
         if active.is_none() {
             self.grip_y = y;
         }
-        if self.balls[index].support.is_none() || y <= self.grip_y - 8.0 {
+        if self.balls[index].support.is_none() || y <= self.grip_y - LIFT_PX {
             self.carry(world, index, [x, y]);
             self.active = Some(index);
             return true;
@@ -116,14 +137,21 @@ impl Profiles {
             self.balls.pop();
             return false;
         }
-        let radius = (ball.area / PI).sqrt().max(3.0);
+        let radius = (ball.area / PI).sqrt().max(MIN_RADIUS_PX);
         ball.sprite.rotation += (next - ball.sprite.x) / radius;
         ball.sprite.x = next;
         ball.sprite.radii = [radius; 2];
         ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
         if left || right {
             ball.support = None;
-            ball.velocity = [if left { -42.0 } else { 42.0 }, 0.0];
+            ball.velocity = [
+                if left {
+                    -EDGE_PX_PER_SEC
+                } else {
+                    EDGE_PX_PER_SEC
+                },
+                0.0,
+            ];
             return false;
         }
         self.active = Some(index);
@@ -136,10 +164,10 @@ impl Profiles {
         };
         let ball = &mut self.balls[index];
         let speed = vx.hypot(vy);
-        if ball.support.is_some() || !speed.is_finite() || speed < 60.0 {
+        if ball.support.is_some() || !speed.is_finite() || speed < MIN_TOSS_PX_PER_SEC {
             return;
         }
-        let transfer = 0.55_f32.min(840.0 / speed);
+        let transfer = TOSS_TRANSFER.min(MAX_TOSS_PX_PER_SEC / speed);
         ball.velocity = [vx * transfer, vy * transfer];
     }
 
@@ -186,7 +214,7 @@ impl Profiles {
         let sprite = Sprite {
             x: point[0],
             region: Region::Snowball,
-            tint: [242, 249, 255],
+            tint: BALL_TINT,
             ..Sprite::default()
         };
         self.balls.push(Ball {
@@ -209,8 +237,8 @@ impl Profiles {
             if ball.support.is_none() && self.active != Some(index) {
                 let radius = ball.sprite.radii[0];
                 let from = [ball.sprite.x, ball.sprite.y + radius];
-                ball.sprite.y += (ball.velocity[1] + 270.0 * dt) * dt;
-                ball.velocity[1] += 540.0 * dt;
+                ball.sprite.y += (ball.velocity[1] + (GRAVITY_PX_PER_SEC2 * 0.5) * dt) * dt;
+                ball.velocity[1] += GRAVITY_PX_PER_SEC2 * dt;
                 ball.sprite.x += ball.velocity[0] * dt;
                 ball.sprite.rotation += ball.velocity[0] * dt / radius;
                 let width = world.size()[0] as f32;
@@ -225,14 +253,16 @@ impl Profiles {
                     &super::Landing { ignore: None },
                 ) {
                     let distance = edge.window.bounds.top as f32 - from[1];
-                    let initial = ball.velocity[1] - 540.0 * dt;
-                    let impact = (initial * initial + 1080.0 * distance).max(0.0).sqrt();
+                    let initial = ball.velocity[1] - GRAVITY_PX_PER_SEC2 * dt;
+                    let impact = (initial * initial + (2.0 * GRAVITY_PX_PER_SEC2) * distance)
+                        .max(0.0)
+                        .sqrt();
                     ball.sprite.x = x;
                     ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
                     if impact >= BREAK_SPEED {
                         ball.broken = true;
-                    } else if impact >= 240.0 {
-                        ball.velocity = [ball.velocity[0] * 0.55, -0.23 * impact];
+                    } else if impact >= BOUNCE_PX_PER_SEC {
+                        ball.velocity = [ball.velocity[0] * SIDE_RETENTION, -RESTITUTION * impact];
                     } else {
                         ball.support = Some(edge.window);
                         ball.velocity = [0.0; 2];
