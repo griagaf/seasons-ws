@@ -49,7 +49,7 @@ fn desktop_options_survive_a_cold_start_and_an_invalid_shortcut() -> Result<(), 
     let Loaded::Ready(saved) = load(&path)? else {
         panic!("valid preferences")
     };
-    assert!(saved.pause_hotkey.is_empty());
+    assert_eq!(saved.pause_hotkey, "");
     assert_eq!(saved.parameters, original.parameters);
     fs::remove_file(path)?;
     fs::remove_dir(dir)?;
