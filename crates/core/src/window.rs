@@ -81,12 +81,16 @@ impl Window {
         self.bounds.left.saturating_add(inset)..self.bounds.right.saturating_sub(inset)
     }
 
+    fn clipped_support(self, size: [i32; 2]) -> Range<i32> {
+        let support = self.support();
+        let clip = self.bounds.top_edge(size);
+        support.start.max(clip.start)..support.end.min(clip.end)
+    }
+
     /// Replaces the output with visible intervals. All rectangles are overlay-local pixels.
     pub fn exposed_top(self, size: [i32; 2], front: &[Self], out: &mut Vec<Range<i32>>) {
         out.clear();
-        let support = self.support();
-        let clip = self.bounds.top_edge(size);
-        let edge = support.start.max(clip.start)..support.end.min(clip.end);
+        let edge = self.clipped_support(size);
         if edge.is_empty() {
             return;
         }
