@@ -107,15 +107,17 @@ impl SnowProfile {
             let profile = [left, right].map(|x| self.sample(index, x, ends));
             let height = profile[0].max(profile[1]);
             let radius_y = height * 0.5;
-            out.push(Sprite {
-                x: left.midpoint(right),
-                y: self.y.max(height) - radius_y,
-                radii: [(right - left) * 0.5, radius_y],
-                opacity: 0.97,
-                profile: Some(profile),
-                inverted: self.y == 0.0,
-                ..Sprite::default()
-            });
+            out.push(
+                Sprite {
+                    x: left.midpoint(right),
+                    y: self.y.max(height) - radius_y,
+                    radii: [(right - left) * 0.5, radius_y],
+                    opacity: 0.97,
+
+                    ..Sprite::default()
+                }
+                .strip(profile, self.y == 0.0),
+            );
         }
         out
     }

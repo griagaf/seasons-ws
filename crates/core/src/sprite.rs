@@ -20,6 +20,61 @@ impl Region {
     pub const COUNT: usize = Self::Snowball as usize + 1;
 }
 
+/// Textured, rotatable atlas quad.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Quad {
+    rotation: f32,
+    region: Region,
+}
+
+impl Quad {
+    /// Clockwise angle in radians.
+    #[must_use]
+    pub fn rotation(self) -> f32 {
+        self.rotation
+    }
+    /// Texture identifier.
+    #[must_use]
+    pub fn region(self) -> Region {
+        self.region
+    }
+}
+
+/// Tapered strip with one height per end and a baseline direction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Crest {
+    heights: [f32; 2],
+    inverted: bool,
+}
+
+impl Crest {
+    /// Endpoints in physical pixels above the support.
+    #[must_use]
+    pub fn heights(self) -> [f32; 2] {
+        self.heights
+    }
+    /// True if the support is above the strip.
+    #[must_use]
+    pub fn inverted(self) -> bool {
+        self.inverted
+    }
+}
+
+/// Mutually exclusive local shapes sharing placement and paint.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Primitive {
+    /// Rotatable textured rectangle.
+    Atlas(Quad),
+    /// Height-interpolated segment.
+    Strip(Crest),
+}
+
+impl Default for Primitive {
+    fn default() -> Self {
+        Self::Atlas(Quad::default())
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 /// One local textured quad or one segment of a snow profile.
 pub struct Sprite {

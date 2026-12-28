@@ -24,7 +24,7 @@ pub use motion::Motion;
 pub use params::ParamSpec;
 pub use snow::Snow;
 use sprite::SpriteBuffer;
-pub use sprite::{Region, Sprite};
+pub use sprite::{Crest, Primitive, Quad, Region, Sprite};
 pub use window::{Rect, Window};
 #[cfg(test)]
 use window_drifts::fixture::WindowDrifts;
