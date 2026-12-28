@@ -133,7 +133,7 @@ fn layers_receive_screen_local_gestures_and_release() {
 #[test]
 fn foreground_is_transient_and_does_not_replace_the_single_layer() {
     let mut fx = Effects::new(120, 60);
-    assert!(fx.sprites().is_empty());
+    assert_eq!(fx.sprites(), []);
     fx.frame(0.0, None);
     let snow = fx.sprites().to_vec();
     let base = fx.sprites().as_ptr();

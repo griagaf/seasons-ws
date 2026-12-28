@@ -37,7 +37,7 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
         }
         let actual = snow.sprites();
         assert_eq!(actual.len(), expected.len());
-        assert!(actual == expected);
+        assert_eq!(actual, expected);
     }
 }
 

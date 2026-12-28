@@ -35,7 +35,7 @@ fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {
         let clipped = drift.emit_segment(x..x + 3, clipped);
         let clipped = clipped.into_vec();
         let [middle, end] = clipped[0].profile.expect("bank profile");
-        assert!((middle - (left + right) * 0.5).abs() < 0.0001 && end == right);
+        assert!((middle - left.midpoint(right)).abs() < 0.0001 && end == right);
     }
     drift.set_edge(0..240, 0);
     let top = crate::SpriteBuffer::default();
@@ -163,7 +163,7 @@ fn clearing_or_resizing_discards_the_profile() {
     assert!(drift.heights().iter().all(|&height| height == 0.0));
     drift.set_edge(0..0, 0);
     assert!(!drift.deposit(0.0));
-    assert!(drift.heights().is_empty());
+    assert_eq!(drift.heights(), []);
 }
 
 #[test]
@@ -180,7 +180,7 @@ fn hit_test_matches_the_crest_and_inverted_ceiling() {
         let sprites = drift.emit(sprites);
         let sprites = sprites.into_vec();
         let [lo, hi] = sprites[0].profile.expect("strip");
-        let depth = (lo + hi) * 0.5;
+        let depth = lo.midpoint(hi);
         let y = |d: f32| if top == 0 { d } else { 40.0 - d };
         assert!(drift.contains_snow([23.0, y(depth - 0.1)]));
         assert!(!drift.contains_snow([23.0, y(depth + 0.1)]));

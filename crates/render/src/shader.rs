@@ -62,7 +62,7 @@ pub fn bytes(blob: &ID3DBlob) -> &[u8] {
 fn embedded_sprite_shaders_compile() -> Result<()> {
     let vertex_blob = vertex()?;
     let pixel_blob = pixel()?;
-    assert!(!bytes(&vertex_blob).is_empty());
-    assert!(!bytes(&pixel_blob).is_empty());
+    assert_ne!(bytes(&vertex_blob), []);
+    assert_ne!(bytes(&pixel_blob), []);
     Ok(())
 }
