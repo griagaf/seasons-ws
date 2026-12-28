@@ -1,4 +1,4 @@
-use crate::{Drift, Effect, Sprite, WindowDrifts, World, window_drifts::Profiles};
+use crate::{Drift, Effect, Sprite, World, window_drifts::Profiles};
 
 mod gust;
 #[cfg(test)]
@@ -34,7 +34,6 @@ const WINDOW_FLAKES: usize = PARTICLE_COUNT / 4;
 enum Support<'a> {
     Air,
     Single(&'a mut Drift),
-    Windows(&'a mut WindowDrifts),
     Scene(&'a World),
 }
 
@@ -87,11 +86,6 @@ impl Snow {
         drift.smooth(dt);
     }
 
-    pub fn update_with_windows(&mut self, dt: f32, windows: &mut WindowDrifts) {
-        self.advance(dt, Support::Windows(windows));
-        windows.drifts.smooth(&windows.world, dt);
-    }
-
     fn advance(&mut self, dt: f32, mut support: Support<'_>) {
         if dt <= 0.0 || !dt.is_finite() {
             return;
@@ -116,7 +110,6 @@ impl Snow {
                 Support::Single(drift) => drift.catch(from, to) && !drift.covers_width(),
                 _ if index >= WINDOW_FLAKES => false,
                 _ if y > self.height + radius_y => true,
-                Support::Windows(windows) => windows.settle(from, to),
                 Support::Scene(world) => self.profiles.settle(world, from, to),
             };
             if respawn {

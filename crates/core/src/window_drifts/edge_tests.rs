@@ -1,4 +1,4 @@
-use seasons_core::{Effect, Rect, Snow, Window, WindowDrifts, World};
+use crate::{Effect, Rect, Snow, Window, WindowDrifts, World};
 
 #[test]
 fn loose_snow_falls_outward_then_fades_away() {
@@ -14,14 +14,14 @@ fn loose_snow_falls_outward_then_fades_away() {
         sprites.retain(|s| s.profile.is_none());
         sprites
     };
-    let mut snow = Snow::new(120, 100000);
+
     let initial = particles(&scene);
     assert!(initial.len() >= 2);
     for dt in [0.0, -0.1, f32::NAN] {
-        snow.update_with_windows(dt, &mut scene);
+        scene.drifts.smooth(&scene.world, dt);
         assert_eq!(particles(&scene), initial);
     }
-    snow.update_with_windows(0.05, &mut scene);
+    scene.drifts.smooth(&scene.world, 0.05);
     let falling = particles(&scene);
     for (before, after) in initial.iter().zip(falling) {
         assert!(after.y > before.y && after.opacity < before.opacity);
@@ -32,7 +32,7 @@ fn loose_snow_falls_outward_then_fades_away() {
         }
     }
     for _ in 0..20 {
-        snow.update_with_windows(0.05, &mut scene);
+        scene.drifts.smooth(&scene.world, 0.05);
     }
     assert!(particles(&scene).is_empty());
 }

@@ -1,0 +1,31 @@
+//! Test fixture for depositing deterministic snow without advancing time.
+
+use super::Profiles;
+use crate::{Sprite, Window, World};
+
+pub(crate) struct WindowDrifts {
+    pub(crate) world: World,
+    pub(crate) drifts: Profiles,
+}
+
+impl WindowDrifts {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            world: World::new(width, height),
+            drifts: Profiles::new(),
+        }
+    }
+
+    pub fn sync(&mut self, windows: &[Window]) {
+        self.world.sync(windows.iter().copied());
+        self.drifts.sync(&self.world);
+    }
+
+    pub fn emit(&self, out: &mut Vec<Sprite>) {
+        self.drifts.emit(&self.world, out);
+    }
+
+    pub fn settle(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {
+        self.drifts.settle(&self.world, from, to)
+    }
+}
