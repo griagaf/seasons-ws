@@ -1,5 +1,5 @@
 use crate::pixels::Pixels;
-use crate::{Effect, Sprite, World, window_drifts::Profiles};
+use crate::{Effect, Sprite, World, window_drifts::WindowSnow};
 
 mod gust;
 #[cfg(test)]
@@ -40,7 +40,7 @@ pub struct Snow {
     height: f32,
     wind_time: f32,
     seed: u32,
-    profiles: Profiles,
+    profiles: WindowSnow,
 }
 
 impl Snow {
@@ -68,7 +68,7 @@ impl Snow {
             height,
             wind_time: 0.0,
             seed,
-            profiles: Profiles::new(),
+            profiles: WindowSnow::new(),
         }
     }
 

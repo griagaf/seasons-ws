@@ -1,19 +1,19 @@
 //! Test fixture for depositing deterministic snow without advancing time.
 
-use super::Profiles;
+use super::WindowSnow;
 use crate::{Sprite, Window, World};
 use std::time::Duration;
 
 pub(crate) struct WindowDrifts {
     pub(crate) world: World,
-    pub(crate) drifts: Profiles,
+    pub(crate) drifts: WindowSnow,
 }
 
 impl WindowDrifts {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             world: World::new(width, height),
-            drifts: Profiles::new(),
+            drifts: WindowSnow::new(),
         }
     }
 

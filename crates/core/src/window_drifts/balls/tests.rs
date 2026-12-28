@@ -15,10 +15,10 @@ fn window(id: usize, top: i32) -> Window {
     }
 }
 
-fn loaded() -> (World, Profiles) {
+fn loaded() -> (World, WindowSnow) {
     let mut world = World::new(200, 400);
     world.sync_at([window(1, 50)], Duration::ZERO);
-    let mut scene = Profiles::new();
+    let mut scene = WindowSnow::new();
     scene.sync(&world);
     for x in (10..130).step_by(6) {
         for _ in 0..8 {
