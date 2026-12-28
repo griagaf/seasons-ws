@@ -68,9 +68,7 @@ impl<'a> Screen<'a> {
 pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
     let mut screens: Vec<_> = overlays.iter().map(Screen::new).collect();
     let mut tracker = WindowTracker::new(overlays)?;
-    let mut cursor = Cursor::default();
-    let mut velocity = [0.0; 2];
-    let mut gesture = gesture::Gesture::default();
+    let mut pointer = Pointer::default();
     let start = Instant::now();
     let mut last_frame = start;
     let mut next_frame = last_frame;
@@ -91,38 +89,15 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
             }
         }
         let dt = now.duration_since(last_frame).as_secs_f32();
-        let position = seasons_platform::cursor_position();
-        let path = cursor.sample(position, dt);
-        let was_rolling = matches!(gesture, gesture::Gesture::Rolling(_));
-        let key = seasons_platform::mold_key();
-        if was_rolling
-            && key == seasons_platform::MoldKey::Released
-            && position.is_some()
-            && dt <= 0.1
-        {
-            for screen in &mut screens {
-                screen.effects.toss(gesture::impulse(path, dt, velocity));
-            }
-        }
-        let point = gesture.sample(key, position, dt);
-        for (index, screen) in screens.iter_mut().enumerate() {
-            let local = gesture.local(point, index, screen.overlay.origin());
-            let active = screen.effects.mold(local);
-            gesture.contact(index, active);
-        }
-        let rolling = matches!(gesture, gesture::Gesture::Rolling(_));
-        velocity = if rolling && was_rolling {
-            gesture::impulse(path, dt, [0.; 2])
-        } else {
-            [0.; 2]
-        };
-        let wind = path.filter(|_| !was_rolling && !rolling);
+        let input = pointer.sample(&mut screens, dt);
         let frame = screens
             .iter_mut()
             .enumerate()
             .try_for_each(|(index, screen)| {
-                let mark = gesture.local(point.filter(|_| rolling), index, screen.overlay.origin());
-                screen.draw(dt, wind, mark)
+                let mark = pointer
+                    .gesture
+                    .local(input.marker, index, screen.overlay.origin());
+                screen.draw(dt, input.wind, mark)
             });
         last_frame = now;
         next_frame = match frame {
@@ -130,5 +105,55 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
             Err(error) if is_device_lost(&error) => Instant::now() + DEVICE_RETRY,
             Err(error) => return Err(error.into()),
         };
+    }
+}
+
+#[derive(Default)]
+struct Pointer {
+    cursor: Cursor,
+    velocity: [f32; 2],
+    gesture: gesture::Gesture,
+}
+
+struct FrameInput {
+    wind: Option<CursorPath>,
+    marker: Option<[i32; 2]>,
+}
+
+impl Pointer {
+    fn sample(&mut self, screens: &mut [Screen<'_>], dt: f32) -> FrameInput {
+        let position = seasons_platform::cursor_position();
+        let path = self.cursor.sample(position, dt);
+        let was_rolling = matches!(self.gesture, gesture::Gesture::Rolling(_));
+        let key = seasons_platform::mold_key();
+        if was_rolling
+            && key == seasons_platform::MoldKey::Released
+            && position.is_some()
+            && dt <= 0.1
+        {
+            for screen in screens.iter_mut() {
+                screen
+                    .effects
+                    .toss(gesture::impulse(path, dt, self.velocity));
+            }
+        }
+        let point = self.gesture.sample(key, position, dt);
+        for (index, screen) in screens.iter_mut().enumerate() {
+            let local = self.gesture.local(point, index, screen.overlay.origin());
+            let active = screen.effects.mold(local);
+            self.gesture.contact(index, active);
+        }
+        let rolling = matches!(self.gesture, gesture::Gesture::Rolling(_));
+        self.velocity = if rolling && was_rolling {
+            gesture::impulse(path, dt, [0.; 2])
+        } else {
+            [0.; 2]
+        };
+        let wind = path.filter(|_| !was_rolling && !rolling);
+
+        FrameInput {
+            wind,
+            marker: point.filter(|_| rolling),
+        }
     }
 }
