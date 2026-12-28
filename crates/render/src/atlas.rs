@@ -90,7 +90,7 @@ pub fn sampler(device: &ID3D11Device) -> Result<ID3D11SamplerState> {
 #[cfg(test)]
 #[test]
 fn dense_snow_has_a_continuous_round_outline_with_a_small_variation() {
-    let mask = texels(Region::Snowball);
+    let mask = texels(Region::SNOWBALL);
     let p = |v: usize| texel_center(v) * Region::DISTANCE_SCALE;
     let mut min_radius = 1.0_f32;
     let mut max_radius = 0.0_f32;

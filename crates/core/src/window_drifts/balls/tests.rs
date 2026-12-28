@@ -44,7 +44,7 @@ fn rolling_emits_one_dense_body_with_its_rotation() {
     let sprites = scene.emit_balls(&world, sprites);
     let sprites = sprites.into_vec();
     assert_eq!(sprites.len(), 1);
-    assert_eq!(sprites[0].region(), Region::Snowball);
+    assert_eq!(sprites[0].region(), Region::SNOWBALL);
     assert_eq!(sprites[0].opacity, 1.0);
     assert!(sprites[0].rotation() > 0.0);
 }

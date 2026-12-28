@@ -226,7 +226,7 @@ impl WindowSnow {
             x: point[0],
 
             tint: BALL_TINT,
-            ..Sprite::new(Region::Snowball, point, [0.0; 2])
+            ..Sprite::new(Region::SNOWBALL, point, [0.0; 2])
         };
         self.balls.push(Ball {
             previous: point,

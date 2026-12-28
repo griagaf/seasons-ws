@@ -63,7 +63,7 @@ impl Gesture {
 pub(super) fn marker([x, y]: [f32; 2]) -> [Sprite; 2] {
     let y = if y > 24.0 { y - 18.0 } else { y + 18.0 };
     [(6.0, [18, 83, 164]), (3.5, [175, 248, 255])]
-        .map(|(radius, tint)| Sprite::new(Region::Light, [x, y], [radius; 2]).painted(tint, 1.0))
+        .map(|(radius, tint)| Sprite::new(Region::LIGHT, [x, y], [radius; 2]).painted(tint, 1.0))
 }
 
 #[cfg(test)]

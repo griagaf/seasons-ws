@@ -25,7 +25,7 @@ impl Effect for Dots {
         for edge in world.edges() {
             if let Some((_, x, _)) = edge.crossing([self.phase, 0.0], [self.phase, 50.0]) {
                 self.output.push(Sprite::new(
-                    Region::Leaf,
+                    Region::LEAF,
                     [
                         x,
                         f32::from(i16::try_from(edge.window().bounds().top()).expect("test edge")),
@@ -162,7 +162,7 @@ fn the_scene_only_instantiates_the_requested_layers() {
     dots.sync_at([window(7, 0, 90, 15)], Duration::ZERO);
     dots.frame(0.1, None);
     assert_eq!(dots.sprites().len(), 1);
-    assert_eq!(dots.sprites()[0].region(), Region::Leaf);
+    assert_eq!(dots.sprites()[0].region(), Region::LEAF);
 }
 
 #[test]

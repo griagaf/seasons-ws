@@ -1,40 +1,44 @@
 //! Coverage functions declared by the simulation rather than the graphics backend.
 
+/// Stable seven-bit slot and one shading flag, packed into the existing material byte.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[repr(u8)]
-/// Mask layer selected by a textured primitive.
-pub enum Region {
-    #[default]
-    /// Soft circular mask.
-    Flake,
-    /// Tapered droplet silhouette.
-    Drop,
-    /// Pointed leaf silhouette.
-    Leaf,
-    /// Soft radial point of light.
-    Light,
-    /// Signed distance to a rounded irregular edge.
-    Snowball,
-}
-
+pub struct Region(u8);
 impl Region {
-    /// Returns the array slot and a high bit for padded distance-field shading.
+    /// Constructs a mask identifier, reserving the high bit for distance shading.
+    #[must_use]
+    pub const fn new(slot: u8, shaded: bool) -> Option<Self> {
+        if slot >= 128 {
+            return None;
+        }
+        Some(Self(if shaded { slot | 128 } else { slot }))
+    }
+    /// Physical layer in the R8 array.
+    #[must_use]
+    pub const fn slot(self) -> u8 {
+        self.0 & 127
+    }
+    /// Material byte for upload, including the distance flag.
     #[must_use]
     pub const fn packed(self) -> u8 {
-        if matches!(self, Self::Snowball) {
-            self as u8 | 128
-        } else {
-            self as u8
-        }
+        self.0
     }
-
+    /// Soft disk used for small airborne points.
+    pub const FLAKE: Self = Self(0);
+    /// Tapered droplet silhouette.
+    pub const DROP: Self = Self(1);
+    /// Pointed leaf silhouette.
+    pub const LEAF: Self = Self(2);
+    /// Soft radial point of light.
+    pub const LIGHT: Self = Self(3);
+    /// Irregular rounded distance field.
+    pub const SNOWBALL: Self = Self(128 | 4);
     /// Default mask bank, in upload order.
     pub const BUILTINS: [Self; 5] = [
-        Self::Flake,
-        Self::Drop,
-        Self::Leaf,
-        Self::Light,
-        Self::Snowball,
+        Self::FLAKE,
+        Self::DROP,
+        Self::LEAF,
+        Self::LIGHT,
+        Self::SNOWBALL,
     ];
 }
 
@@ -53,17 +57,18 @@ impl Region {
     #[must_use]
     pub fn sample(self, [x, y]: [f32; 2]) -> u8 {
         let (distance, softness) = match self {
-            Region::Flake => (x.hypot(y), 0.75),
-            Region::Drop => (x.hypot(y) - y * 0.22 + 0.24, 0.18),
-            Region::Leaf => (x.abs() + y * y, 0.16),
-            Region::Light => (x.hypot(y), 0.28),
-            Region::Snowball => {
+            Region::FLAKE => (x.hypot(y), 0.75),
+            Region::DROP => (x.hypot(y) - y * 0.22 + 0.24, 0.18),
+            Region::LEAF => (x.abs() + y * y, 0.16),
+            Region::LIGHT => (x.hypot(y), 0.28),
+            Region::SNOWBALL => {
                 let a = y.atan2(x);
                 let curve = 0.016 * (3.0 * a + 0.4).sin() + 0.009 * (5.0 * a - 0.7).cos();
                 // Store signed distance with the boundary at 0.5 for screen-space smoothing.
                 let distance = 0.96 + curve - Self::DISTANCE_SCALE * x.hypot(y);
                 return unorm(0.5 + 2.0 * distance);
             }
+            _ => return 0,
         };
         let falloff = ((0.95 - distance) / softness).clamp(0.0, 1.0);
         let alpha = falloff * falloff * (3.0 - 2.0 * falloff);
