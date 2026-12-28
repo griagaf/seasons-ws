@@ -86,7 +86,7 @@ impl World {
         self.windows.extend(snapshot);
         let windows = &self.windows;
         motion::sync(&mut self.tracks, windows, time);
-        let size = self.size.map(|v| v.min(i32::MAX as u32) as i32);
+        let size = self.size.map(crate::pixels::extent);
         let mut used = 0;
         for (index, window) in windows.iter().enumerate() {
             let support = window.support();

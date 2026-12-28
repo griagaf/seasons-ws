@@ -6,6 +6,7 @@ mod cursor;
 mod drift;
 mod effect;
 mod motion;
+mod pixels;
 mod snow;
 mod sprite;
 mod window;
