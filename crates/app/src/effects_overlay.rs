@@ -6,7 +6,7 @@ use seasons_render::{RenderError, Renderer, is_device_lost};
 
 use crate::recovery;
 
-mod gesture;
+use seasons_core::gesture::{self, MoldKey};
 
 const FRAME_INTERVAL: Duration = Duration::from_nanos(16_666_667);
 const DEVICE_RETRY: Duration = Duration::from_millis(250);
@@ -151,12 +151,12 @@ impl ScreenGroup<'_> {
         let position = seasons_platform::cursor_position();
         let path = self.pointer.cursor.sample(position, dt);
         let was_rolling = matches!(self.pointer.gesture, gesture::Gesture::Rolling(_));
-        let key = seasons_platform::mold_key();
-        if was_rolling
-            && key == seasons_platform::MoldKey::Released
-            && position.is_some()
-            && dt <= 0.1
-        {
+        let key = match seasons_platform::mold_key() {
+            seasons_platform::MoldKey::Released => MoldKey::Released,
+            seasons_platform::MoldKey::Held => MoldKey::Held,
+            seasons_platform::MoldKey::Cancelled => MoldKey::Cancelled,
+        };
+        if was_rolling && key == MoldKey::Released && position.is_some() && dt <= 0.1 {
             for screen in &mut self.screens {
                 screen
                     .effects
