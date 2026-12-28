@@ -163,3 +163,15 @@ fn the_scene_only_instantiates_the_requested_layers() {
     assert_eq!(dots.sprites().len(), 1);
     assert_eq!(dots.sprites()[0].region(), Region::Leaf);
 }
+
+#[test]
+fn invalid_intervals_discard_input_and_leave_the_snapshot_unchanged() {
+    use seasons_core::{CursorPath, FrameInput};
+    let path = CursorPath::new([1.0, 2.0], [3.0, 4.0]);
+    for step in [0.0, -0.02, f32::INFINITY, f32::NAN] {
+        assert_eq!(FrameInput::new(step, path), FrameInput::default());
+    }
+    let input = FrameInput::new(0.01, path);
+    assert_eq!(input.cursor(), path);
+    assert_eq!(input.seconds().to_bits(), 0.01_f32.to_bits());
+}

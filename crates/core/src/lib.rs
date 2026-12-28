@@ -17,7 +17,7 @@ pub use world::{Edge, World};
 
 pub use cursor::{Cursor, CursorPath};
 use drift::SnowProfile;
-pub use effect::{Effect, Effects, Interactive};
+pub use effect::{Effect, Effects, FrameInput, Interactive};
 pub use motion::Motion;
 pub use snow::Snow;
 use sprite::SpriteBuffer;

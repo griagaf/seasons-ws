@@ -2,6 +2,35 @@ use std::time::Duration;
 
 use crate::{CursorPath, Sprite, Window, World};
 
+/// Immutable input shared by all layers for one local simulation step.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FrameInput {
+    seconds: f32,
+    cursor: Option<CursorPath>,
+}
+
+impl FrameInput {
+    /// Constructs input from elapsed seconds and a monitor-local physical pixel segment.
+    /// Nonpositive or nonfinite intervals pause the simulation and discard the segment.
+    #[must_use]
+    pub fn new(seconds: f32, cursor: Option<CursorPath>) -> Self {
+        if seconds.is_finite() && seconds > 0.0 {
+            Self { seconds, cursor }
+        } else {
+            Self::default()
+        }
+    }
+    /// Elapsed seconds, zero for an interrupted frame.
+    #[must_use]
+    pub fn seconds(self) -> f32 {
+        self.seconds
+    }
+    /// Motion since the last frame in local physical pixels.
+    #[must_use]
+    pub fn cursor(self) -> Option<CursorPath> {
+        self.cursor
+    }
+}
 /// Simulation layer that owns its evolving state and ordered geometry.
 pub trait Effect {
     /// Receives one immutable snapshot when the visible desktop changes.
