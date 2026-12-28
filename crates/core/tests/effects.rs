@@ -176,3 +176,15 @@ fn invalid_intervals_discard_input_and_leave_the_snapshot_unchanged() {
     assert_eq!(input.cursor(), path);
     assert_eq!(input.seconds().to_bits(), 0.01_f32.to_bits());
 }
+
+#[test]
+fn metadata_distinguishes_empty_controls_from_absent_layers() {
+    let mut fx = seasons_core::default_scene(100, 100);
+    fx.add(Dots::default());
+    let snow = fx.params(0).expect("snow layer");
+    assert_eq!(snow[0].key(), "count");
+    assert_eq!(snow[0].initial(), 1000);
+    assert_eq!(snow[0].normalize(1076), 1100);
+    assert_eq!(fx.params(1), Some([].as_slice()));
+    assert_eq!(fx.params(2), None);
+}
