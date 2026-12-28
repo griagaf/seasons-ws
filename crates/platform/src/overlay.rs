@@ -28,6 +28,8 @@ mod hotkeys;
 mod instance;
 pub use instance::Instance;
 mod menu;
+pub(crate) use menu::startup;
+pub use menu::startup_request;
 mod messages;
 mod monitors;
 mod pause;

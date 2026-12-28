@@ -16,6 +16,12 @@ const NAME: windows::core::PCWSTR = w!("Seasons");
 /// # Errors
 /// Returns path, command length or registry errors.
 pub fn set_autostart(enabled: bool) -> io::Result<()> {
+    update(enabled)?;
+    crate::overlay::startup(enabled);
+    Ok(())
+}
+
+fn update(enabled: bool) -> io::Result<()> {
     if !enabled {
         // SAFETY: Both strings are static. Only the named value is removed.
         let status = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, NAME) };
