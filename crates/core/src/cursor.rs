@@ -1,4 +1,5 @@
 use crate::motion::MAX_GAP;
+use crate::pixels::Pixels;
 
 /// One frame of motion in local physical pixels, paired with the frame's dt.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -20,8 +21,8 @@ impl Cursor {
             return None;
         }
         Some(CursorPath {
-            from: from.map(|v| v as f32),
-            to: to.map(|v| v as f32),
+            from: from.map(Pixels::px),
+            to: to.map(Pixels::px),
         })
     }
 }
@@ -46,7 +47,7 @@ impl CursorPath {
     }
 
     pub fn relative_to(self, [left, top]: [i32; 2]) -> Self {
-        let local = |[x, y]: [f32; 2]| [x - left as f32, y - top as f32];
+        let local = |[x, y]: [f32; 2]| [x - left.px(), y - top.px()];
         Self {
             from: local(self.from),
             to: local(self.to),

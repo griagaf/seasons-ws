@@ -1,3 +1,4 @@
+use crate::pixels::Pixels;
 use std::{ops::Range, time::Duration};
 
 use crate::{CursorPath, Motion, Window, motion};
@@ -24,7 +25,7 @@ impl Edge {
 
     /// Returns the fraction, contact X and exposed span for a downward crossing.
     pub fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32, Range<i32>)> {
-        let (fraction, x) = crossing(self.window.bounds.top as f32, from, to)?;
+        let (fraction, x) = crossing(self.window.bounds.top.px(), from, to)?;
         Some((fraction, x, self.segment_at(x)?))
     }
 

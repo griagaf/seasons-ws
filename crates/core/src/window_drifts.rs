@@ -1,3 +1,4 @@
+use crate::pixels::Pixels;
 use std::ops::Range;
 
 use crate::{Drift, Edge, Sprite, World};
@@ -238,7 +239,7 @@ impl Profiles {
             return;
         }
         self.fall(world, dt.min(0.05));
-        let bottom = world.size()[1] as f32;
+        let bottom = world.size()[1].px();
         self.spills.retain_mut(|spill| {
             let from = [spill.sprite.x, spill.sprite.y];
             if !spill.advance(dt) {

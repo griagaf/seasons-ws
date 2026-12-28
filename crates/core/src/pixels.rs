@@ -26,6 +26,26 @@ pub(crate) fn cell_offset(index: usize) -> u32 {
     u32::try_from(index).unwrap_or(u32::MAX)
 }
 
+/// Physical screen coordinates remain exact throughout the range of a 24-bit mantissa.
+pub(crate) trait Pixels {
+    /// Converts the coordinate or extent to the renderer's pixel scale.
+    fn px(self) -> f32;
+}
+
+impl Pixels for i32 {
+    #[allow(clippy::cast_precision_loss)]
+    fn px(self) -> f32 {
+        self as f32
+    }
+}
+
+impl Pixels for u32 {
+    #[allow(clippy::cast_precision_loss)]
+    fn px(self) -> f32 {
+        self as f32
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{cell_offset, clipped, column, extent, index};
