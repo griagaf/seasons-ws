@@ -1,5 +1,6 @@
 use super::*;
 use crate::Rect;
+use std::time::Duration;
 
 fn window(id: usize, top: i32) -> Window {
     Window {
@@ -16,7 +17,7 @@ fn window(id: usize, top: i32) -> Window {
 
 fn loaded() -> (World, Profiles) {
     let mut world = World::new(200, 400);
-    world.sync([window(1, 50)]);
+    world.sync_at([window(1, 50)], Duration::ZERO);
     let mut scene = Profiles::new();
     scene.sync(&world);
     for x in (10..130).step_by(6) {
@@ -69,19 +70,19 @@ fn moving_support_carries_the_ball_and_occlusion_releases_it() {
     let mut support = window(1, 80);
     support.bounds.left += 20;
     support.bounds.right += 20;
-    world.sync([support]);
+    world.sync_at([support], Duration::ZERO);
     scene.sync(&world);
     let sprite = scene.balls[0].sprite;
     assert_eq!(sprite.x, 45.);
     assert_eq!(sprite.y + sprite.radii[0], 80.);
     let mut cover = window(2, 60);
     cover.bounds.right = 60;
-    world.sync([cover, support]);
+    world.sync_at([cover, support], Duration::ZERO);
     scene.sync(&world);
     assert_eq!(scene.active, None);
     assert!(!scene.mold(&world, Some([45., 79.])));
     assert!(!scene.balls[0].visible(&world));
-    world.sync([support]);
+    world.sync_at([support], Duration::ZERO);
     scene.sync(&world);
     assert!(scene.balls[0].visible(&world));
     assert!(scene.mold(&world, Some([45., sprite.y])));
@@ -96,7 +97,7 @@ fn rolling_off_a_free_end_lands_on_the_first_exposed_lower_edge() {
     lower.bounds.right = 195;
     let mut far = window(3, 125);
     far.bounds.right = 195;
-    world.sync([far, lower, window(1, 50)]);
+    world.sync_at([far, lower, window(1, 50)], Duration::ZERO);
     scene.sync(&world);
     assert!(scene.mold(&world, Some([25., 49.])));
     assert!(!scene.mold(&world, Some([135., 49.])));
@@ -116,7 +117,7 @@ fn closing_the_support_cancels_the_roll_and_a_hard_impact_uses_remaining_slots()
     let (mut world, mut scene) = loaded();
     assert!(scene.mold(&world, Some([25., 49.])));
     assert!(scene.mold(&world, Some([85., 49.])));
-    world.sync([window(2, 200)]);
+    world.sync_at([window(2, 200)], Duration::ZERO);
     scene.sync(&world);
     assert_eq!(scene.active, None);
     assert!(scene.balls[0].support.is_none());
@@ -140,7 +141,7 @@ fn closing_the_support_cancels_the_roll_and_a_hard_impact_uses_remaining_slots()
 fn closing_the_support_does_not_transfer_an_active_gesture_to_new_snow() {
     let (mut world, mut scene) = loaded();
     assert!(scene.mold(&world, Some([25., 49.])));
-    world.sync([window(2, 55)]);
+    world.sync_at([window(2, 55)], Duration::ZERO);
     scene.sync(&world);
     for _ in 0..8 {
         scene.profiles[0].drift.deposit(25.);
@@ -188,7 +189,7 @@ fn fast_tracks_stop_before_a_cover_and_resize_can_remove_support() {
     let mut cover = window(2, 45);
     cover.bounds.left = 47;
     cover.bounds.right = 62;
-    world.sync([cover, window(1, 50)]);
+    world.sync_at([cover, window(1, 50)], Duration::ZERO);
     scene.sync(&world);
     let heights = scene.profiles[1].drift.heights().to_vec();
     assert!(scene.mold(&world, Some([25., 49.])));
@@ -197,7 +198,7 @@ fn fast_tracks_stop_before_a_cover_and_resize_can_remove_support() {
     assert_eq!(&scene.profiles[1].drift.heights()[6..], &heights[6..]);
     let mut smaller = window(1, 50);
     smaller.bounds.right = 30;
-    world.sync([smaller]);
+    world.sync_at([smaller], Duration::ZERO);
     scene.sync(&world);
     assert_eq!(scene.active, None);
     assert_eq!(scene.balls[0].support, None);

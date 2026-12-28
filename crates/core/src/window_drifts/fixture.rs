@@ -2,6 +2,7 @@
 
 use super::Profiles;
 use crate::{Sprite, Window, World};
+use std::time::Duration;
 
 pub(crate) struct WindowDrifts {
     pub(crate) world: World,
@@ -17,7 +18,7 @@ impl WindowDrifts {
     }
 
     pub fn sync(&mut self, windows: &[Window]) {
-        self.world.sync(windows.iter().copied());
+        self.world.sync_at(windows.iter().copied(), Duration::ZERO);
         self.drifts.sync(&self.world);
     }
 
