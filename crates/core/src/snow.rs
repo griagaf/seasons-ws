@@ -1,5 +1,5 @@
 use crate::pixels::Pixels;
-use crate::{Effect, Sprite, World, window_drifts::WindowSnow};
+use crate::{Effect, Interactive, Sprite, World, window_drifts::WindowSnow};
 
 mod gust;
 #[cfg(test)]
@@ -171,18 +171,23 @@ impl Snow {
     }
 }
 
+impl Interactive for Snow {
+    fn drag(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
+        self.profiles.mold(world, point)
+    }
+
+    fn release(&mut self, velocity: [f32; 2]) {
+        self.profiles.toss(velocity);
+    }
+}
 impl Effect for Snow {
     fn on_windows(&mut self, world: &World) {
         self.profiles.sync(world);
         self.rebuild(world);
     }
 
-    fn mold(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
-        self.profiles.mold(world, point)
-    }
-
-    fn toss(&mut self, velocity: [f32; 2]) {
-        self.profiles.toss(velocity);
+    fn interactive(&mut self) -> Option<&mut dyn Interactive> {
+        Some(self)
     }
 
     fn update(&mut self, dt: f32, world: &World) {

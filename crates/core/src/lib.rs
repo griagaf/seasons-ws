@@ -17,7 +17,7 @@ pub use world::{Edge, World};
 
 pub use cursor::{Cursor, CursorPath};
 use drift::SnowProfile;
-pub use effect::{Effect, Effects};
+pub use effect::{Effect, Effects, Interactive};
 pub use motion::Motion;
 pub use snow::Snow;
 use sprite::SpriteBuffer;
@@ -25,3 +25,17 @@ pub use sprite::{Region, Sprite};
 pub use window::{Rect, Window};
 #[cfg(test)]
 use window_drifts::fixture::WindowDrifts;
+
+/// Assembles the default scene for a monitor measured in physical pixels.
+///
+/// # Examples
+/// ```
+/// use seasons_core::default_scene;
+/// let mut scene=default_scene(640,480);
+/// scene.frame(1.0/60.0,None);
+/// assert!(!scene.sprites().is_empty());
+/// ```
+#[must_use]
+pub fn default_scene(width: u32, height: u32) -> Effects {
+    Effects::new(width, height, vec![Box::new(Snow::new(width, height))])
+}
