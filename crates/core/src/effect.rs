@@ -43,6 +43,12 @@ pub trait Effect {
         &[]
     }
 
+    /// Applies a value on this layer's declared grid for the next update.
+    /// Returns false for unsupported controls. Call through [`Effects::set_param`] to normalize.
+    fn apply(&mut self, _spec: crate::ParamSpec, _value: i32) -> bool {
+        false
+    }
+
     /// Receives one immutable snapshot when the visible desktop changes.
     fn on_windows(&mut self, _world: &World) {}
     /// Accesses the optional interaction capability of this layer.
@@ -91,6 +97,14 @@ impl Effects {
     #[must_use]
     pub fn params(&self, index: usize) -> Option<&'static [crate::ParamSpec]> {
         self.layers.get(index).map(|effect| effect.params())
+    }
+
+    /// Normalizes a setting and returns its applied value, or None for an unsupported control.
+    pub fn set_param(&mut self, index: usize, key: &str, value: i32) -> Option<i32> {
+        let layer = self.layers.get_mut(index)?;
+        let spec = layer.params().iter().find(|spec| spec.key() == key)?;
+        let value = spec.normalize(value);
+        layer.apply(*spec, value).then_some(value)
     }
 
     /// Enumerates static mask declarations once when building a presentation target.

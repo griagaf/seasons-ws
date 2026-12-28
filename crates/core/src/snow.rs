@@ -39,6 +39,7 @@ pub struct Snow {
     sprites: Vec<Sprite>,
     active: usize,
     pending: Vec<[f32; 2]>,
+    speed: f32,
     gust_left: f32,
     width: f32,
     height: f32,
@@ -77,6 +78,7 @@ impl Snow {
             sprites,
             active: PARTICLE_COUNT,
             pending: vec![[0.0; 2]; MAX_FLAKES],
+            speed: 1.0,
             gust_left: 0.0,
             width,
             height,
@@ -95,7 +97,7 @@ impl Snow {
 
         let gust = self.apply_stroke(input, world);
         let release = self.gust_release(dt, gust.is_some());
-        let dt = dt.min(MAX_STEP_SECONDS);
+        let dt = dt.min(MAX_STEP_SECONDS) * self.speed;
         let motion = FlakeMotion {
             gust,
             release,
@@ -198,6 +200,24 @@ impl Effect for Snow {
     }
     fn params(&self) -> &'static [crate::ParamSpec] {
         &parameters::CONTROLS
+    }
+
+    fn apply(&mut self, spec: crate::ParamSpec, value: i32) -> bool {
+        let Some(control) = parameters::CONTROLS.iter().find(|c| c.key() == spec.key()) else {
+            return false;
+        };
+        let value = control.normalize(value);
+        match control.key() {
+            "count" => {
+                self.active = value.cast_unsigned() as usize;
+                self.pending[self.active..].fill([0.0; 2]);
+            }
+            // The normalized speed is bounded to 0..=300 percent.
+            #[allow(clippy::cast_possible_truncation)]
+            "speed" => self.speed = f32::from(value.cast_unsigned() as u16) / 100.0,
+            _ => return false,
+        }
+        true
     }
 
     fn on_windows(&mut self, world: &World) {
