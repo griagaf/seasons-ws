@@ -162,11 +162,12 @@ impl WindowSnow {
                 self.profiles.swap(used, last);
             }
             let profile = &mut self.profiles[used];
-            profile.exposed.clone_from(&edge.exposed);
+            profile.exposed.clear();
+            profile.exposed.extend_from_slice(edge.spans());
             profile.drift.set_edge(window.support(), window.bounds.top);
             profile.drift.corner = window.corner;
             profile.drift.phase = (window.id % 997) as f32;
-            if !edge.exposed.is_empty()
+            if !edge.spans().is_empty()
                 && self.spills.len() < MAX_SPILLS
                 && let Some(motion) = world.motion(window.id)
                 && motion.acceleration[0].hypot(motion.acceleration[1]) > SHAKE_ACCELERATION
@@ -194,7 +195,7 @@ impl WindowSnow {
             if slots == 0 {
                 break;
             }
-            if edge.exposed.is_empty() {
+            if edge.spans().is_empty() {
                 continue;
             }
             let source = profile.id;
@@ -230,7 +231,7 @@ impl WindowSnow {
 
     pub fn emit(&self, world: &World, out: &mut Vec<Sprite>) {
         for (profile, edge) in self.profiles.iter().zip(world.edges()).rev() {
-            for segment in &edge.exposed {
+            for segment in edge.spans() {
                 profile.drift.emit_segment(segment.clone(), out);
             }
         }
@@ -264,7 +265,7 @@ impl WindowSnow {
             spill.sprite.y - spill.sprite.radii[1] < bottom
         });
         for (profile, edge) in self.profiles.iter_mut().zip(world.edges()) {
-            if !edge.exposed.is_empty() {
+            if !edge.spans().is_empty() {
                 profile.drift.smooth(dt);
             }
         }

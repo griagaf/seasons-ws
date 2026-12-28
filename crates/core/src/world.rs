@@ -5,7 +5,7 @@ use crate::{CursorPath, Motion, Window, motion};
 
 pub struct Edge {
     pub(crate) window: Window,
-    pub(crate) exposed: Vec<Range<i32>>,
+    exposed: crate::window::Spans,
     pub(crate) free: [bool; 2],
 }
 
@@ -16,7 +16,7 @@ impl Edge {
     }
     /// Visible half-open spans in overlay-local pixels.
     pub fn spans(&self) -> &[Range<i32>] {
-        &self.exposed
+        self.exposed.as_slice()
     }
     /// Whether the left and right ends can shed material.
     pub fn free_ends(&self) -> [bool; 2] {
@@ -30,7 +30,7 @@ impl Edge {
     }
 
     pub fn segment_at(&self, x: f32) -> Option<Range<i32>> {
-        segment_at(&self.exposed, x)
+        segment_at(self.exposed.as_slice(), x)
     }
 }
 
@@ -98,7 +98,7 @@ impl World {
             if self.edges.len() == used {
                 self.edges.push(Edge {
                     window: *window,
-                    exposed: Vec::new(),
+                    exposed: crate::window::Spans::default(),
                     free: [false; 2],
                 });
             }
@@ -112,7 +112,7 @@ impl World {
                             && (rect.left..=rect.right).contains(&end)
                     })
             });
-            window.exposed_top(size, &windows[..index], &mut edge.exposed);
+            edge.exposed.update(*window, size, &windows[..index]);
             used += 1;
         }
         self.edges.truncate(used);
