@@ -4,14 +4,7 @@ use seasons_core::{Effect, Snow, Sprite, World};
 fn emits_a_thousand_sprites_into_the_callers_buffer() {
     let snow = Snow::new(1920, 1080);
     let mut sprites = Vec::with_capacity(1001);
-    let marker = Sprite {
-        x: 0.0,
-        y: 0.0,
-        radii: [0.0; 2],
-        opacity: 0.0,
-        profile: None,
-        ..Sprite::default()
-    };
+    let marker = Sprite::default().painted([255; 3], 0.0);
     sprites.push(marker);
     let pointer = sprites.as_ptr();
     snow.emit(&mut sprites);
