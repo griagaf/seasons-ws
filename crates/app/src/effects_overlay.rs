@@ -56,7 +56,7 @@ impl<'a> Screen<'a> {
             || {
                 Renderer::new(
                     self.overlay,
-                    self.effects.sprites().len(),
+                    self.effects.frame_capacity(),
                     self.effects.textures(),
                 )
             },

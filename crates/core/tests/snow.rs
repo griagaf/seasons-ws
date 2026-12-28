@@ -112,3 +112,17 @@ fn live_controls_reuse_storage_and_pause_falling() {
     scene.frame(0.016, None);
     assert_ne!(scene.sprites()[0], first);
 }
+
+#[test]
+fn overlay_has_room_for_the_entire_control_range() {
+    let mut scene = seasons_core::default_scene(1920, 1080);
+    scene.frame(0.0, None);
+    assert_eq!(scene.frame_capacity(), 4002);
+    scene.overlay([Sprite::default(); 2]);
+    let storage = scene.sprites().as_ptr();
+    assert_eq!(scene.set_param(0, "count", 4000), Some(4000));
+    scene.frame(0.0, None);
+    scene.overlay([Sprite::default(); 2]);
+    assert_eq!(scene.sprites().len(), 4002);
+    assert_eq!(scene.sprites().as_ptr(), storage);
+}

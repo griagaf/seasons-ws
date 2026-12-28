@@ -175,6 +175,7 @@ impl Snow {
     fn rebuild(&mut self, world: &World) {
         self.output.clear();
         self.output = self.profiles.emit(world, std::mem::take(&mut self.output));
+        self.output.reserve(MAX_FLAKES);
         self.output.append(&self.sprites[..self.active]);
     }
 
@@ -234,6 +235,10 @@ impl Effect for Snow {
         self.advance(input, world);
         self.profiles.smooth(world, dt);
         self.rebuild(world);
+    }
+
+    fn headroom(&self) -> usize {
+        MAX_FLAKES - self.active
     }
 
     fn sprites(&self) -> &[Sprite] {

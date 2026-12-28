@@ -33,6 +33,11 @@ impl SpriteBuffer {
         self.0.clear();
     }
 
+    /// Keeps room for the maximum number of additional control-driven sprites.
+    pub fn reserve(&mut self, additional: usize) {
+        self.0.reserve(additional);
+    }
+
     /// Adds an already contiguous group without allocating an intermediate vector.
     pub fn append(&mut self, sprites: &[Sprite]) {
         self.0.extend_from_slice(sprites);
