@@ -55,39 +55,37 @@ impl Gust {
             <= BRUSH_RADIUS * BRUSH_RADIUS + TANGENCY_EPSILON_PX_SQUARED
     }
 
-    pub fn push(&self, flake: &Sprite, pending: &mut [f32; 2]) {
+    pub fn pushed(&self, flake: &Sprite, pending: [f32; 2]) -> [f32; 2] {
         let [dx, dy] = self.direction;
         let x = flake.x - self.start[0];
         let y = flake.y - self.start[1];
         let side = x * dy - y * dx;
         let square = REACH * REACH - side * side;
         if square <= 0.0 {
-            return;
+            return pending;
         }
         let along = x * dx + y * dy;
         let half = square.sqrt();
         let low = (-along).max(-half);
         let high = (self.length - along).min(half);
         if high <= low {
-            return;
+            return pending;
         }
         // Integrate 1 - distance² / reach² over the part inside the circle.
         let mean = square - (low * low + low * high + high * high) / 3.0;
         let push = (high - low) * mean / (REACH * REACH) * flake.radii[0] * PUSH_PER_RADIUS_PX;
-        pending[0] += dx * push;
-        pending[1] += dy * push;
+        [pending[0] + dx * push, pending[1] + dy * push]
     }
 }
 
-pub(super) fn drift(pending: &mut [f32; 2], release: f32) -> [f32; 2] {
-    if *pending == [0.0; 2] {
-        return [0.0; 2];
+pub(super) fn drift(pending: [f32; 2], release: f32) -> ([f32; 2], [f32; 2]) {
+    if pending == [0.0; 2] {
+        return (pending, pending);
     }
     let remaining = pending.map(|v| v * (1.0 - release));
     if remaining[0].abs().max(remaining[1].abs()) < RESIDUAL_PX {
-        return std::mem::take(pending);
+        return (pending, [0.0; 2]);
     }
     let step = pending.map(|v| v * release);
-    *pending = remaining;
-    step
+    (step, remaining)
 }

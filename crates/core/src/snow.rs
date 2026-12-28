@@ -39,7 +39,7 @@ pub struct Snow {
     width: f32,
     height: f32,
     wind_time: f32,
-    seed: u32,
+    seed: Samples,
     profiles: WindowSnow,
 }
 
@@ -47,15 +47,15 @@ impl Snow {
     pub fn new(width: u32, height: u32) -> Self {
         let width = width.max(1).px();
         let height = height.max(1).px();
-        let mut seed = 0x85e2_31d5;
+        let mut seed = Samples(0x85e2_31d5);
         let sprites = std::array::from_fn(|index| {
             let (radius, opacity, tint) = LAYERS[index % LAYERS.len()];
             Sprite {
-                x: unit_sample(&mut seed) * width,
-                y: unit_sample(&mut seed) * height,
-                radii: [radius * (RADIUS_MIN_RATIO + RADIUS_VARIATION * unit_sample(&mut seed)); 2],
+                x: seed.next() * width,
+                y: seed.next() * height,
+                radii: [radius * (RADIUS_MIN_RATIO + RADIUS_VARIATION * seed.next()); 2],
                 tint,
-                opacity: opacity * (OPACITY_MIN_RATIO + OPACITY_VARIATION * unit_sample(&mut seed)),
+                opacity: opacity * (OPACITY_MIN_RATIO + OPACITY_VARIATION * seed.next()),
                 profile: None,
                 ..Sprite::default()
             }
@@ -95,7 +95,7 @@ impl Snow {
                 && (y > self.height + radius_y || self.profiles.settle(world, from, to));
             if respawn {
                 self.pending[index] = [0.0; 2];
-                sprite.x = unit_sample(&mut self.seed) * self.width;
+                sprite.x = self.seed.next() * self.width;
                 sprite.y = -radius_y;
                 continue;
             }
@@ -180,9 +180,14 @@ impl Effect for Snow {
     }
 }
 
-fn unit_sample(seed: &mut u32) -> f32 {
-    *seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-    (*seed >> 8) as f32 / 16_777_216.0
+/// Deterministic sequence shared by initialization and respawning.
+struct Samples(u32);
+
+impl Samples {
+    fn next(&mut self) -> f32 {
+        self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (self.0 >> 8) as f32 / 16_777_216.0
+    }
 }
 
 fn wrapped(position: f32, extent: f32, radius: f32) -> f32 {
@@ -208,11 +213,11 @@ impl FlakeMotion {
         let dy = (FALL_PX_PER_SEC + FALL_PER_RADIUS_PER_SEC * radius_y) * self.dt;
 
         if let Some(gust) = &self.gust {
-            gust.push(&sprite, &mut pending);
+            pending = gust.pushed(&sprite, pending);
         }
-        let [gx, gy] = self
+        let ([gx, gy], pending) = self
             .release
-            .map_or([0.0; 2], |r| gust::drift(&mut pending, r));
+            .map_or(([0.0; 2], pending), |r| gust::drift(pending, r));
         let x = sprite.x + dx + gx;
         let y = sprite.y + dy + gy;
         ([x, y], pending)
