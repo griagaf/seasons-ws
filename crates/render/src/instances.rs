@@ -65,8 +65,8 @@ impl InstanceBuffer {
         let desc = D3D11_BUFFER_DESC {
             ByteWidth: bytes,
             Usage: D3D11_USAGE_DYNAMIC,
-            BindFlags: D3D11_BIND_VERTEX_BUFFER.0 as u32,
-            CPUAccessFlags: D3D11_CPU_ACCESS_WRITE.0 as u32,
+            BindFlags: D3D11_BIND_VERTEX_BUFFER.0.cast_unsigned(),
+            CPUAccessFlags: D3D11_CPU_ACCESS_WRITE.0.cast_unsigned(),
             ..Default::default()
         };
         let mut buffer = None;
@@ -93,7 +93,7 @@ impl InstanceBuffer {
 
     pub fn bind(&self, context: &ID3D11DeviceContext) {
         let buffer = Some(self.buffer.clone());
-        let stride = size_of::<Instance>() as u32;
+        let stride = u32::try_from(size_of::<Instance>()).unwrap_or_default();
         // SAFETY: Buffer belongs to context's device and the three arrays have one entry each.
         unsafe { context.IASetVertexBuffers(0, 1, Some(&buffer), Some(&stride), Some(&0)) };
     }
@@ -129,7 +129,7 @@ impl InstanceBuffer {
         }
         // SAFETY: This subresource is still mapped and no CPU access follows.
         unsafe { context.Unmap(&self.buffer, 0) };
-        Ok(sprites.len() as u32)
+        u32::try_from(sprites.len()).map_err(|_| Error::from_hresult(E_INVALIDARG))
     }
 }
 

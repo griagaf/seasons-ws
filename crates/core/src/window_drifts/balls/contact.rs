@@ -1,5 +1,6 @@
 use super::{Ball, Profiles};
 use crate::World;
+use crate::pixels::Pixels;
 
 impl Ball {
     fn center(&self) -> [f32; 2] {
@@ -94,14 +95,14 @@ impl Profiles {
     }
 
     fn drop_pile(&mut self, world: &World, [x, y]: [f32; 2], area: f32, radius: f32, first: usize) {
-        let bottom = world.size()[1] as f32;
+        let bottom = world.size()[1].px();
         if let Some((_, span, drift, edge)) = super::super::first_contact(
             &mut self.profiles,
             world,
             [[x, y - 0.5], [x, bottom]],
             &super::super::Landing { ignore: None },
         ) {
-            if edge.window.bounds.top as f32 - y > radius + 1.0
+            if edge.window.bounds.top.px() - y > radius + 1.0
                 && let Some(chunk) = self.spills.get_mut(first)
             {
                 chunk.landing = Some(super::super::Landing { ignore: None });

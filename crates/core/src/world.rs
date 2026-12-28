@@ -1,3 +1,4 @@
+use crate::pixels::Pixels;
 use std::{ops::Range, time::Duration};
 
 use crate::{CursorPath, Motion, Window, motion};
@@ -24,7 +25,7 @@ impl Edge {
 
     /// Returns the fraction, contact X and exposed span for a downward crossing.
     pub fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32, Range<i32>)> {
-        let (fraction, x) = crossing(self.window.bounds.top as f32, from, to)?;
+        let (fraction, x) = crossing(self.window.bounds.top.px(), from, to)?;
         Some((fraction, x, self.segment_at(x)?))
     }
 
@@ -86,7 +87,7 @@ impl World {
         self.windows.extend(snapshot);
         let windows = &self.windows;
         motion::sync(&mut self.tracks, windows, time);
-        let size = self.size.map(|v| v.min(i32::MAX as u32) as i32);
+        let size = self.size.map(crate::pixels::extent);
         let mut used = 0;
         for (index, window) in windows.iter().enumerate() {
             let support = window.support();

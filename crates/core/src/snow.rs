@@ -1,3 +1,4 @@
+use crate::pixels::Pixels;
 use crate::{Effect, Sprite, World, window_drifts::Profiles};
 
 mod gust;
@@ -44,8 +45,8 @@ pub struct Snow {
 
 impl Snow {
     pub fn new(width: u32, height: u32) -> Self {
-        let width = width.max(1) as f32;
-        let height = height.max(1) as f32;
+        let width = width.max(1).px();
+        let height = height.max(1).px();
         let mut seed = 0x85e2_31d5;
         let sprites = std::array::from_fn(|index| {
             let (radius, opacity, tint) = LAYERS[index % LAYERS.len()];

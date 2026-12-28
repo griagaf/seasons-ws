@@ -1,3 +1,4 @@
+use crate::pixels::Pixels;
 use std::f32::consts::PI;
 
 use super::{GRAVITY_PX_PER_SEC2, MAX_SPILLS, Profiles, Spill};
@@ -77,14 +78,14 @@ impl Profiles {
             let edge = ball.edge(world);
             ball.support = edge.map(|edge| edge.window);
             if let Some(window) = ball.support {
-                let left = |w: Window| w.bounds.left as f32;
+                let left = |w: Window| w.bounds.left.px();
                 ball.sprite.x += left(window) - left(previous);
                 ball.previous[0] = ball.sprite.x;
                 let radius = ball.sprite.radii[0];
-                ball.sprite.y = (window.bounds.top as f32 - radius).max(radius);
+                ball.sprite.y = (window.bounds.top.px() - radius).max(radius);
                 ball.previous[1] = ball.sprite.y;
                 let support = window.support();
-                if !(support.start as f32..support.end as f32).contains(&ball.sprite.x) {
+                if !(support.start.px()..support.end.px()).contains(&ball.sprite.x) {
                     ball.support = None;
                 }
             }
@@ -104,7 +105,7 @@ impl Profiles {
             return false;
         };
         let [width, height] = world.size();
-        if !(0.0..width as f32).contains(&x) || !(0.0..height as f32).contains(&y) {
+        if !(0.0..width.px()).contains(&x) || !(0.0..height.px()).contains(&y) {
             return false;
         }
         let Some(index) = active.or_else(|| self.start(world, [x, y])) else {
@@ -128,11 +129,11 @@ impl Profiles {
         let Some(profile) = self.profiles.iter_mut().find(|p| p.id == edge.window.id) else {
             return false;
         };
-        let next = x.max(span.start as f32).min(span.end as f32 - 0.5);
+        let next = x.max(span.start.px()).min(span.end.px() - 0.5);
         let path = [ball.sprite.x, next];
         let support = edge.window.support();
-        let left = x < span.start as f32 && span.start == support.start && edge.free[0];
-        let right = x >= span.end as f32 && span.end == support.end && edge.free[1];
+        let left = x < span.start.px() && span.start == support.start && edge.free[0];
+        let right = x >= span.end.px() && span.end == support.end && edge.free[1];
         ball.area += profile.drift.collect(span, path, MAX_AREA - ball.area);
         if ball.area == 0.0 {
             self.balls.pop();
@@ -142,7 +143,7 @@ impl Profiles {
         ball.sprite.rotation += (next - ball.sprite.x) / radius;
         ball.sprite.x = next;
         ball.sprite.radii = [radius; 2];
-        ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
+        ball.sprite.y = (edge.window.bounds.top.px() - radius).max(radius);
         if left || right {
             ball.support = None;
             ball.velocity = [
@@ -178,13 +179,13 @@ impl Profiles {
         let dx = x - ball.sprite.x;
         let feet = ball.sprite.y + radius;
         let target = world.edges().iter().find(|edge| {
-            let top = edge.window.bounds.top as f32;
+            let top = edge.window.bounds.top.px();
             feet <= top + 0.01 && y + radius >= top && y <= top && edge.segment_at(x).is_some()
         });
         if let Some(edge) = target {
             ball.support = Some(edge.window);
             ball.sprite.x = x;
-            ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
+            ball.sprite.y = (edge.window.bounds.top.px() - radius).max(radius);
             ball.velocity = [0.; 2];
             self.grip_y = y;
             return;

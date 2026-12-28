@@ -28,7 +28,7 @@ pub(super) fn corner_inset(window: HWND) -> i32 {
             window,
             DWMWA_WINDOW_CORNER_PREFERENCE,
             (&mut preference as *mut DWM_WINDOW_CORNER_PREFERENCE).cast(),
-            size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
+            u32::try_from(size_of::<DWM_WINDOW_CORNER_PREFERENCE>()).unwrap_or_default(),
         )
     };
     if result.is_err() {
@@ -37,7 +37,7 @@ pub(super) fn corner_inset(window: HWND) -> i32 {
     // SAFETY: Both queries read HWND metadata. Zero style on failure also means no caption.
     let (style, dpi) = unsafe {
         (
-            GetWindowLongW(window, GWL_STYLE) as u32,
+            GetWindowLongW(window, GWL_STYLE).cast_unsigned(),
             GetDpiForWindow(window),
         )
     };
@@ -48,7 +48,7 @@ pub(super) fn corner_inset(window: HWND) -> i32 {
         _ => return 0,
     };
     let dpi = if dpi == 0 { 96 } else { dpi };
-    ((radius * dpi + 48) / 96) as i32
+    i32::try_from((radius * dpi + 48) / 96).unwrap_or(i32::MAX)
 }
 
 fn is_click_through_overlay(style: u32) -> bool {
@@ -64,7 +64,7 @@ pub(super) fn visible_bounds(window: HWND) -> Option<RECT> {
             || window == GetShellWindow()
             || !IsWindowVisible(window).as_bool()
             || IsIconic(window).as_bool()
-            || is_click_through_overlay(GetWindowLongW(window, GWL_EXSTYLE) as u32)
+            || is_click_through_overlay(GetWindowLongW(window, GWL_EXSTYLE).cast_unsigned())
     } {
         return None;
     }
@@ -76,14 +76,14 @@ pub(super) fn visible_bounds(window: HWND) -> Option<RECT> {
             window,
             DWMWA_CLOAKED,
             (&mut cloaked as *mut u32).cast(),
-            size_of::<u32>() as u32,
+            u32::try_from(size_of::<u32>()).ok()?,
         )
         .ok()?;
         DwmGetWindowAttribute(
             window,
             DWMWA_EXTENDED_FRAME_BOUNDS,
             (&mut bounds as *mut RECT).cast(),
-            size_of::<RECT>() as u32,
+            u32::try_from(size_of::<RECT>()).ok()?,
         )
         .ok()?;
     }

@@ -49,10 +49,10 @@ impl Sprite {
     /// Atlas quad centered in overlay pixels with nonnegative horizontal and vertical radii.
     pub fn new(region: Region, [x, y]: [f32; 2], radii: [f32; 2]) -> Self {
         Self {
-            x,
-            y,
+            x: finite(x),
+            y: finite(y),
             region,
-            radii: radii.map(|v| v.max(0.0)),
+            radii: radii.map(|v| finite(v).max(0.0)),
             ..Self::default()
         }
     }
@@ -61,11 +61,7 @@ impl Sprite {
     pub fn painted(self, tint: [u8; 3], opacity: f32) -> Self {
         Self {
             tint,
-            opacity: if opacity.is_finite() {
-                opacity.clamp(0.0, 1.0)
-            } else {
-                0.0
-            },
+            opacity: finite(opacity).clamp(0.0, 1.0),
             ..self
         }
     }
@@ -80,15 +76,15 @@ impl Sprite {
     /// Returns a copy offset by a displacement in local physical pixels.
     pub fn translated(self, [dx, dy]: [f32; 2]) -> Self {
         Self {
-            x: self.x + dx,
-            y: self.y + dy,
+            x: finite(self.x + dx),
+            y: finite(self.y + dy),
             ..self
         }
     }
     /// Sets the endpoint heights in pixels and the direction toward the support.
     pub fn strip(self, profile: [f32; 2], inverted: bool) -> Self {
         Self {
-            profile: Some(profile),
+            profile: Some(profile.map(|v| finite(v).max(0.0))),
             inverted,
             ..self
         }
@@ -132,4 +128,22 @@ impl Sprite {
     pub fn radii(&self) -> [f32; 2] {
         self.radii
     }
+}
+
+fn finite(value: f32) -> f32 {
+    if value.is_finite() { value } else { 0.0 }
+}
+
+#[test]
+fn invalid_geometry_cannot_reach_the_vertex_buffer_through_the_public_api() {
+    let sprite = Sprite::new(
+        Region::default(),
+        [f32::NAN, f32::INFINITY],
+        [-2.0, f32::INFINITY],
+    )
+    .painted([0; 3], f32::NAN)
+    .translated([1.0, f32::NAN]);
+    assert_eq!([sprite.x(), sprite.y()], [1.0, 0.0]);
+    assert_eq!(sprite.radii(), [0.0; 2]);
+    assert_eq!(sprite.opacity(), 0.0);
 }
