@@ -168,7 +168,7 @@ pub fn with_overlays<E: From<OverlayError>>(
     let class = WindowClass::register()?;
     let host = instance::host(&class)?;
     let _tray = tray::Tray::new(host.0);
-    let _notifications = power::listen(host.0)?;
+    let _notifications = power::Notifications::new(host.0)?;
     let _exit = (cfg!(debug_assertions) || emergency_exit)
         .then(hotkeys::Hotkey::exit)
         .transpose()?;

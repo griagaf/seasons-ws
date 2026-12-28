@@ -1,4 +1,4 @@
-//! Display notifications on the persistent services window.
+//! Session and display notifications on the persistent services window.
 use super::OverlayError;
 use std::cell::Cell;
 use windows::Win32::{
@@ -6,42 +6,78 @@ use windows::Win32::{
     System::{
         Diagnostics::Debug::ReadProcessMemory,
         Power::{HPOWERNOTIFY, RegisterPowerSettingNotification},
+        RemoteDesktop::{
+            NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification,
+            WTSUnRegisterSessionNotification,
+        },
         SystemServices::GUID_SESSION_DISPLAY_STATUS,
         Threading::GetCurrentProcess,
     },
     UI::WindowsAndMessaging::{
         DEVICE_NOTIFY_WINDOW_HANDLE, PBT_POWERSETTINGCHANGE, WM_POWERBROADCAST,
+        WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
     },
 };
 
 thread_local! {
+    static LOCKED:Cell<bool>=const{Cell::new(false)};
     static OFF:Cell<bool>=const{Cell::new(false)};
 }
 
 pub(super) fn sleeping() -> bool {
-    OFF.get()
+    LOCKED.get() || OFF.get()
 }
 
-pub(super) fn listen(hwnd: HWND) -> Result<windows::core::Owned<HPOWERNOTIFY>, OverlayError> {
-    // SAFETY: The host window lives beyond both registrations on its owning thread.
-    let power = unsafe {
-        RegisterPowerSettingNotification(
-            HANDLE(hwnd.0),
-            &GUID_SESSION_DISPLAY_STATUS,
-            DEVICE_NOTIFY_WINDOW_HANDLE,
-        )
+pub(super) struct Notifications {
+    hwnd: HWND,
+    _power: windows::core::Owned<HPOWERNOTIFY>,
+}
+
+impl Notifications {
+    pub(super) fn new(hwnd: HWND) -> Result<Self, OverlayError> {
+        // SAFETY: The host window lives beyond both registrations on its owning thread.
+        let power = unsafe {
+            RegisterPowerSettingNotification(
+                HANDLE(hwnd.0),
+                &GUID_SESSION_DISPLAY_STATUS,
+                DEVICE_NOTIFY_WINDOW_HANDLE,
+            )
+        }
+        .map_err(|source| OverlayError {
+            operation: "RegisterPowerSettingNotification",
+            source,
+        })?;
+        // SAFETY: Each successful registration transfers one notification handle.
+        let power = unsafe { windows::core::Owned::new(power) };
+        // SAFETY: The hidden window receives changes for this session only.
+        unsafe { WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) }.map_err(
+            |source| OverlayError {
+                operation: "WTSRegisterSessionNotification",
+                source,
+            },
+        )?;
+        Ok(Self {
+            hwnd,
+            _power: power,
+        })
     }
-    .map_err(|source| OverlayError {
-        operation: "RegisterPowerSettingNotification",
-        source,
-    })?;
-    // SAFETY: Each successful registration transfers one notification handle.
-    Ok(unsafe { windows::core::Owned::new(power) })
+}
+
+impl Drop for Notifications {
+    fn drop(&mut self) {
+        // SAFETY: The registration belongs to this live host on the current thread.
+        unsafe {
+            let _ = WTSUnRegisterSessionNotification(self.hwnd);
+        }
+    }
 }
 
 pub(super) fn notify(message: u32, code: WPARAM, data: LPARAM) {
-    if message == WM_POWERBROADCAST && code.0 == PBT_POWERSETTINGCHANGE as usize {
-        display(data);
+    match (message, u32::try_from(code.0)) {
+        (WM_WTSSESSION_CHANGE, Ok(WTS_SESSION_LOCK)) => LOCKED.set(true),
+        (WM_WTSSESSION_CHANGE, Ok(WTS_SESSION_UNLOCK)) => LOCKED.set(false),
+        (WM_POWERBROADCAST, Ok(PBT_POWERSETTINGCHANGE)) => display(data),
+        _ => {}
     }
 }
 
@@ -52,7 +88,7 @@ fn display(data: LPARAM) {
     let copied = unsafe {
         ReadProcessMemory(
             GetCurrentProcess(),
-            data.0 as *const _,
+            std::ptr::with_exposed_provenance(data.0.cast_unsigned()),
             (&raw mut packet).cast(),
             size_of_val(&packet),
             None,
@@ -70,4 +106,25 @@ struct Display {
     id: windows::core::GUID,
     length: u32,
     value: u32,
+}
+
+#[test]
+fn unlock_does_not_override_dark_display() {
+    let mut packet = Display {
+        id: GUID_SESSION_DISPLAY_STATUS,
+        length: 4,
+        value: 0,
+    };
+    let address = LPARAM((&raw const packet).expose_provenance().cast_signed());
+    let session = |key: u32| notify(WM_WTSSESSION_CHANGE, WPARAM(key as usize), LPARAM(0));
+    session(WTS_SESSION_LOCK);
+    display(address);
+    session(WTS_SESSION_UNLOCK);
+    assert!(sleeping());
+    display(LPARAM(0));
+    assert!(sleeping());
+    packet.value = 1;
+    let address = LPARAM((&raw const packet).expose_provenance().cast_signed());
+    display(address);
+    assert!(!sleeping());
 }
