@@ -5,6 +5,7 @@ use seasons_platform::{Overlay, SessionEnd, WindowBounds, WindowTracker};
 use seasons_render::{RenderError, Renderer, is_device_lost};
 
 use crate::recovery;
+use seasons_settings::Settings;
 
 use seasons_core::gesture::{self, MoldKey, Pointer, PointerFrame};
 
@@ -83,16 +84,15 @@ pub fn run(
     overlays: &[Overlay<'_>],
     preferences: &mut crate::preferences::Preferences,
 ) -> Result<SessionEnd, RunError> {
-    let mut group = ScreenGroup {
-        screens: overlays
-            .iter()
-            .zip(seasons_core::desktop_scenes(
-                overlays.iter().map(Overlay::size),
-            ))
-            .map(|(overlay, effects)| Screen::new(overlay, effects))
-            .collect(),
-        pointer: Pointer::default(),
-    };
+    let mut group = ScreenGroup::new(overlays, &preferences.values);
+    if group.screens.is_empty() {
+        loop {
+            preferences.poll(Instant::now());
+            if let Some(end) = seasons_platform::wait(Duration::from_millis(500))? {
+                return Ok(end);
+            }
+        }
+    }
     let mut tracker = WindowTracker::new(overlays)?;
 
     let start = Instant::now();
@@ -146,6 +146,44 @@ struct ScreenGroup<'a> {
     screens: Vec<Screen<'a>>,
     pointer: Pointer,
 }
+fn selected(settings: &Settings, index: usize) -> bool {
+    settings.enabled
+        && (settings.screens.is_empty()
+            || u32::try_from(index + 1).is_ok_and(|number| settings.screens.contains(&number)))
+}
+
+impl<'a> ScreenGroup<'a> {
+    fn new(overlays: &'a [Overlay<'a>], settings: &Settings) -> Self {
+        let active: Vec<_> = overlays
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| selected(settings, *index))
+            .map(|(_, overlay)| overlay)
+            .collect();
+        let scenes = seasons_core::desktop_scenes(active.iter().map(|overlay| overlay.size()));
+        let screens = active
+            .into_iter()
+            .zip(scenes)
+            .map(|(overlay, effects)| Screen::new(overlay, configure(effects, settings)))
+            .collect();
+        Self {
+            screens,
+            pointer: Pointer::default(),
+        }
+    }
+}
+
+fn configure(mut effects: Effects, settings: &Settings) -> Effects {
+    if let Some(values) = settings.parameters.get(&settings.effect) {
+        for (key, &value) in values {
+            if let Ok(value) = i32::try_from(value) {
+                effects.set_param(0, key, value);
+            }
+        }
+    }
+    effects
+}
+
 impl ScreenGroup<'_> {
     fn sample(&mut self, dt: f32) -> FrameInput {
         let position = seasons_platform::cursor_position();
@@ -165,4 +203,19 @@ impl ScreenGroup<'_> {
         let wind = self.pointer.finish(&marker);
         FrameInput { wind, marker }
     }
+}
+
+#[test]
+fn desktop_uses_only_selected_screens_and_configured_controls()
+-> Result<(), seasons_settings::Error> {
+    let mut settings = Settings::parse("version=1\nscreens=[2]\n[parameters.snow]\ncount=149")?;
+    settings.normalize();
+    assert!(!selected(&settings, 0));
+    assert!(selected(&settings, 1));
+    let mut scene = configure(seasons_core::default_scene(800, 600), &settings);
+    scene.frame(0., None);
+    assert_eq!(scene.sprites().len(), 150);
+    settings.enabled = false;
+    assert!(!selected(&settings, 1));
+    Ok(())
 }
