@@ -16,12 +16,27 @@ mod tests;
 /// Window bounds in physical pixels on the virtual desktop.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WindowBounds {
-    pub id: usize,
-    pub corner: i32,
-    pub left: i32,
-    pub top: i32,
-    pub right: i32,
-    pub bottom: i32,
+    pub(crate) id: usize,
+    pub(crate) corner: i32,
+    pub(crate) left: i32,
+    pub(crate) top: i32,
+    pub(crate) right: i32,
+    pub(crate) bottom: i32,
+}
+
+impl WindowBounds {
+    /// Opaque identifier stable across snapshots of a live window.
+    pub fn id(self) -> usize {
+        self.id
+    }
+    /// Physical inset at either end of the upper edge in pixels.
+    pub fn corner(self) -> i32 {
+        self.corner
+    }
+    /// Half-open rectangle in physical pixels, ordered left, top, right, bottom.
+    pub fn rect(self) -> [i32; 4] {
+        [self.left, self.top, self.right, self.bottom]
+    }
 }
 
 #[derive(Default)]
