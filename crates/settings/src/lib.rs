@@ -56,6 +56,7 @@ impl Default for Settings {
     }
 }
 
+mod storage;
 mod validation;
 
 const VERSION: i64 = 1;
@@ -63,6 +64,12 @@ const VERSION: i64 = 1;
 /// Failure to decode a versioned preferences file.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// Settings could not be read, backed up or replaced.
+    #[error("settings I/O: {0}")]
+    Io(#[from] std::io::Error),
+    /// Settings exceeded the file size budget.
+    #[error("settings exceed 256 KiB")]
+    TooLarge,
     /// Malformed document or incompatible field type.
     #[error("invalid settings TOML")]
     Invalid,
