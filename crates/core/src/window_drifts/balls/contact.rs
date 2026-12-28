@@ -140,7 +140,8 @@ impl WindowSnow {
         let mut ball = self.balls.swap_remove(index);
         ball.sprite.x = x;
         ball.sprite.y = y;
-        ball.break_apart(&mut self.spills);
+        let room = super::MAX_SPILLS - self.spills.len();
+        self.spills.extend(ball.fragments(room));
         if self.active == Some(index) {
             self.active = None;
             self.cancelled = true;
