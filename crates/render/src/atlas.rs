@@ -113,36 +113,6 @@ pub fn sampler(device: &ID3D11Device) -> Result<ID3D11SamplerState> {
     sampler.ok_or_else(|| Error::from_hresult(E_FAIL))
 }
 
-#[cfg(test)]
-#[test]
-fn dense_snow_has_a_continuous_round_outline_with_a_small_variation() {
-    let mask = texels(&seasons_core::SNOW_MASKS[1]);
-    let p = |v: usize| texel_center(v) * seasons_core::Region::DISTANCE_SCALE;
-    let mut min_radius = 1.0_f32;
-    let mut max_radius = 0.0_f32;
-    for (i, &sample) in mask.iter().enumerate() {
-        let r = p(i % SIDE).hypot(p(i / SIDE));
-        if r < 0.68 {
-            assert_eq!(sample, 255);
-        }
-        if r > 1.24 {
-            assert_eq!(sample, 0);
-        }
-        if r < 0.93 {
-            assert!(sample > 127);
-        }
-        if r > 0.99 {
-            assert!(sample < 128);
-        }
-        if (1..255).contains(&sample) {
-            let radius = r + (f32::from(sample) / 255.0 - 0.5) * 0.5;
-            min_radius = min_radius.min(radius);
-            max_radius = max_radius.max(radius);
-        }
-    }
-    assert!((0.03..0.055).contains(&(max_radius - min_radius)));
-}
-
 #[test]
 fn sparse_upload_keeps_slot_numbers_and_rejects_conflicting_bindings() {
     static SAMPLE: Mask = Mask::new(

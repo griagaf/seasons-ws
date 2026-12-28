@@ -119,3 +119,40 @@ fn material_handles_keep_the_mode_outside_the_array_index() {
         assert_eq!(relief.packed(), flat.packed() | 128);
     }
 }
+
+#[cfg(test)]
+#[test]
+fn dense_snow_has_a_continuous_round_outline_with_a_small_variation() {
+    const SIDE: usize = 32;
+    let texel_center = |i: usize| {
+        let local = f32::from(u16::try_from(i).expect("sample coordinate"));
+        (local + 0.5) * 2.0 / 32.0 - 1.0
+    };
+    let mask: [u8; SIDE * SIDE] = std::array::from_fn(|i| {
+        SNOW_MASKS[1].sample([texel_center(i % SIDE), texel_center(i / SIDE)])
+    });
+    let p = |v: usize| texel_center(v) * Region::DISTANCE_SCALE;
+    let mut min_radius = 1.0_f32;
+    let mut max_radius = 0.0_f32;
+    for (i, &sample) in mask.iter().enumerate() {
+        let r = p(i % SIDE).hypot(p(i / SIDE));
+        if r < 0.68 {
+            assert_eq!(sample, 255);
+        }
+        if r > 1.24 {
+            assert_eq!(sample, 0);
+        }
+        if r < 0.93 {
+            assert!(sample > 127);
+        }
+        if r > 0.99 {
+            assert!(sample < 128);
+        }
+        if (1..255).contains(&sample) {
+            let radius = r + (f32::from(sample) / 255.0 - 0.5) * 0.5;
+            min_radius = min_radius.min(radius);
+            max_radius = max_radius.max(radius);
+        }
+    }
+    assert!((0.03..0.055).contains(&(max_radius - min_radius)));
+}
