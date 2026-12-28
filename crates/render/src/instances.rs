@@ -1,6 +1,6 @@
 use std::mem::size_of;
 
-use seasons_core::Sprite;
+use seasons_core::{Primitive, Sprite};
 use windows::{
     Win32::{
         Foundation::{E_FAIL, E_INVALIDARG},
@@ -27,6 +27,21 @@ struct Instance {
 impl Instance {
     fn pack(sprite: &Sprite, [scale_x, scale_y]: [f32; 2]) -> Self {
         let [red, green, blue] = sprite.tint();
+        let (shape, opacity, layer) = match sprite.primitive() {
+            Primitive::Atlas(q) => (
+                [q.rotation(), -scale_x / scale_y],
+                sprite.opacity(),
+                q.region() as u8,
+            ),
+            Primitive::Strip(c) => {
+                let opacity = if c.inverted() {
+                    -sprite.opacity()
+                } else {
+                    sprite.opacity()
+                };
+                (c.heights(), opacity, 0)
+            }
+        };
         Self {
             bounds: [
                 sprite.x() * scale_x - 1.0,
@@ -34,16 +49,9 @@ impl Instance {
                 sprite.radii()[0] * scale_x,
                 sprite.radii()[1] * scale_y,
             ],
-            // Negative opacity encodes a strip anchored to the viewport ceiling.
-            opacity: if sprite.inverted() {
-                -sprite.opacity()
-            } else {
-                sprite.opacity()
-            },
-            shape: sprite
-                .profile()
-                .unwrap_or([sprite.rotation(), -scale_x / scale_y]),
-            material: [red, green, blue, sprite.region() as u8],
+            opacity,
+            shape,
+            material: [red, green, blue, layer],
         }
     }
 }
