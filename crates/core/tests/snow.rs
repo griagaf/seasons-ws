@@ -143,3 +143,33 @@ fn desktop_shares_follow_pixel_area_and_resize_together() {
     single[0].frame(0., None);
     assert_eq!(single[0].sprites().len(), 1000);
 }
+
+#[test]
+fn appearance_changes_are_reversible_and_calm_air_still_allows_falling() {
+    let mut scene = seasons_core::default_scene(1920, 1080);
+    scene.frame(0., None);
+    let first = scene.sprites()[0];
+    for _ in 0..2 {
+        assert_eq!(scene.set_param(0, "size", 200), Some(200));
+        assert_eq!(scene.set_param(0, "opacity", 50), Some(50));
+        scene.frame(0., None);
+        let changed = scene.sprites()[0];
+        assert_eq!(
+            changed.radii().map(f32::to_bits),
+            first.radii().map(|r| (r * 2.).to_bits())
+        );
+        assert_eq!(
+            changed.opacity().to_bits(),
+            (first.opacity() * 0.5).to_bits()
+        );
+    }
+    for key in ["size", "opacity", "wind"] {
+        assert_eq!(scene.set_param(0, key, 100), Some(100));
+    }
+    scene.frame(0., None);
+    assert_eq!(scene.sprites()[0], first);
+    assert_eq!(scene.set_param(0, "wind", 0), Some(0));
+    scene.frame(0.016, None);
+    assert_eq!(scene.sprites()[0].x().to_bits(), first.x().to_bits());
+    assert_ne!(scene.sprites()[0].y().to_bits(), first.y().to_bits());
+}

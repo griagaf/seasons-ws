@@ -42,6 +42,9 @@ pub struct Snow {
     active: usize,
     pending: Vec<[f32; 2]>,
     speed: f32,
+    scale: f32,
+    opacity: f32,
+    wind_strength: f32,
     gust_left: f32,
     width: f32,
     height: f32,
@@ -85,6 +88,9 @@ impl Snow {
             active: PARTICLE_COUNT,
             pending: vec![[0.0; 2]; MAX_FLAKES],
             speed: 1.0,
+            scale: 1.0,
+            opacity: 1.0,
+            wind_strength: 1.0,
             gust_left: 0.0,
             width,
             height,
@@ -114,7 +120,7 @@ impl Snow {
             gust,
             release,
             dt,
-            wind: self.wind(dt),
+            wind: self.wind(dt) * self.wind_strength,
         };
         for (index, sprite) in self.sprites[..self.active].iter_mut().enumerate() {
             let ([x, y], remaining) = motion.step(*sprite, self.pending[index]);
@@ -188,7 +194,21 @@ impl Snow {
         self.output.clear();
         self.output = self.profiles.emit(world, std::mem::take(&mut self.output));
         self.output.reserve(MAX_FLAKES);
-        self.output.append(&self.sprites[..self.active]);
+        if self.scale.to_bits() == 1.0_f32.to_bits() && self.opacity.to_bits() == 1.0_f32.to_bits()
+        {
+            self.output.append(&self.sprites[..self.active]);
+            return;
+        }
+        self.output.extend(
+            self.sprites[..self.active]
+                .iter()
+                .copied()
+                .map(|mut sprite| {
+                    sprite.radii = sprite.radii.map(|radius| radius * self.scale);
+                    sprite.opacity *= self.opacity;
+                    sprite
+                }),
+        );
     }
 
     #[must_use]
@@ -225,9 +245,10 @@ impl Effect for Snow {
                 self.active = self.share.count(value.cast_unsigned() as usize);
                 self.pending[self.active..].fill([0.0; 2]);
             }
-            // The normalized speed is bounded to 0..=300 percent.
-            #[allow(clippy::cast_possible_truncation)]
-            "speed" => self.speed = f32::from(value.cast_unsigned() as u16) / 100.0,
+            "speed" => self.speed = parameters::ratio(value),
+            "size" => self.scale = parameters::ratio(value),
+            "opacity" => self.opacity = parameters::ratio(value),
+            "wind" => self.wind_strength = parameters::ratio(value),
             _ => return false,
         }
         true

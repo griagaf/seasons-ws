@@ -28,3 +28,7 @@ pub(super) const CONTROLS: [ParamSpec; 5] = [
     ),
     control("wind", ["Wind (%)", "Сила ветра (%)"], [0, 300], 5, 100),
 ];
+
+pub(super) fn ratio(percent: i32) -> f32 {
+    f32::from(u16::try_from(percent).unwrap_or(100)) / 100.0
+}
