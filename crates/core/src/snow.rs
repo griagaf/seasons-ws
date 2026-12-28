@@ -97,34 +97,18 @@ impl Snow {
             return;
         }
 
-        let gust = match &support {
-            Support::Scene(world) if dt <= crate::motion::MAX_GAP.as_secs_f32() => {
-                world.cursor().and_then(Gust::new)
-            }
-            _ => None,
-        };
-        if let (Support::Scene(world), Some(stroke)) = (&support, &gust)
-            && let Some(velocity) = stroke.sweep_velocity(dt)
-        {
-            self.profiles
-                .sweep(world, velocity, |point| stroke.touches(point));
-        }
+        let gust = self.apply_stroke(dt, &support);
         let release = self.gust_release(dt, gust.is_some());
         let dt = dt.min(MAX_STEP_SECONDS);
-        self.wind_time = (self.wind_time + dt) % WIND_CYCLE_SECONDS;
-        let wind = BREEZE_PX_PER_SEC * (self.wind_time * BREEZE_RAD_PER_SEC).sin()
-            + RIPPLE_PX_PER_SEC * (self.wind_time * RIPPLE_RAD_PER_SEC).sin();
+        let motion = FlakeMotion {
+            gust,
+            release,
+            dt,
+            wind: self.wind(dt),
+        };
         for (index, sprite) in self.sprites.iter_mut().enumerate() {
+            let ([x, y], remaining) = motion.step(*sprite, self.pending[index]);
             let [radius_x, radius_y] = sprite.radii;
-            let dx = wind * radius_x * WIND_RESPONSE_PER_PX * dt;
-            let dy = (FALL_PX_PER_SEC + FALL_PER_RADIUS_PER_SEC * radius_y) * dt;
-            let pending = &mut self.pending[index];
-            if let Some(gust) = &gust {
-                gust.push(sprite, pending);
-            }
-            let [gx, gy] = release.map_or([0.0; 2], |r| gust::drift(pending, r));
-            let x = sprite.x + dx + gx;
-            let y = sprite.y + dy + gy;
             let from = [sprite.x, sprite.y + radius_y];
             let to = [x, y + radius_y];
             let respawn = match &mut support {
@@ -136,14 +120,37 @@ impl Snow {
                 Support::Scene(world) => self.profiles.settle(world, from, to),
             };
             if respawn {
-                *pending = [0.0; 2];
+                self.pending[index] = [0.0; 2];
                 sprite.x = unit_sample(&mut self.seed) * self.width;
                 sprite.y = -radius_y;
                 continue;
             }
+            self.pending[index] = remaining;
             sprite.x = wrapped(x, self.width, radius_x);
             sprite.y = wrapped(y, self.height, radius_y);
         }
+    }
+
+    fn apply_stroke(&mut self, dt: f32, support: &Support<'_>) -> Option<Gust> {
+        let gust = match support {
+            Support::Scene(world) if dt <= crate::motion::MAX_GAP.as_secs_f32() => {
+                world.cursor().and_then(Gust::new)
+            }
+            _ => None,
+        };
+        if let (Support::Scene(world), Some(stroke)) = (support, &gust)
+            && let Some(velocity) = stroke.sweep_velocity(dt)
+        {
+            self.profiles
+                .sweep(world, velocity, |point| stroke.touches(point));
+        }
+        gust
+    }
+
+    fn wind(&mut self, dt: f32) -> f32 {
+        self.wind_time = (self.wind_time + dt) % WIND_CYCLE_SECONDS;
+        BREEZE_PX_PER_SEC * (self.wind_time * BREEZE_RAD_PER_SEC).sin()
+            + RIPPLE_PX_PER_SEC * (self.wind_time * RIPPLE_RAD_PER_SEC).sin()
     }
 
     fn gust_release(&mut self, dt: f32, moving: bool) -> Option<f32> {
@@ -211,5 +218,30 @@ fn wrapped(position: f32, extent: f32, radius: f32) -> f32 {
         (position + radius).rem_euclid(edge + radius) - radius
     } else {
         position
+    }
+}
+
+struct FlakeMotion {
+    gust: Option<Gust>,
+    release: Option<f32>,
+    dt: f32,
+    wind: f32,
+}
+
+impl FlakeMotion {
+    fn step(&self, sprite: Sprite, mut pending: [f32; 2]) -> ([f32; 2], [f32; 2]) {
+        let [radius_x, radius_y] = sprite.radii;
+        let dx = self.wind * radius_x * WIND_RESPONSE_PER_PX * self.dt;
+        let dy = (FALL_PX_PER_SEC + FALL_PER_RADIUS_PER_SEC * radius_y) * self.dt;
+
+        if let Some(gust) = &self.gust {
+            gust.push(&sprite, &mut pending);
+        }
+        let [gx, gy] = self
+            .release
+            .map_or([0.0; 2], |r| gust::drift(&mut pending, r));
+        let x = sprite.x + dx + gx;
+        let y = sprite.y + dy + gy;
+        ([x, y], pending)
     }
 }

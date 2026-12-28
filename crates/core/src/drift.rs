@@ -187,21 +187,10 @@ impl Drift {
             return 0.0;
         }
         let [from, to] = path;
-        let left = from
-            .min(to)
-            .max(span.start as f32)
-            .max(self.edge.start as f32);
-        let right = from.max(to).min(span.end as f32).min(self.edge.end as f32);
-        if left > right || left >= self.edge.end as f32 || left >= span.end as f32 {
+        let Some((first, last)) = self.path_cells(&span, path) else {
             return 0.0;
-        }
-        let index = |x: f32| ((x as u32 - self.edge.start) / CELL_WIDTH) as usize;
+        };
         let mut area = 0.0;
-        let first = index(left);
-        let last = index(right).min(self.heights().len().saturating_sub(1));
-        if first > last || self.edge.is_empty() {
-            return 0.0;
-        }
         for offset in 0..=last - first {
             let i = if from <= to {
                 first + offset
@@ -223,6 +212,25 @@ impl Drift {
             }
         }
         area
+    }
+
+    fn path_cells(&self, span: &Range<i32>, [from, to]: [f32; 2]) -> Option<(usize, usize)> {
+        let left = from
+            .min(to)
+            .max(span.start as f32)
+            .max(self.edge.start as f32);
+        let right = from.max(to).min(span.end as f32).min(self.edge.end as f32);
+        if left > right || left >= self.edge.end as f32 || left >= span.end as f32 {
+            return None;
+        }
+        let index = |x: f32| ((x as u32 - self.edge.start) / CELL_WIDTH) as usize;
+
+        let first = index(left);
+        let last = index(right).min(self.heights().len().saturating_sub(1));
+        if first > last || self.edge.is_empty() {
+            return None;
+        }
+        Some((first, last))
     }
 
     pub(crate) fn pile(&mut self, span: Range<i32>, x: f32, area: f32) {

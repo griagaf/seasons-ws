@@ -5,6 +5,7 @@ use crate::{Edge, Region, Sprite, Window, World};
 
 pub(super) const LIMIT: usize = 16;
 mod contact;
+mod flight;
 
 const BOUNCE_PX_PER_SEC: f32 = 240.0;
 const BREAK_SPEED: f32 = 360.0;
@@ -229,47 +230,15 @@ impl Profiles {
     }
 
     pub(super) fn fall(&mut self, world: &World, dt: f32) {
-        let bottom = world.size()[1] as f32;
         let mut kept = 0;
         let mut active = None;
         for index in 0..self.balls.len() {
             let ball = &mut self.balls[index];
-            if ball.support.is_none() && self.active != Some(index) {
-                let radius = ball.sprite.radii[0];
-                let from = [ball.sprite.x, ball.sprite.y + radius];
-                ball.sprite.y += (ball.velocity[1] + (GRAVITY_PX_PER_SEC2 * 0.5) * dt) * dt;
-                ball.velocity[1] += GRAVITY_PX_PER_SEC2 * dt;
-                ball.sprite.x += ball.velocity[0] * dt;
-                ball.sprite.rotation += ball.velocity[0] * dt / radius;
-                let width = world.size()[0] as f32;
-                if ball.sprite.x + radius < 0.0 || ball.sprite.x - radius >= width {
-                    continue;
-                }
-                let to = [ball.sprite.x, ball.sprite.y + radius];
-                if let Some((x, _, _, edge)) = super::first_contact(
-                    &mut self.profiles,
-                    world,
-                    [from, to],
-                    &super::Landing { ignore: None },
-                ) {
-                    let distance = edge.window.bounds.top as f32 - from[1];
-                    let initial = ball.velocity[1] - GRAVITY_PX_PER_SEC2 * dt;
-                    let impact = (initial * initial + (2.0 * GRAVITY_PX_PER_SEC2) * distance)
-                        .max(0.0)
-                        .sqrt();
-                    ball.sprite.x = x;
-                    ball.sprite.y = (edge.window.bounds.top as f32 - radius).max(radius);
-                    if impact >= BREAK_SPEED {
-                        ball.broken = true;
-                    } else if impact >= BOUNCE_PX_PER_SEC {
-                        ball.velocity = [ball.velocity[0] * SIDE_RETENTION, -RESTITUTION * impact];
-                    } else {
-                        ball.support = Some(edge.window);
-                        ball.velocity = [0.0; 2];
-                    }
-                } else if ball.sprite.y - radius >= bottom {
-                    continue;
-                }
+            if ball.support.is_none()
+                && self.active != Some(index)
+                && !ball.fly(world, &mut self.profiles, dt)
+            {
+                continue;
             }
             if self.active == Some(index) {
                 active = Some(kept);
