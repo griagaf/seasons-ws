@@ -53,7 +53,13 @@ impl<'a> Screen<'a> {
             self.effects.overlay(gesture::marker(position));
         }
         self.renderer.draw(
-            || Renderer::new(self.overlay, self.effects.sprites().len()),
+            || {
+                Renderer::new(
+                    self.overlay,
+                    self.effects.sprites().len(),
+                    self.effects.textures(),
+                )
+            },
             |renderer| renderer.draw(self.effects.sprites()),
         )
     }

@@ -1,7 +1,7 @@
-use seasons_core::Region;
+use seasons_core::Mask;
 use windows::{
     Win32::{
-        Foundation::E_FAIL,
+        Foundation::{E_FAIL, E_INVALIDARG},
         Graphics::{
             Direct3D11::{
                 D3D11_BIND_SHADER_RESOURCE, D3D11_COMPARISON_NEVER,
@@ -17,11 +17,8 @@ use windows::{
 
 const SIDE: usize = 32;
 
-// SIDE and the layer count are compile-time dimensions of a small D3D11 texture.
 #[allow(clippy::cast_possible_truncation)]
 const SIDE_D3D: u32 = SIDE as u32;
-#[allow(clippy::cast_possible_truncation)]
-const ARRAY_D3D: u32 = Region::BUILTINS.len() as u32;
 
 fn texel_center(i: usize) -> f32 {
     let local = f32::from(u16::try_from(i).unwrap_or_default());
@@ -29,27 +26,53 @@ fn texel_center(i: usize) -> f32 {
     (local + 0.5) * 2.0 / extent - 1.0
 }
 
-fn texels(region: Region) -> [u8; SIDE * SIDE] {
+fn texels(mask: &Mask) -> [u8; SIDE * SIDE] {
     std::array::from_fn(|index| {
         let x = texel_center(index % SIDE);
         let y = texel_center(index / SIDE);
-        region.sample([x, y])
+        mask.sample([x, y])
     })
 }
 
-pub fn texture_view(device: &ID3D11Device) -> Result<ID3D11ShaderResourceView> {
-    let pixels = Region::BUILTINS.map(texels);
-    let data: [_; Region::BUILTINS.len()] =
-        pixels.each_ref().map(|pixels| D3D11_SUBRESOURCE_DATA {
+/// Texture data is collected once per device creation, never during upload.
+fn layers(masks: impl Iterator<Item = &'static Mask>) -> Result<Vec<[u8; SIDE * SIDE]>> {
+    let mut pixels = Vec::new();
+    let mut occupied = [false; 128];
+    for mask in masks {
+        let slot = usize::from(mask.region().slot());
+        if occupied[slot] {
+            return Err(Error::from_hresult(E_INVALIDARG));
+        }
+        occupied[slot] = true;
+        if pixels.len() <= slot {
+            pixels.resize(slot + 1, [0; SIDE * SIDE]);
+        }
+        pixels[slot] = texels(mask);
+    }
+    if pixels.is_empty() {
+        pixels.push([0; SIDE * SIDE]);
+    }
+    Ok(pixels)
+}
+
+pub fn texture_view(
+    device: &ID3D11Device,
+    masks: impl Iterator<Item = &'static Mask>,
+) -> Result<ID3D11ShaderResourceView> {
+    let pixels = layers(masks)?;
+    let data: Vec<_> = pixels
+        .iter()
+        .map(|pixels| D3D11_SUBRESOURCE_DATA {
             pSysMem: pixels.as_ptr().cast(),
             SysMemPitch: SIDE_D3D,
             ..Default::default()
-        });
+        })
+        .collect();
     let desc = D3D11_TEXTURE2D_DESC {
         Width: SIDE_D3D,
         Height: SIDE_D3D,
         MipLevels: 1,
-        ArraySize: ARRAY_D3D,
+        ArraySize: u32::try_from(data.len()).map_err(|_| Error::from_hresult(E_INVALIDARG))?,
         Format: DXGI_FORMAT_R8_UNORM,
         SampleDesc: DXGI_SAMPLE_DESC {
             Count: 1,
@@ -90,8 +113,8 @@ pub fn sampler(device: &ID3D11Device) -> Result<ID3D11SamplerState> {
 #[cfg(test)]
 #[test]
 fn dense_snow_has_a_continuous_round_outline_with_a_small_variation() {
-    let mask = texels(Region::SNOWBALL);
-    let p = |v: usize| texel_center(v) * Region::DISTANCE_SCALE;
+    let mask = texels(&seasons_core::SNOW_MASKS[1]);
+    let p = |v: usize| texel_center(v) * seasons_core::Region::DISTANCE_SCALE;
     let mut min_radius = 1.0_f32;
     let mut max_radius = 0.0_f32;
     for (i, &sample) in mask.iter().enumerate() {

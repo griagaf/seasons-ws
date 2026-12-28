@@ -25,6 +25,7 @@ pub fn bind(
     device: &ID3D11Device,
     context: &ID3D11DeviceContext,
     [width, height]: [u32; 2],
+    masks: impl Iterator<Item = &'static seasons_core::Mask>,
 ) -> Result<()> {
     let vertex_blob = shader::vertex()?;
     let pixel_blob = shader::pixel()?;
@@ -39,7 +40,7 @@ pub fn bind(
         ..Default::default()
     };
     let blend = blend(device)?;
-    let atlas = atlas::texture_view(device)?;
+    let atlas = atlas::texture_view(device, masks)?;
     let sampler = atlas::sampler(device)?;
 
     // SAFETY: Bytecode matches its shader stage and input layout. All COM outputs
