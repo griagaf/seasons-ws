@@ -6,6 +6,7 @@
 mod cursor;
 mod drift;
 mod effect;
+mod masks;
 mod motion;
 mod params;
 mod pixels;

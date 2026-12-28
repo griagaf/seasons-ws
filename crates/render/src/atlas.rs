@@ -29,35 +29,11 @@ fn texel_center(i: usize) -> f32 {
     (local + 0.5) * 2.0 / extent - 1.0
 }
 
-/// R8 stores a normalized byte. Rounding a clamped finite sample stays in 0..=255.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn unorm(value: f32) -> u8 {
-    (value.clamp(0.0, 1.0) * 255.0).round() as u8
-}
-
-// Matches the padded snowball quad in sprite.hlsl.
-const BALL_SCALE: f32 = 1.25;
-
 fn texels(region: Region) -> [u8; SIDE * SIDE] {
     std::array::from_fn(|index| {
         let x = texel_center(index % SIDE);
         let y = texel_center(index / SIDE);
-        let (distance, softness) = match region {
-            Region::Flake => (x.hypot(y), 0.75),
-            Region::Drop => (x.hypot(y) - y * 0.22 + 0.24, 0.18),
-            Region::Leaf => (x.abs() + y * y, 0.16),
-            Region::Light => (x.hypot(y), 0.28),
-            Region::Snowball => {
-                let a = y.atan2(x);
-                let curve = 0.016 * (3.0 * a + 0.4).sin() + 0.009 * (5.0 * a - 0.7).cos();
-                // Store signed distance with the boundary at 0.5 for screen-space smoothing.
-                let distance = 0.96 + curve - BALL_SCALE * x.hypot(y);
-                return unorm(0.5 + 2.0 * distance);
-            }
-        };
-        let falloff = ((0.95 - distance) / softness).clamp(0.0, 1.0);
-        let alpha = falloff * falloff * (3.0 - 2.0 * falloff);
-        unorm(alpha)
+        region.sample([x, y])
     })
 }
 
@@ -121,7 +97,7 @@ pub fn sampler(device: &ID3D11Device) -> Result<ID3D11SamplerState> {
 #[test]
 fn dense_snow_has_a_continuous_round_outline_with_a_small_variation() {
     let mask = texels(Region::Snowball);
-    let p = |v: usize| texel_center(v) * BALL_SCALE;
+    let p = |v: usize| texel_center(v) * Region::DISTANCE_SCALE;
     let mut min_radius = 1.0_f32;
     let mut max_radius = 0.0_f32;
     for (i, &sample) in mask.iter().enumerate() {
