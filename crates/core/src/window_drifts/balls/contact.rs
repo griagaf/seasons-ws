@@ -18,22 +18,7 @@ impl Ball {
         let radius = self.sprite.radii[0] + other.sprite.radii[0];
         let gap = dx * dx + dy * dy - radius * radius;
         let approach = -(dx * vx + dy * vy);
-        let t = if gap < 0.0 {
-            0.0
-        } else {
-            if approach <= 0.0 {
-                return None;
-            }
-            let discriminant = approach * approach - speed2 * gap;
-            if discriminant < 0.0 {
-                return None;
-            }
-            let fraction = gap / (approach + discriminant.sqrt());
-            if fraction > 1.0 {
-                return None;
-            }
-            fraction
-        };
+        let t = contact_fraction(gap, approach, speed2)?;
         Some((
             t,
             [
@@ -42,6 +27,27 @@ impl Ball {
             ],
         ))
     }
+}
+
+// The smaller root is the first contact. The rationalized form avoids cancellation.
+fn contact_fraction(gap: f32, approach: f32, speed2: f32) -> Option<f32> {
+    let t = if gap < 0.0 {
+        0.0
+    } else {
+        if approach <= 0.0 {
+            return None;
+        }
+        let discriminant = approach * approach - speed2 * gap;
+        if discriminant < 0.0 {
+            return None;
+        }
+        let fraction = gap / (approach + discriminant.sqrt());
+        if fraction > 1.0 {
+            return None;
+        }
+        fraction
+    };
+    Some(t)
 }
 
 impl Profiles {
