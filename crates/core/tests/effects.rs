@@ -156,7 +156,7 @@ fn foreground_is_transient_and_does_not_replace_the_single_layer() {
 fn the_scene_only_instantiates_the_requested_layers() {
     let mut empty = Effects::new(1, 1, Vec::new());
     empty.frame(0.01, None);
-    assert!(empty.sprites().is_empty());
+    assert_eq!(empty.sprites(), []);
     let mut dots = Effects::new(100, 60, vec![Box::new(Dots::default())]);
     dots.sync_at([window(7, 0, 90, 15)], Duration::ZERO);
     dots.frame(0.1, None);
