@@ -1,3 +1,8 @@
+//! Exact boundary, continuity and conservation checks on deterministic fixtures.
+
+// A one-bit seam or a changed impulse on identical inputs is a regression here.
+#![allow(clippy::float_cmp)]
+
 use std::time::Duration;
 
 use crate::{Rect, Window, WindowDrifts};

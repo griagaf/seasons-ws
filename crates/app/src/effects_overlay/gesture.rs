@@ -107,6 +107,8 @@ mod tests {
 }
 
 #[cfg(test)]
+// A rejected sample must return the exact zero vector.
+#[allow(clippy::float_cmp)]
 #[test]
 fn release_uses_the_final_motion_and_rejects_a_pause() {
     let path = Some(CursorPath::new([0., 0.], [-20., 10.]).expect("finite path"));
