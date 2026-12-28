@@ -30,6 +30,7 @@ pub use instance::Instance;
 mod messages;
 mod monitors;
 mod pause;
+mod tray;
 pub use pause::paused;
 
 const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
@@ -163,7 +164,8 @@ pub fn with_overlays<E: From<OverlayError>>(
         },
     )?;
     let class = WindowClass::register()?;
-    let _host = instance::host(&class)?;
+    let host = instance::host(&class)?;
+    let _tray = tray::Tray::new(host.0);
     let _exit = (cfg!(debug_assertions) || emergency_exit)
         .then(hotkeys::Hotkey::exit)
         .transpose()?;
@@ -335,6 +337,7 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    tray::notify(hwnd, message, wparam.0);
     if matches!(message, WM_DISPLAYCHANGE | WM_DPICHANGED) {
         messages::display_changed();
         return LRESULT(0);
