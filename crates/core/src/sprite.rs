@@ -78,18 +78,13 @@ impl Default for Primitive {
 #[derive(Clone, Copy, Debug, PartialEq)]
 /// One local textured quad or one segment of a snow profile.
 pub struct Sprite {
-    /// Clockwise rotation in radians in screen coordinates.
-    pub(crate) rotation: f32,
-    pub(crate) region: Region,
+    pub(crate) primitive: Primitive,
     /// Straight RGB, with independent linear alpha in opacity.
     pub(crate) tint: [u8; 3],
     pub(crate) x: f32,
     pub(crate) y: f32,
     pub(crate) radii: [f32; 2],
     pub(crate) opacity: f32,
-    /// Crest heights in pixels above the lower left and right corners, or None for an atlas sprite.
-    pub(crate) profile: Option<[f32; 2]>,
-    pub(crate) inverted: bool,
 }
 
 impl Default for Sprite {
@@ -98,24 +93,29 @@ impl Default for Sprite {
             x: 0.0,
             y: 0.0,
             radii: [0.0; 2],
-            rotation: 0.0,
-            region: Region::Flake,
+            primitive: Primitive::default(),
             tint: [255; 3],
             opacity: 1.0,
-            profile: None,
-            inverted: false,
         }
     }
 }
 
 impl Sprite {
+    /// Returns shape-specific data without interpreting unused fields.
+    #[must_use]
+    pub fn primitive(self) -> Primitive {
+        self.primitive
+    }
     /// Atlas quad centered in overlay pixels with nonnegative horizontal and vertical radii.
     #[must_use]
     pub fn new(region: Region, [x, y]: [f32; 2], radii: [f32; 2]) -> Self {
         Self {
             x: finite(x),
             y: finite(y),
-            region,
+            primitive: Primitive::Atlas(Quad {
+                region,
+                rotation: 0.0,
+            }),
             radii: radii.map(|v| finite(v).max(0.0)),
             ..Self::default()
         }
@@ -134,9 +134,15 @@ impl Sprite {
     /// Clockwise rotation in radians, with zero used for invalid angles.
     #[must_use]
     pub fn rotated(self, rotation: f32) -> Self {
-        Self {
-            rotation: if rotation.is_finite() { rotation } else { 0.0 },
-            ..self
+        match self.primitive {
+            Primitive::Atlas(quad) => Self {
+                primitive: Primitive::Atlas(Quad {
+                    rotation: finite(rotation),
+                    ..quad
+                }),
+                ..self
+            },
+            Primitive::Strip(_) => self,
         }
     }
     /// Returns a copy offset by a displacement in local physical pixels.
@@ -152,20 +158,28 @@ impl Sprite {
     #[must_use]
     pub fn strip(self, profile: [f32; 2], inverted: bool) -> Self {
         Self {
-            profile: Some(profile.map(|v| finite(v).max(0.0))),
-            inverted,
+            primitive: Primitive::Strip(Crest {
+                heights: profile.map(|v| finite(v).max(0.0)),
+                inverted,
+            }),
             ..self
         }
     }
     /// Clockwise angle in radians.
     #[must_use]
     pub fn rotation(&self) -> f32 {
-        self.rotation
+        match self.primitive {
+            Primitive::Atlas(q) => q.rotation(),
+            Primitive::Strip(_) => 0.0,
+        }
     }
     /// Mask identifier for atlas sampling.
     #[must_use]
     pub fn region(&self) -> Region {
-        self.region
+        match self.primitive {
+            Primitive::Atlas(q) => q.region(),
+            Primitive::Strip(_) => Region::default(),
+        }
     }
     /// Straight sRGB bytes in RGB order.
     #[must_use]
@@ -180,12 +194,15 @@ impl Sprite {
     /// Endpoint heights above the baseline in physical pixels, if this is a strip.
     #[must_use]
     pub fn profile(&self) -> Option<[f32; 2]> {
-        self.profile
+        match self.primitive {
+            Primitive::Atlas(_) => None,
+            Primitive::Strip(c) => Some(c.heights()),
+        }
     }
     /// Whether the strip extends downward from a top support.
     #[must_use]
     pub fn inverted(&self) -> bool {
-        self.inverted
+        matches!(self.primitive,Primitive::Strip(c) if c.inverted())
     }
 }
 
