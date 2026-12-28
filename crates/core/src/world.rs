@@ -3,12 +3,25 @@ use std::{ops::Range, time::Duration};
 use crate::{CursorPath, Motion, Window, motion};
 
 pub struct Edge {
-    pub window: Window,
-    pub exposed: Vec<Range<i32>>,
-    pub free: [bool; 2],
+    pub(crate) window: Window,
+    pub(crate) exposed: Vec<Range<i32>>,
+    pub(crate) free: [bool; 2],
 }
 
 impl Edge {
+    /// Window supporting this edge, including its physical rectangle.
+    pub fn window(&self) -> Window {
+        self.window
+    }
+    /// Visible half-open spans in overlay-local pixels.
+    pub fn spans(&self) -> &[Range<i32>] {
+        &self.exposed
+    }
+    /// Whether the left and right ends can shed material.
+    pub fn free_ends(&self) -> [bool; 2] {
+        self.free
+    }
+
     /// Returns the fraction, contact X and exposed span for a downward crossing.
     pub fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32, Range<i32>)> {
         let (fraction, x) = crossing(self.window.bounds.top as f32, from, to)?;

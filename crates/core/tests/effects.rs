@@ -22,7 +22,7 @@ impl Effect for Dots {
                 out.push(Sprite {
                     region: Region::Leaf,
                     x,
-                    y: edge.window.bounds.top as f32,
+                    y: edge.window().bounds.top as f32,
                     radii: [self.count as f32; 2],
                     ..Default::default()
                 });
