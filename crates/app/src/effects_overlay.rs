@@ -15,7 +15,7 @@ struct Screen<'a> {
     overlay: &'a Overlay<'a>,
     effects: Effects,
 
-    renderer: Option<Renderer<'a>>,
+    renderer: recovery::Device<Renderer<'a>>,
 }
 
 impl<'a> Screen<'a> {
@@ -25,7 +25,7 @@ impl<'a> Screen<'a> {
             overlay,
 
             effects: Effects::new(width, height),
-            renderer: None,
+            renderer: recovery::Device::empty(),
         }
     }
 
@@ -52,8 +52,7 @@ impl<'a> Screen<'a> {
         if let Some(position) = point {
             self.effects.overlay(gesture::marker(position));
         }
-        recovery::draw(
-            &mut self.renderer,
+        self.renderer.draw(
             || Renderer::new(self.overlay, self.effects.sprites().len()),
             |renderer| renderer.draw(self.effects.sprites()),
         )
