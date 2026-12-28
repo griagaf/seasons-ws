@@ -15,7 +15,7 @@ mod world;
 pub use world::{Edge, World};
 
 pub use cursor::{Cursor, CursorPath};
-use drift::Drift;
+use drift::SnowProfile;
 pub use effect::{Effect, Effects};
 pub use motion::Motion;
 pub use snow::Snow;

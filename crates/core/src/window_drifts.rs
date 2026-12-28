@@ -1,7 +1,7 @@
 use crate::pixels::Pixels;
 use std::ops::Range;
 
-use crate::{Drift, Edge, Sprite, World};
+use crate::{Edge, SnowProfile, Sprite, World};
 
 mod balls;
 
@@ -93,7 +93,7 @@ impl Spill {
 /// Stored snow and the last visible spans of a single tracked window.
 struct SnowSupport {
     id: usize,
-    drift: Drift,
+    drift: SnowProfile,
     exposed: Vec<Range<i32>>,
 }
 
@@ -102,7 +102,7 @@ fn first_contact<'a>(
     world: &'a World,
     [from, to]: [[f32; 2]; 2],
     landing: &Landing,
-) -> Option<(f32, Range<i32>, &'a mut Drift, &'a Edge)> {
+) -> Option<(f32, Range<i32>, &'a mut SnowProfile, &'a Edge)> {
     let (_, x, span, drift, edge) = profiles
         .iter_mut()
         .zip(world.edges())
@@ -153,7 +153,7 @@ impl WindowSnow {
             } else {
                 self.profiles.push(SnowSupport {
                     id: window.id,
-                    drift: Drift::new(world.size()[0]),
+                    drift: SnowProfile::new(world.size()[0]),
                     exposed: Vec::new(),
                 });
                 let last = self.profiles.len() - 1;
