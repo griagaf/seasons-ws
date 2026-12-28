@@ -33,15 +33,12 @@ impl<'a> Screen<'a> {
     }
 
     fn sync(&mut self, snapshot: &[WindowBounds], time: Duration) {
-        let windows = self.overlay.local_windows(snapshot).map(|window| Window {
-            id: window.id,
-            corner: window.corner,
-            bounds: Rect {
-                left: window.left,
-                top: window.top,
-                right: window.right,
-                bottom: window.bottom,
-            },
+        let windows = self.overlay.local_windows(snapshot).map(|window| {
+            Window::new(
+                window.id,
+                Rect::new(window.left, window.top, window.right, window.bottom),
+                window.corner,
+            )
         });
         self.effects.sync_at(windows, time);
     }

@@ -4,16 +4,7 @@ use std::time::Duration;
 fn frame(left: i32, right: i32, top: i32) -> World {
     let mut world = World::new(120, 90);
     world.sync_at(
-        [Window {
-            id: 1,
-            corner: 0,
-            bounds: Rect {
-                left,
-                top,
-                right,
-                bottom: 80,
-            },
-        }],
+        [Window::new(1, Rect::new(left, top, right, 80), 0)],
         Duration::ZERO,
     );
     world

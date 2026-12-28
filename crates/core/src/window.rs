@@ -2,17 +2,17 @@ use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Rect {
-    pub left: i32,
-    pub top: i32,
-    pub right: i32,
-    pub bottom: i32,
+    pub(crate) left: i32,
+    pub(crate) top: i32,
+    pub(crate) right: i32,
+    pub(crate) bottom: i32,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Window {
-    pub id: usize,
-    pub corner: i32,
-    pub bounds: Rect,
+    pub(crate) id: usize,
+    pub(crate) corner: i32,
+    pub(crate) bounds: Rect,
 }
 
 impl Rect {

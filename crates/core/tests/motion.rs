@@ -72,16 +72,7 @@ fn gaps_clock_resets_and_disappearance_discard_old_velocity() {
 }
 
 fn window(id: usize, left: i32, top: i32) -> Window {
-    Window {
-        id,
-        corner: 0,
-        bounds: Rect {
-            left,
-            top,
-            right: left + 50,
-            bottom: top + 50,
-        },
-    }
+    Window::new(id, Rect::new(left, top, left + 50, top + 50), 0)
 }
 
 #[test]
@@ -107,12 +98,10 @@ fn dragging_a_resize_handle_resets_translation_history() {
     let mut world = World::new(200, 200);
     world.sync_at([window(1, 0, 0)], Duration::ZERO);
     world.sync_at([window(1, 10, 0)], Duration::from_millis(20));
-    let mut resized = window(1, 10, 0);
-    resized.bounds.left = 0;
+    let resized = Window::new(1, Rect::new(0, 0, 60, 50), 0);
     world.sync_at([resized], Duration::from_millis(40));
     assert_eq!(world.motion(1), Some(Motion::default()));
-    resized.bounds.left += 4;
-    resized.bounds.right += 4;
+    let resized = Window::new(1, Rect::new(4, 0, 64, 50), 0);
     world.sync_at([resized], Duration::from_millis(60));
     assert_eq!(world.motion(1).map(|m| m.acceleration()), Some([0.0; 2]));
 }

@@ -22,7 +22,7 @@ impl Effect for Dots {
                 out.push(Sprite {
                     region: Region::Leaf,
                     x,
-                    y: edge.window().bounds.top as f32,
+                    y: edge.window().bounds().top() as f32,
                     radii: [self.count as f32; 2],
                     ..Default::default()
                 });
@@ -32,16 +32,7 @@ impl Effect for Dots {
 }
 
 fn window(id: usize, left: i32, right: i32, top: i32) -> Window {
-    Window {
-        id,
-        corner: 0,
-        bounds: Rect {
-            left,
-            top,
-            right,
-            bottom: 60,
-        },
-    }
+    Window::new(id, Rect::new(left, top, right, 60), 0)
 }
 
 #[test]
