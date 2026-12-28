@@ -25,10 +25,12 @@ impl Motion {
     }
 
     /// Screen velocity in physical pixels per second.
+    #[must_use]
     pub fn velocity(self) -> [f32; 2] {
         self.velocity
     }
     /// Acceleration in physical pixels per second squared.
+    #[must_use]
     pub fn acceleration(self) -> [f32; 2] {
         self.acceleration
     }

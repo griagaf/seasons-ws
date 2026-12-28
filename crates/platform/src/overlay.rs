@@ -59,16 +59,19 @@ pub struct Overlay<'window> {
 
 impl Overlay<'_> {
     /// Valid on the window thread for the duration of the callback.
+    #[must_use]
     pub fn hwnd(&self) -> HWND {
         self.window.0
     }
 
     /// Client width and height in physical pixels.
+    #[must_use]
     pub fn size(&self) -> [u32; 2] {
         self.size
     }
 
     /// Physical desktop origin, including monitors left of or above the primary.
+    #[must_use]
     pub fn origin(&self) -> [i32; 2] {
         [self.bounds.left, self.bounds.top]
     }
@@ -94,6 +97,7 @@ pub enum MoldKey {
 }
 
 /// Poll once per frame without registering or consuming either key.
+#[must_use]
 pub fn mold_key() -> MoldKey {
     // SAFETY: Both virtual-key codes are valid. No pointers or handles are passed.
     unsafe {
@@ -108,6 +112,7 @@ pub fn mold_key() -> MoldKey {
 }
 
 /// Desktop pixels on the PMv2 overlay thread. The input desktop may be unavailable.
+#[must_use]
 pub fn cursor_position() -> Option<[i32; 2]> {
     let mut point = POINT::default();
     // SAFETY: point is writable for the synchronous call and Windows does not retain it.

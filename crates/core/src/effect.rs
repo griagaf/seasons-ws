@@ -21,6 +21,7 @@ pub struct Effects {
 }
 
 impl Effects {
+    #[must_use]
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             world: World::new(width, height),
@@ -73,6 +74,7 @@ impl Effects {
     }
 
     /// Borrows the current frame in painter's order until the next mutation.
+    #[must_use]
     pub fn sprites(&self) -> &[Sprite] {
         if self.direct {
             self.layers[0].sprites()

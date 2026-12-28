@@ -11,24 +11,29 @@ pub struct Edge {
 
 impl Edge {
     /// Window supporting this edge, including its physical rectangle.
+    #[must_use]
     pub fn window(&self) -> Window {
         self.window
     }
     /// Visible half-open spans in overlay-local pixels.
+    #[must_use]
     pub fn spans(&self) -> &[Range<i32>] {
         self.exposed.as_slice()
     }
     /// Whether the left and right ends can shed material.
+    #[must_use]
     pub fn free_ends(&self) -> [bool; 2] {
         self.free
     }
 
     /// Returns the fraction, contact X and exposed span for a downward crossing.
+    #[must_use]
     pub fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32, Range<i32>)> {
         let (fraction, x) = crossing(self.window.bounds.top.px(), from, to)?;
         Some((fraction, x, self.segment_at(x)?))
     }
 
+    #[must_use]
     pub fn segment_at(&self, x: f32) -> Option<Range<i32>> {
         segment_at(self.exposed.as_slice(), x)
     }
@@ -50,6 +55,7 @@ pub struct World {
 }
 
 impl World {
+    #[must_use]
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             cursor: None,
@@ -60,22 +66,27 @@ impl World {
         }
     }
 
+    #[must_use]
     pub fn cursor(&self) -> Option<CursorPath> {
         self.cursor
     }
 
+    #[must_use]
     pub fn size(&self) -> [u32; 2] {
         self.size
     }
 
+    #[must_use]
     pub fn windows(&self) -> &[Window] {
         &self.windows
     }
 
+    #[must_use]
     pub fn edges(&self) -> &[Edge] {
         &self.edges
     }
 
+    #[must_use]
     pub fn motion(&self, id: usize) -> Option<Motion> {
         let index = self.windows.iter().position(|window| window.id == id)?;
         self.tracks.get(index)

@@ -72,6 +72,7 @@ impl<'window> Renderer<'window> {
     }
 }
 
+#[must_use]
 pub fn is_device_lost(error: &Error) -> bool {
     matches!(
         error.code(),

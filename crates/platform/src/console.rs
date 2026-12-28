@@ -3,6 +3,7 @@ use windows::Win32::System::Console::{
 };
 
 /// Use an inherited pipe or file as-is. Only attach when the requested stream is missing.
+#[must_use]
 pub fn prepare_output(stderr: bool) -> bool {
     let stream = if stderr {
         STD_ERROR_HANDLE

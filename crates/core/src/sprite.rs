@@ -47,6 +47,7 @@ impl Default for Sprite {
 
 impl Sprite {
     /// Atlas quad centered in overlay pixels with nonnegative horizontal and vertical radii.
+    #[must_use]
     pub fn new(region: Region, [x, y]: [f32; 2], radii: [f32; 2]) -> Self {
         Self {
             x: finite(x),
@@ -58,6 +59,7 @@ impl Sprite {
     }
 
     /// Sets the straight RGB channels and clamps opacity to the unit interval.
+    #[must_use]
     pub fn painted(self, tint: [u8; 3], opacity: f32) -> Self {
         Self {
             tint,
@@ -67,6 +69,7 @@ impl Sprite {
     }
 
     /// Clockwise rotation in radians, with zero used for invalid angles.
+    #[must_use]
     pub fn rotated(self, rotation: f32) -> Self {
         Self {
             rotation: if rotation.is_finite() { rotation } else { 0.0 },
@@ -74,6 +77,7 @@ impl Sprite {
         }
     }
     /// Returns a copy offset by a displacement in local physical pixels.
+    #[must_use]
     pub fn translated(self, [dx, dy]: [f32; 2]) -> Self {
         Self {
             x: finite(self.x + dx),
@@ -82,6 +86,7 @@ impl Sprite {
         }
     }
     /// Sets the endpoint heights in pixels and the direction toward the support.
+    #[must_use]
     pub fn strip(self, profile: [f32; 2], inverted: bool) -> Self {
         Self {
             profile: Some(profile.map(|v| finite(v).max(0.0))),
@@ -90,26 +95,32 @@ impl Sprite {
         }
     }
     /// Clockwise angle in radians.
+    #[must_use]
     pub fn rotation(&self) -> f32 {
         self.rotation
     }
     /// Mask identifier for atlas sampling.
+    #[must_use]
     pub fn region(&self) -> Region {
         self.region
     }
     /// Straight sRGB bytes in RGB order.
+    #[must_use]
     pub fn tint(&self) -> [u8; 3] {
         self.tint
     }
     /// Straight alpha in the unit interval.
+    #[must_use]
     pub fn opacity(&self) -> f32 {
         self.opacity
     }
     /// Endpoint heights above the baseline in physical pixels, if this is a strip.
+    #[must_use]
     pub fn profile(&self) -> Option<[f32; 2]> {
         self.profile
     }
     /// Whether the strip extends downward from a top support.
+    #[must_use]
     pub fn inverted(&self) -> bool {
         self.inverted
     }
@@ -117,14 +128,17 @@ impl Sprite {
 
 impl Sprite {
     /// Horizontal center in local physical pixels.
+    #[must_use]
     pub fn x(&self) -> f32 {
         self.x
     }
     /// Vertical center in local physical pixels.
+    #[must_use]
     pub fn y(&self) -> f32 {
         self.y
     }
     /// Half width and height in local physical pixels.
+    #[must_use]
     pub fn radii(&self) -> [f32; 2] {
         self.radii
     }

@@ -37,15 +37,18 @@ impl CursorPath {
     }
 
     /// Start of the segment, in pixels relative to the current origin.
+    #[must_use]
     pub fn from(self) -> [f32; 2] {
         self.from
     }
 
     /// End of the segment in the same coordinate system.
+    #[must_use]
     pub fn to(self) -> [f32; 2] {
         self.to
     }
 
+    #[must_use]
     pub fn relative_to(self, [left, top]: [i32; 2]) -> Self {
         let local = |[x, y]: [f32; 2]| [x - left.px(), y - top.px()];
         Self {

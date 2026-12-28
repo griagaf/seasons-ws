@@ -45,6 +45,7 @@ pub struct Snow {
 }
 
 impl Snow {
+    #[must_use]
     pub fn new(width: u32, height: u32) -> Self {
         let width = width.max(1).px();
         let height = height.max(1).px();
@@ -150,6 +151,7 @@ impl Snow {
     }
 
     /// Active airborne flakes in depth order without window deposits.
+    #[must_use]
     pub fn flakes(&self) -> &[Sprite] {
         &self.sprites
     }
@@ -160,6 +162,7 @@ impl Snow {
         self.output.append(&self.sprites);
     }
 
+    #[must_use]
     pub fn sprite_count(&self) -> usize {
         self.sprites.len()
     }
