@@ -79,7 +79,10 @@ pub(crate) enum RunError {
 ///
 /// # Errors
 /// Returns the native failure when screen setup, tracking or drawing cannot continue.
-pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
+pub fn run(
+    overlays: &[Overlay<'_>],
+    preferences: &mut crate::preferences::Preferences,
+) -> Result<SessionEnd, RunError> {
     let mut group = ScreenGroup {
         screens: overlays
             .iter()
@@ -102,6 +105,7 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
             return Ok(end);
         }
         let now = Instant::now();
+        preferences.poll(now);
         if now < next_frame {
             continue;
         }

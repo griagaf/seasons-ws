@@ -49,6 +49,7 @@ dependencies = [
  "seasons-core",
  "seasons-platform",
  "seasons-render",
+ "seasons-settings",
  "thiserror",
 ]
 
