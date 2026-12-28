@@ -9,11 +9,11 @@ fn sweep(fps: usize) -> f32 {
         .iter()
         .enumerate()
         .find(|(_, s)| {
-            s.radii[0] > 2.5 && (s.x - 960.0).abs() < 150.0 && (s.y - 540.0).abs() < 150.0
+            s.radii()[0] > 2.5 && (s.x() - 960.0).abs() < 150.0 && (s.y() - 540.0).abs() < 150.0
         })
         .expect("large flake near the center");
     let origin = *flake;
-    let target = |i: usize| [origin.x - 300.0 + 1800.0 * i as f32 * dt, origin.y];
+    let target = |i: usize| [origin.x() - 300.0 + 1800.0 * i as f32 * dt, origin.y()];
     let mut calm = Effects::new(1920, 1080);
     let mut baseline = Vec::new();
     for i in 0..fps / 3 {
@@ -21,17 +21,17 @@ fn sweep(fps: usize) -> f32 {
         scene.frame(dt, Some(path), &mut out);
         calm.frame(dt, None, &mut baseline);
     }
-    let offset = out[index].x - baseline[index].x;
+    let offset = out[index].x() - baseline[index].x();
     assert!(offset > 10.0);
     for _ in 0..fps / 2 {
         scene.frame(dt, None, &mut out);
         calm.frame(dt, None, &mut baseline);
     }
-    let settled = out[index].x - baseline[index].x;
+    let settled = out[index].x() - baseline[index].x();
     assert!(settled > offset);
     scene.frame(dt, None, &mut out);
     calm.frame(dt, None, &mut baseline);
-    assert!((out[index].x - baseline[index].x - settled).abs() < 0.001);
+    assert!((out[index].x() - baseline[index].x() - settled).abs() < 0.001);
     settled
 }
 
@@ -46,9 +46,9 @@ fn resuming_does_not_dump_the_remaining_push_into_one_frame() {
     let (before, after) = previous
         .iter()
         .zip(&out)
-        .find(|(s, _)| (s.x - 960.0).abs() < 500.0 && (s.y - 540.0).abs() < 50.0)
+        .find(|(s, _)| (s.x() - 960.0).abs() < 500.0 && (s.y() - 540.0).abs() < 50.0)
         .expect("flake in the swipe");
-    assert!((after.x - before.x).abs() < 0.1);
+    assert!((after.x() - before.x()).abs() < 0.1);
 }
 
 #[test]

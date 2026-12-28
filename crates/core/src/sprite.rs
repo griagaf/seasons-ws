@@ -20,9 +20,9 @@ pub struct Sprite {
     pub(crate) region: Region,
     /// Straight RGB, with independent linear alpha in opacity.
     pub(crate) tint: [u8; 3],
-    pub x: f32,
-    pub y: f32,
-    pub radii: [f32; 2],
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) radii: [f32; 2],
     pub(crate) opacity: f32,
     /// Crest heights in pixels above the lower left and right corners, or None for an atlas sprite.
     pub(crate) profile: Option<[f32; 2]>,
@@ -116,5 +116,20 @@ impl Sprite {
     /// Whether the strip extends downward from a top support.
     pub fn inverted(&self) -> bool {
         self.inverted
+    }
+}
+
+impl Sprite {
+    /// Horizontal center in local physical pixels.
+    pub fn x(&self) -> f32 {
+        self.x
+    }
+    /// Vertical center in local physical pixels.
+    pub fn y(&self) -> f32 {
+        self.y
+    }
+    /// Half width and height in local physical pixels.
+    pub fn radii(&self) -> [f32; 2] {
+        self.radii
     }
 }

@@ -21,7 +21,7 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
         snow.on_windows(&world);
         for sprite in &mut expected {
             if sprite.profile().is_some() {
-                sprite.x += 4.0;
+                *sprite = sprite.translated([4.0, 0.0]);
             }
         }
         let mut actual = Vec::new();

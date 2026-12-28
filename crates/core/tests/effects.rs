@@ -42,11 +42,11 @@ fn additional_layer_observes_occlusion_and_appends_after_snow() {
     let ptr = out.as_ptr();
     effects.frame(0.1, None, &mut out);
     assert_eq!(
-        out.last().map(|s| (s.x, s.y, s.radii)),
+        out.last().map(|s| (s.x(), s.y(), s.radii())),
         Some((10.0, 5.0, [2.0; 2]))
     );
     effects.frame(0.1, None, &mut out);
-    assert_eq!(out.last().map(|s| (s.x, s.y)), Some((20.0, 15.0)));
+    assert_eq!(out.last().map(|s| (s.x(), s.y())), Some((20.0, 15.0)));
     effects.sync_at([], Duration::ZERO);
     effects.frame(0.1, None, &mut out);
     assert!((1001..=1064).contains(&out.len()));

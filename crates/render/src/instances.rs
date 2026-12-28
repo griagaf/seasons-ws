@@ -29,10 +29,10 @@ impl Instance {
         let [red, green, blue] = sprite.tint();
         Self {
             bounds: [
-                sprite.x * scale_x - 1.0,
-                1.0 - sprite.y * scale_y,
-                sprite.radii[0] * scale_x,
-                sprite.radii[1] * scale_y,
+                sprite.x() * scale_x - 1.0,
+                1.0 - sprite.y() * scale_y,
+                sprite.radii()[0] * scale_x,
+                sprite.radii()[1] * scale_y,
             ],
             // Negative opacity encodes a strip anchored to the viewport ceiling.
             opacity: if sprite.inverted() {
