@@ -75,9 +75,12 @@ pub(crate) enum RunError {
 /// # Errors
 /// Returns the native failure when screen setup, tracking or drawing cannot continue.
 pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
-    let mut screens: Vec<_> = overlays.iter().map(Screen::new).collect();
+    let mut group = ScreenGroup {
+        screens: overlays.iter().map(Screen::new).collect(),
+        pointer: Pointer::default(),
+    };
     let mut tracker = WindowTracker::new(overlays)?;
-    let mut pointer = Pointer::default();
+
     let start = Instant::now();
     let mut last_frame = start;
     let mut next_frame = last_frame;
@@ -93,19 +96,22 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
         }
 
         if let Some(snapshot) = tracker.refresh()? {
-            for screen in &mut screens {
+            for screen in &mut group.screens {
                 screen.sync(snapshot, now.duration_since(start));
             }
         }
         let dt = now.duration_since(last_frame).as_secs_f32();
-        let input = pointer.sample(&mut screens, dt);
-        let frame = screens
+        let input = group.sample(dt);
+        let frame = group
+            .screens
             .iter_mut()
             .enumerate()
             .try_for_each(|(index, screen)| {
-                let mark = pointer
-                    .gesture
-                    .local(input.marker, index, screen.overlay.origin());
+                let mark =
+                    group
+                        .pointer
+                        .gesture
+                        .local(input.marker, index, screen.overlay.origin());
                 screen.draw(dt, input.wind, mark)
             });
         last_frame = now;
@@ -129,31 +135,39 @@ struct FrameInput {
     marker: Option<[i32; 2]>,
 }
 
-impl Pointer {
-    fn sample(&mut self, screens: &mut [Screen<'_>], dt: f32) -> FrameInput {
+/// Owns the screens and shared pointer history for one display configuration.
+struct ScreenGroup<'a> {
+    screens: Vec<Screen<'a>>,
+    pointer: Pointer,
+}
+impl ScreenGroup<'_> {
+    fn sample(&mut self, dt: f32) -> FrameInput {
         let position = seasons_platform::cursor_position();
-        let path = self.cursor.sample(position, dt);
-        let was_rolling = matches!(self.gesture, gesture::Gesture::Rolling(_));
+        let path = self.pointer.cursor.sample(position, dt);
+        let was_rolling = matches!(self.pointer.gesture, gesture::Gesture::Rolling(_));
         let key = seasons_platform::mold_key();
         if was_rolling
             && key == seasons_platform::MoldKey::Released
             && position.is_some()
             && dt <= 0.1
         {
-            for screen in screens.iter_mut() {
+            for screen in &mut self.screens {
                 screen
                     .effects
-                    .toss(gesture::impulse(path, dt, self.velocity));
+                    .toss(gesture::impulse(path, dt, self.pointer.velocity));
             }
         }
-        let point = self.gesture.sample(key, position, dt);
-        for (index, screen) in screens.iter_mut().enumerate() {
-            let local = self.gesture.local(point, index, screen.overlay.origin());
+        let point = self.pointer.gesture.sample(key, position, dt);
+        for (index, screen) in self.screens.iter_mut().enumerate() {
+            let local = self
+                .pointer
+                .gesture
+                .local(point, index, screen.overlay.origin());
             let active = screen.effects.mold(local);
-            self.gesture.contact(index, active);
+            self.pointer.gesture.contact(index, active);
         }
-        let rolling = matches!(self.gesture, gesture::Gesture::Rolling(_));
-        self.velocity = if rolling && was_rolling {
+        let rolling = matches!(self.pointer.gesture, gesture::Gesture::Rolling(_));
+        self.pointer.velocity = if rolling && was_rolling {
             gesture::impulse(path, dt, [0.; 2])
         } else {
             [0.; 2]
