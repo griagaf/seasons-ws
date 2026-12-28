@@ -1,3 +1,5 @@
+//! End-to-end motion checks on deterministic scene snapshots.
+
 use std::time::Duration;
 
 use seasons_core::{Effect, Effects, Motion, Rect, Snow, Sprite, Window, World};

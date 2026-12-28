@@ -2,17 +2,23 @@ use std::time::Duration;
 
 use crate::{CursorPath, Snow, Sprite, Window, World};
 
+/// Simulation layer that owns its evolving state and ordered geometry.
 pub trait Effect {
+    /// Receives one immutable snapshot when the visible desktop changes.
     fn on_windows(&mut self, _world: &World) {}
+    /// Handles rolling at a monitor-local point in pixels. Returns whether captured.
     fn mold(&mut self, _world: &World, _point: Option<[f32; 2]>) -> bool {
         false
     }
+    /// Releases captured geometry with a local velocity in pixels per second.
     fn toss(&mut self, _velocity: [f32; 2]) {}
+    /// Advances this layer by dt seconds against a shared scene snapshot.
     fn update(&mut self, dt: f32, world: &World);
     /// Borrows the current layer in draw order until the next update.
     fn sprites(&self) -> &[Sprite];
 }
 
+/// Ordered set of effect layers and their shared monitor geometry.
 pub struct Effects {
     foreground: crate::SpriteBuffer,
     direct: bool,
@@ -22,6 +28,7 @@ pub struct Effects {
 
 impl Effects {
     #[must_use]
+    /// Starts a snowfall scene for a physical pixel extent.
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             world: World::new(width, height),
@@ -31,11 +38,13 @@ impl Effects {
         }
     }
 
+    /// Appends a layer after synchronizing it to the latest snapshot.
     pub fn add(&mut self, mut effect: impl Effect + 'static) {
         effect.on_windows(&self.world);
         self.layers.push(Box::new(effect));
     }
 
+    /// Replaces windows in front-to-back order at elapsed session time.
     pub fn sync_at(&mut self, windows: impl IntoIterator<Item = Window>, time: Duration) {
         self.world.sync_at(windows, time);
         for effect in &mut self.layers {

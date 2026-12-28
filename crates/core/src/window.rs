@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Half-open physical pixel bounds in overlay-local coordinates.
 pub struct Rect {
     pub(crate) left: i32,
     pub(crate) top: i32,
@@ -9,6 +10,7 @@ pub struct Rect {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Identity and geometry of one supporting window at a snapshot time.
 pub struct Window {
     pub(crate) id: usize,
     pub(crate) corner: i32,

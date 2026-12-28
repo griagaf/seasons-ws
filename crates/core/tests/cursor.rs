@@ -1,3 +1,5 @@
+//! End-to-end cursor checks on deterministic scene snapshots.
+
 use seasons_core::{Cursor, CursorPath, Effects};
 
 fn sweep(fps: u16) -> f32 {

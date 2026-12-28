@@ -1,3 +1,5 @@
+//! End-to-end effects checks on deterministic scene snapshots.
+
 use seasons_core::{Effect, Effects, Rect, Region, Snow, Sprite, Window, World};
 use std::time::Duration;
 

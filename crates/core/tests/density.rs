@@ -1,3 +1,5 @@
+//! End-to-end density checks on deterministic scene snapshots.
+
 use seasons_core::{Effect, Rect, Snow, Window, World};
 use std::time::Duration;
 

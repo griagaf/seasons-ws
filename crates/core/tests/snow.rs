@@ -1,3 +1,5 @@
+//! End-to-end snow checks on deterministic scene snapshots.
+
 use seasons_core::{Effect, Snow, Sprite, World};
 
 #[test]
