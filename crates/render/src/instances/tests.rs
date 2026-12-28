@@ -67,6 +67,7 @@ fn atlas_layers_cover_exactly_the_available_indices() {
                 17,
                 234,
                 u8::try_from(index).expect("atlas index fits a byte")
+                    | if index == 4 { 128 } else { 0 }
             ]
         );
         assert_eq!(packed.shape, [-1.25, -0.5]);

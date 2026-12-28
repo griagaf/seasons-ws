@@ -18,6 +18,16 @@ pub enum Region {
 }
 
 impl Region {
+    /// Returns the array slot and a high bit for padded distance-field shading.
+    #[must_use]
+    pub const fn packed(self) -> u8 {
+        if matches!(self, Self::Snowball) {
+            self as u8 | 128
+        } else {
+            self as u8
+        }
+    }
+
     /// Number of packed atlas layers.
     pub const COUNT: usize = Self::Snowball as usize + 1;
 }

@@ -31,7 +31,7 @@ impl Instance {
             Primitive::Atlas(q) => (
                 [q.rotation(), -scale_x / scale_y],
                 sprite.opacity(),
-                q.region() as u8,
+                q.region().packed(),
             ),
             Primitive::Strip(c) => {
                 let opacity = if c.inverted() {
