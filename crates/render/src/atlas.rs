@@ -21,7 +21,7 @@ const SIDE: usize = 32;
 #[allow(clippy::cast_possible_truncation)]
 const SIDE_D3D: u32 = SIDE as u32;
 #[allow(clippy::cast_possible_truncation)]
-const ARRAY_D3D: u32 = Region::COUNT as u32;
+const ARRAY_D3D: u32 = Region::BUILTINS.len() as u32;
 
 fn texel_center(i: usize) -> f32 {
     let local = f32::from(u16::try_from(i).unwrap_or_default());
@@ -38,19 +38,13 @@ fn texels(region: Region) -> [u8; SIDE * SIDE] {
 }
 
 pub fn texture_view(device: &ID3D11Device) -> Result<ID3D11ShaderResourceView> {
-    let pixels = [
-        Region::Flake,
-        Region::Drop,
-        Region::Leaf,
-        Region::Light,
-        Region::Snowball,
-    ]
-    .map(texels);
-    let data: [_; Region::COUNT] = pixels.each_ref().map(|pixels| D3D11_SUBRESOURCE_DATA {
-        pSysMem: pixels.as_ptr().cast(),
-        SysMemPitch: SIDE_D3D,
-        ..Default::default()
-    });
+    let pixels = Region::BUILTINS.map(texels);
+    let data: [_; Region::BUILTINS.len()] =
+        pixels.each_ref().map(|pixels| D3D11_SUBRESOURCE_DATA {
+            pSysMem: pixels.as_ptr().cast(),
+            SysMemPitch: SIDE_D3D,
+            ..Default::default()
+        });
     let desc = D3D11_TEXTURE2D_DESC {
         Width: SIDE_D3D,
         Height: SIDE_D3D,

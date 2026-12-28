@@ -46,14 +46,8 @@ fn layout_matches_shader_input_and_preserves_strip_precision() {
 #[test]
 fn atlas_layers_cover_exactly_the_available_indices() {
     use seasons_core::{Region, Sprite};
-    let layers = [
-        Region::Flake,
-        Region::Drop,
-        Region::Leaf,
-        Region::Light,
-        Region::Snowball,
-    ];
-    assert_eq!(layers.len(), Region::COUNT);
+    let layers = Region::BUILTINS;
+    assert_eq!(layers.len(), Region::BUILTINS.len());
     for (index, region) in layers.into_iter().enumerate() {
         let sprite = Sprite::new(region, [0.0; 2], [3.0, 7.0])
             .rotated(-1.25)

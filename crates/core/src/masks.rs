@@ -28,8 +28,14 @@ impl Region {
         }
     }
 
-    /// Number of packed atlas layers.
-    pub const COUNT: usize = Self::Snowball as usize + 1;
+    /// Default mask bank, in upload order.
+    pub const BUILTINS: [Self; 5] = [
+        Self::Flake,
+        Self::Drop,
+        Self::Leaf,
+        Self::Light,
+        Self::Snowball,
+    ];
 }
 
 /// R8 stores a normalized byte. Rounding a clamped finite sample stays in 0..=255.
