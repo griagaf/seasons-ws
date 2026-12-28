@@ -76,6 +76,16 @@ pub(crate) enum RunError {
     Render(#[from] RenderError),
 }
 
+fn idle(preferences: &mut crate::preferences::Preferences) -> Result<SessionEnd, RunError> {
+    const IDLE_INTERVAL: Duration = Duration::from_millis(500);
+    loop {
+        preferences.poll(Instant::now());
+        if let Some(end) = seasons_platform::wait(IDLE_INTERVAL)? {
+            return Ok(end);
+        }
+    }
+}
+
 /// Runs the Windows message pump and draws the current display configuration.
 ///
 /// # Errors
@@ -86,12 +96,7 @@ pub fn run(
 ) -> Result<SessionEnd, RunError> {
     let mut group = ScreenGroup::new(overlays, &preferences.values);
     if group.screens.is_empty() {
-        loop {
-            preferences.poll(Instant::now());
-            if let Some(end) = seasons_platform::wait(Duration::from_millis(500))? {
-                return Ok(end);
-            }
-        }
+        return idle(preferences);
     }
     let mut tracker = WindowTracker::new(overlays)?;
 
@@ -116,17 +121,7 @@ pub fn run(
             }
         }
         let dt = now.duration_since(last_frame).as_secs_f32();
-        let input = group.sample(dt, &preferences.values);
-        let frame = group
-            .screens
-            .iter_mut()
-            .enumerate()
-            .try_for_each(|(index, screen)| {
-                let mark = group
-                    .pointer
-                    .marker(&input.marker, index, screen.overlay.origin());
-                screen.draw(dt, input.wind, mark)
-            });
+        let frame = group.present(dt, &preferences.values);
         last_frame = now;
         next_frame = match frame {
             Ok(()) => (next_frame + FRAME_INTERVAL).max(now),
@@ -193,6 +188,19 @@ fn configure(mut effects: Effects, settings: &Settings) -> Effects {
 }
 
 impl ScreenGroup<'_> {
+    fn present(&mut self, dt: f32, settings: &Settings) -> Result<(), RenderError> {
+        let input = self.sample(dt, settings);
+        self.screens
+            .iter_mut()
+            .enumerate()
+            .try_for_each(|(index, screen)| {
+                let mark = self
+                    .pointer
+                    .marker(&input.marker, index, screen.overlay.origin());
+                screen.draw(dt, input.wind, mark)
+            })
+    }
+
     fn sample(&mut self, dt: f32, settings: &Settings) -> FrameInput {
         let position = (settings.cursor_wind || settings.snowballs)
             .then(seasons_platform::cursor_position)
