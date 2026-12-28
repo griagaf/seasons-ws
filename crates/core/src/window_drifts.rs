@@ -7,6 +7,28 @@ mod balls;
 #[cfg(test)]
 mod tests;
 
+const BASE_RADIUS_PX: f32 = 1.4;
+const INITIAL_OPACITY: f32 = 0.75;
+const SPILL_TINT: [u8; 3] = [229, 241, 255];
+const VARIATION_PER_PX: f32 = 0.618;
+const FALL_SPREAD_PX_PER_SEC: f32 = 36.0;
+const FALL_MIN_PX_PER_SEC: f32 = 8.0;
+const FALL_RANGE_PX_PER_SEC: f32 = 48.0;
+const HEIGHT_TO_RADIUS: f32 = 0.45;
+const MIN_RADIUS_PX: f32 = 1.0;
+const MAX_RADIUS_PX: f32 = 4.0;
+const GRAVITY_PX_PER_SEC2: f32 = 540.0;
+const FADE_PER_SEC: f32 = 0.3;
+const DUST_GRAVITY_PX_PER_SEC2: f32 = 130.0;
+const DUST_FADE_PER_SEC: f32 = 1.0;
+const WINDOW_TRANSFER: f32 = 0.3;
+const MAX_TRANSFER_PX_PER_SEC: f32 = 360.0;
+const LIFT_PX_PER_SEC: f32 = 25.0;
+const LIFT_RANGE_PX_PER_SEC: f32 = 20.0;
+const SLIDE_PX_PER_SEC: f32 = 12.0;
+const SLIDE_RANGE_PX_PER_SEC: f32 = 14.0;
+const DROP_PX_PER_SEC: f32 = 4.0;
+const DROP_RANGE_PX_PER_SEC: f32 = 9.0;
 const MAX_SPILLS: usize = 64;
 const SHAKE_ACCELERATION: f32 = 20_000.0;
 
@@ -23,14 +45,14 @@ struct Landing {
 
 impl Spill {
     fn new([x, y]: [f32; 2], velocity: [f32; 2], variation: f32) -> Self {
-        let radius = 1.4 + variation;
+        let radius = BASE_RADIUS_PX + variation;
         Self {
             sprite: Sprite {
                 x,
                 y,
                 radii: [radius; 2],
-                opacity: 0.75,
-                tint: [229, 241, 255],
+                opacity: INITIAL_OPACITY,
+                tint: SPILL_TINT,
                 profile: None,
                 ..Sprite::default()
             },
@@ -41,19 +63,23 @@ impl Spill {
     }
 
     fn falling(position: [f32; 2], height: f32) -> Self {
-        let variation = (position[0] * 0.618).fract();
-        let velocity = [36.0 * variation - 18.0, 8.0 + 48.0 * variation];
+        let variation = (position[0] * VARIATION_PER_PX).fract();
+        let velocity = [
+            FALL_SPREAD_PX_PER_SEC * variation - FALL_SPREAD_PX_PER_SEC / 2.0,
+            FALL_MIN_PX_PER_SEC + FALL_RANGE_PX_PER_SEC * variation,
+        ];
         let mut flake = Self::new(position, velocity, variation);
-        flake.sprite.radii = [(height * 0.45).clamp(1.0, 4.0) + variation; 2];
+        flake.sprite.radii =
+            [(height * HEIGHT_TO_RADIUS).clamp(MIN_RADIUS_PX, MAX_RADIUS_PX) + variation; 2];
         flake.landing = Some(Landing { ignore: None });
         flake
     }
 
     fn advance(&mut self, dt: f32) -> bool {
         let (gravity, fade) = if self.landing.is_some() {
-            (540.0, 0.3)
+            (GRAVITY_PX_PER_SEC2, FADE_PER_SEC)
         } else {
-            (130.0, 1.0)
+            (DUST_GRAVITY_PX_PER_SEC2, DUST_FADE_PER_SEC)
         };
         self.velocity[1] += gravity * dt;
         self.sprite.x += self.velocity[0] * dt;
@@ -163,11 +189,14 @@ impl Profiles {
                 && motion.acceleration[0].hypot(motion.acceleration[1]) > SHAKE_ACCELERATION
             {
                 let [vx, vy] = motion.velocity;
-                let transfer = 0.3_f32.min(360.0 / vx.hypot(vy));
+                let transfer = WINDOW_TRANSFER.min(MAX_TRANSFER_PX_PER_SEC / vx.hypot(vy));
                 let slots = MAX_SPILLS - self.spills.len();
                 profile.drift.shake(edge, slots, |position| {
-                    let variation = (position[0] * 0.618).fract();
-                    let velocity = [vx * transfer, vy * transfer - 25.0 - 20.0 * variation];
+                    let variation = (position[0] * VARIATION_PER_PX).fract();
+                    let velocity = [
+                        vx * transfer,
+                        vy * transfer - LIFT_PX_PER_SEC - LIFT_RANGE_PX_PER_SEC * variation,
+                    ];
                     self.spills.push(Spill::new(position, velocity, variation));
                 });
             }
@@ -274,9 +303,12 @@ impl Profiles {
             && let Some((origin, y)) = drift.overflow(x, span)
             && edge.free[usize::from(origin > x)]
         {
-            let variation = (x + self.spills.len() as f32 * 0.618).fract();
+            let variation = (x + self.spills.len() as f32 * VARIATION_PER_PX).fract();
             let outward = (origin - x).signum();
-            let velocity = [outward * (12.0 + 14.0 * variation), 4.0 + 9.0 * variation];
+            let velocity = [
+                outward * (SLIDE_PX_PER_SEC + SLIDE_RANGE_PX_PER_SEC * variation),
+                DROP_PX_PER_SEC + DROP_RANGE_PX_PER_SEC * variation,
+            ];
             self.spills
                 .push(Spill::new([origin, y], velocity, variation));
         }

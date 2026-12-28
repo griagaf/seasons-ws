@@ -1,5 +1,11 @@
 use crate::{CursorPath, Sprite};
 
+const MIN_PATH_PX: f32 = 1.0;
+const SWEEP_TRANSFER: f32 = 0.1;
+const MAX_IMPULSE_PX_PER_SEC: f32 = 240.0;
+const TANGENCY_EPSILON_PX_SQUARED: f32 = 0.001;
+const PUSH_PER_RADIUS_PX: f32 = 0.12;
+const RESIDUAL_PX: f32 = 0.2;
 const REACH: f32 = 120.0;
 const SWEEP_SPEED: f32 = 900.0;
 const BRUSH_RADIUS: f32 = 5.0;
@@ -18,7 +24,7 @@ impl Gust {
         let dx = path.to[0] - path.from[0];
         let dy = path.to[1] - path.from[1];
         let length = dx.hypot(dy);
-        if length < 1.0 || !length.is_finite() {
+        if length < MIN_PATH_PX || !length.is_finite() {
             return None;
         }
         Some(Self {
@@ -33,7 +39,7 @@ impl Gust {
         if speed < SWEEP_SPEED {
             return None;
         }
-        let impulse = (speed * 0.1).min(240.0);
+        let impulse = (speed * SWEEP_TRANSFER).min(MAX_IMPULSE_PX_PER_SEC);
         Some(self.direction.map(|v| v * impulse))
     }
 
@@ -45,7 +51,8 @@ impl Gust {
         let side_x = x - along * dx;
         let side_y = y - along * dy;
         // Include tangencies after rounding the unit direction.
-        side_x * side_x + side_y * side_y <= BRUSH_RADIUS * BRUSH_RADIUS + 0.001
+        side_x * side_x + side_y * side_y
+            <= BRUSH_RADIUS * BRUSH_RADIUS + TANGENCY_EPSILON_PX_SQUARED
     }
 
     pub fn push(&self, flake: &Sprite, pending: &mut [f32; 2]) {
@@ -66,7 +73,7 @@ impl Gust {
         }
         // Integrate 1 - distance² / reach² over the part inside the circle.
         let mean = square - (low * low + low * high + high * high) / 3.0;
-        let push = (high - low) * mean / (REACH * REACH) * flake.radii[0] * 0.12;
+        let push = (high - low) * mean / (REACH * REACH) * flake.radii[0] * PUSH_PER_RADIUS_PX;
         pending[0] += dx * push;
         pending[1] += dy * push;
     }
@@ -77,7 +84,7 @@ pub(super) fn drift(pending: &mut [f32; 2], release: f32) -> [f32; 2] {
         return [0.0; 2];
     }
     let remaining = pending.map(|v| v * (1.0 - release));
-    if remaining[0].abs().max(remaining[1].abs()) < 0.2 {
+    if remaining[0].abs().max(remaining[1].abs()) < RESIDUAL_PX {
         return std::mem::take(pending);
     }
     let step = pending.map(|v| v * release);
