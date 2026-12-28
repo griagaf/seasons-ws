@@ -9,6 +9,7 @@
 //! ```
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Desktop preferences in the versioned settings file.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -20,6 +21,8 @@ pub struct Settings {
     pub enabled: bool,
     /// Stable effect key.
     pub effect: String,
+    /// Integer controls keyed by effect and parameter identifiers.
+    pub parameters: BTreeMap<String, BTreeMap<String, i64>>,
     /// Enable cursor gusts and sweeping.
     pub cursor_wind: bool,
     /// Enable molding and throwing with Shift.
@@ -40,6 +43,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             enabled: true,
+            parameters: BTreeMap::new(),
             effect: "snow".into(),
             cursor_wind: true,
             snowballs: true,
@@ -50,4 +54,59 @@ impl Default for Settings {
             emergency_exit: true,
         }
     }
+}
+
+const VERSION: i64 = 1;
+
+/// Failure to decode a versioned preferences file.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// Malformed document or incompatible field type.
+    #[error("invalid settings TOML")]
+    Invalid,
+    /// Another format needs its own reader and must be preserved.
+    #[error("unsupported settings version {0}")]
+    Version(i64),
+    /// Settings could not be represented in TOML.
+    #[error("cannot encode settings")]
+    Encode(#[from] toml::ser::Error),
+}
+
+impl Settings {
+    /// Reads a versioned TOML document, ignoring unknown fields.
+    ///
+    /// # Errors
+    /// Returns [`Error::Invalid`] for missing versions or invalid data and
+    /// [`Error::Version`] for unsupported formats.
+    pub fn parse(source: &str) -> Result<Self, Error> {
+        let table: toml::Table = toml::from_str(source).map_err(|_| Error::Invalid)?;
+        match table.get("version").and_then(toml::Value::as_integer) {
+            Some(VERSION) => table.try_into().map_err(|_| Error::Invalid),
+            Some(other) => Err(Error::Version(other)),
+            None => Err(Error::Invalid),
+        }
+    }
+
+    /// Encodes all preferences with the current format version.
+    ///
+    /// # Errors
+    /// Returns [`Error::Encode`] if serialization fails.
+    pub fn encode(&self) -> Result<String, Error> {
+        let mut table = toml::Table::try_from(self)?;
+        table.insert("version".into(), VERSION.into());
+        Ok(toml::to_string_pretty(&table)?)
+    }
+}
+
+#[test]
+fn format_requires_version_and_accepts_extensions() -> Result<(), Error> {
+    assert!(matches!(Settings::parse(""), Err(Error::Invalid)));
+    assert!(matches!(
+        Settings::parse("version=2\nenabled=1"),
+        Err(Error::Version(2))
+    ));
+    let settings = Settings::parse("version=1\nextra=true\n[parameters.snow]\ncount=200")?;
+    assert_eq!(settings.parameters["snow"]["count"], 200);
+    assert_eq!(Settings::parse(&settings.encode()?)?, settings);
+    Ok(())
 }

@@ -76,7 +76,9 @@ dependencies = [
 name = "seasons-settings"
 version = "0.1.0"
 dependencies = [
+ "seasons-core",
  "serde",
+ "thiserror",
  "toml",
 ]
 
