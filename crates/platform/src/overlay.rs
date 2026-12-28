@@ -155,7 +155,7 @@ pub fn with_overlays<E: From<OverlayError>>(
 fn session<E: From<OverlayError>>(
     class: &WindowClass,
     bounds: Vec<RECT>,
-    run: &mut impl FnMut(&[Overlay<'_>]) -> Result<SessionEnd, E>,
+    run: impl FnOnce(&[Overlay<'_>]) -> Result<SessionEnd, E>,
 ) -> Result<SessionEnd, E> {
     let mut windows = Vec::with_capacity(bounds.len());
     for &rect in &bounds {

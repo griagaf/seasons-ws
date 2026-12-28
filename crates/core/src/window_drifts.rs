@@ -97,24 +97,26 @@ struct SnowSupport {
     exposed: Vec<Range<i32>>,
 }
 
+/// Returns impact X, free span, support index and its edge in matching Z order.
 fn first_contact<'a>(
-    profiles: &'a mut [SnowSupport],
+    profiles: &[SnowSupport],
     world: &'a World,
     [from, to]: [[f32; 2]; 2],
     landing: &Landing,
-) -> Option<(f32, Range<i32>, &'a mut SnowProfile, &'a Edge)> {
-    let (_, x, span, drift, edge) = profiles
-        .iter_mut()
+) -> Option<(f32, Range<i32>, usize, &'a Edge)> {
+    let (_, x, span, index, edge) = profiles
+        .iter()
         .zip(world.edges())
-        .filter_map(|(profile, edge)| {
+        .enumerate()
+        .filter_map(|(index, (profile, edge))| {
             if landing.ignore == Some(profile.id) {
                 return None;
             }
             let (fraction, x, span) = edge.crossing(from, to)?;
-            Some((fraction, x, span, &mut profile.drift, edge))
+            Some((fraction, x, span, index, edge))
         })
         .min_by(|left, right| left.0.total_cmp(&right.0))?;
-    Some((x, span, drift, edge))
+    Some((x, span, index, edge))
 }
 
 #[cfg(test)]
@@ -160,11 +162,12 @@ impl WindowSnow {
                 self.profiles.swap(used, last);
             }
             let profile = &mut self.profiles[used];
-            profile.exposed.clone_from(&edge.exposed);
+            profile.exposed.clear();
+            profile.exposed.extend_from_slice(edge.spans());
             profile.drift.set_edge(window.support(), window.bounds.top);
             profile.drift.corner = window.corner;
             profile.drift.phase = (window.id % 997) as f32;
-            if !edge.exposed.is_empty()
+            if !edge.spans().is_empty()
                 && self.spills.len() < MAX_SPILLS
                 && let Some(motion) = world.motion(window.id)
                 && motion.acceleration[0].hypot(motion.acceleration[1]) > SHAKE_ACCELERATION
@@ -192,7 +195,7 @@ impl WindowSnow {
             if slots == 0 {
                 break;
             }
-            if edge.exposed.is_empty() {
+            if edge.spans().is_empty() {
                 continue;
             }
             let source = profile.id;
@@ -226,14 +229,14 @@ impl WindowSnow {
         }
     }
 
-    pub fn emit(&self, world: &World, out: &mut Vec<Sprite>) {
+    pub fn emit(&self, world: &World, mut out: crate::SpriteBuffer) -> crate::SpriteBuffer {
         for (profile, edge) in self.profiles.iter().zip(world.edges()).rev() {
-            for segment in &edge.exposed {
-                profile.drift.emit_segment(segment.clone(), out);
+            for segment in edge.spans() {
+                out = profile.drift.emit_segment(segment.clone(), out);
             }
         }
         out.extend(self.spills.iter().map(|spill| spill.sprite));
-        self.emit_balls(world, out);
+        self.emit_balls(world, out)
     }
 
     pub(super) fn smooth(&mut self, world: &World, dt: f32) {
@@ -249,9 +252,10 @@ impl WindowSnow {
             }
             let to = [spill.sprite.x, spill.sprite.y];
             if let Some(landing) = &spill.landing
-                && let Some((x, span, drift, _)) =
-                    first_contact(&mut self.profiles, world, [from, to], landing)
+                && let Some((x, span, index, _)) =
+                    first_contact(&self.profiles, world, [from, to], landing)
             {
+                let drift = &mut self.profiles[index].drift;
                 if spill.pile_area > 0.0 {
                     drift.pile(span, x, spill.pile_area);
                     return false;
@@ -261,7 +265,7 @@ impl WindowSnow {
             spill.sprite.y - spill.sprite.radii[1] < bottom
         });
         for (profile, edge) in self.profiles.iter_mut().zip(world.edges()) {
-            if !edge.exposed.is_empty() {
+            if !edge.spans().is_empty() {
                 profile.drift.smooth(dt);
             }
         }
@@ -269,14 +273,12 @@ impl WindowSnow {
 
     /// Deposits at the first exposed crossing. Returns true if the flake should respawn.
     pub fn settle(&mut self, world: &World, from: [f32; 2], to: [f32; 2]) -> bool {
-        let Some((x, span, drift, edge)) = first_contact(
-            &mut self.profiles,
-            world,
-            [from, to],
-            &Landing { ignore: None },
-        ) else {
+        let Some((x, span, index, edge)) =
+            first_contact(&self.profiles, world, [from, to], &Landing { ignore: None })
+        else {
             return false;
         };
+        let drift = &mut self.profiles[index].drift;
         if !drift.deposit(x) || drift.covers_width() {
             return false;
         }

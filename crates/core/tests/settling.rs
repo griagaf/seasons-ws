@@ -19,11 +19,11 @@ fn crossing_flakes_feed_the_drift_and_respawn_above_the_screen() {
     snow.on_windows(&world);
 
     let (mut before, mut after, mut expected) = (Vec::new(), Vec::new(), Vec::new());
-    snow.emit(&mut before);
+    before.extend_from_slice(snow.flakes());
     falling.update(0.05, &World::new(120, 90));
-    falling.emit(&mut expected);
+    expected.extend_from_slice(falling.flakes());
     Effect::update(&mut snow, 0.05, &world);
-    snow.emit(&mut after);
+    after.extend_from_slice(snow.flakes());
 
     let mut landed = 0;
     for (i, ((start, falling), actual)) in before.iter().zip(&expected).zip(&after).enumerate() {
@@ -41,8 +41,7 @@ fn crossing_flakes_feed_the_drift_and_respawn_above_the_screen() {
         assert_eq!(actual, falling);
     }
     assert!(landed > 0);
-    let mut scene = Vec::new();
-    Effect::emit(&snow, &world, &mut scene);
+    let scene = snow.sprites();
     assert!(scene.iter().any(|s| s.profile().is_some()));
 }
 
@@ -55,8 +54,7 @@ fn full_width_top_edge_collects_visible_snow_without_stopping_fall_below_it() {
         Effect::update(&mut snow, 0.05, &world);
     }
 
-    let mut sprites = Vec::new();
-    Effect::emit(&snow, &world, &mut sprites);
+    let mut sprites = snow.sprites().to_vec();
     sprites.retain(|s| s.profile().is_some());
     assert!(sprites.iter().any(|sprite| sprite.y() > 2.0));
     assert!(
@@ -65,6 +63,6 @@ fn full_width_top_edge_collects_visible_snow_without_stopping_fall_below_it() {
             .all(|sprite| sprite.y() - sprite.radii()[1] >= 0.0)
     );
     sprites.clear();
-    snow.emit(&mut sprites);
+    sprites.extend_from_slice(snow.flakes());
     assert!(sprites.iter().filter(|sprite| sprite.y() > 20.0).count() > 500);
 }

@@ -33,7 +33,7 @@ pub struct WindowTracker<'a> {
     _hooks: [Owned<HWINEVENTHOOK>; 5],
     scan: WindowScan,
     current: Vec<WindowBounds>,
-    pending: Vec<WindowBounds>,
+
     next_scan: Instant,
     initialized: bool,
 }
@@ -51,7 +51,7 @@ impl<'a> WindowTracker<'a> {
             ],
             scan: WindowScan::default(),
             current: Vec::new(),
-            pending: Vec::new(),
+
             next_scan: Instant::now(),
             initialized: false,
         })
@@ -65,7 +65,7 @@ impl<'a> WindowTracker<'a> {
         }
         if !self
             .scan
-            .collect(self.overlays, &mut self.pending)
+            .collect(self.overlays)
             .map_err(|source| OverlayError {
                 operation: "EnumWindows",
                 source,
@@ -77,10 +77,10 @@ impl<'a> WindowTracker<'a> {
         let initial = !self.initialized;
         self.initialized = true;
         self.next_scan = now + SCAN_INTERVAL;
-        if !initial && self.current == self.pending {
+        if !initial && self.current == self.scan.pending() {
             return Ok(None);
         }
-        std::mem::swap(&mut self.current, &mut self.pending);
+        self.current = self.scan.publish(std::mem::take(&mut self.current));
         Ok(Some(&self.current))
     }
 }

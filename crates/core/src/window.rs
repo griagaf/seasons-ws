@@ -81,39 +81,51 @@ impl Window {
         self.bounds.left.saturating_add(inset)..self.bounds.right.saturating_sub(inset)
     }
 
-    /// Replaces the output with visible intervals. All rectangles are overlay-local pixels.
-    pub fn exposed_top(self, size: [i32; 2], front: &[Self], out: &mut Vec<Range<i32>>) {
-        out.clear();
+    fn clipped_support(self, size: [i32; 2]) -> Range<i32> {
         let support = self.support();
         let clip = self.bounds.top_edge(size);
-        let edge = support.start.max(clip.start)..support.end.min(clip.end);
+        support.start.max(clip.start)..support.end.min(clip.end)
+    }
+}
+/// Reusable list of exposed segments on an upper edge in overlay pixels.
+#[derive(Default)]
+pub(crate) struct Spans(Vec<Range<i32>>);
+impl Spans {
+    /// Borrows the sorted half-open spans after clipping to the screen.
+    pub fn as_slice(&self) -> &[Range<i32>] {
+        &self.0
+    }
+
+    /// Recomputes the visible intervals of the support behind nearer windows.
+    pub fn update(&mut self, source: Window, size: [i32; 2], front: &[Window]) {
+        self.0.clear();
+        let edge = source.clipped_support(size);
         if edge.is_empty() {
             return;
         }
-        out.push(edge);
+        self.0.push(edge);
         for window in front {
             let rect = window.bounds;
-            if (rect.top..rect.bottom).contains(&self.bounds.top) && rect.left < rect.right {
-                subtract(out, rect.left..rect.right);
+            if (rect.top..rect.bottom).contains(&source.bounds.top) && rect.left < rect.right {
+                self.subtract(rect.left..rect.right);
             }
         }
-        out.sort_unstable_by_key(|range| range.start);
+        self.0.sort_unstable_by_key(|range| range.start);
     }
-}
-
-fn subtract(spans: &mut Vec<Range<i32>>, cover: Range<i32>) {
-    for index in (0..spans.len()).rev() {
-        let span = &spans[index];
-        let left = span.start..span.end.min(cover.start);
-        let right = span.start.max(cover.end)..span.end;
-        if right.is_empty() && left.is_empty() {
-            spans.swap_remove(index);
-        } else if left.is_empty() {
-            spans[index] = right;
-        } else {
-            spans[index] = left;
-            if !right.is_empty() {
-                spans.push(right);
+    fn subtract(&mut self, cover: Range<i32>) {
+        for index in (0..self.0.len()).rev() {
+            let span = &self.0[index];
+            let left = span.start..span.end.min(cover.start);
+            let right = span.start.max(cover.end)..span.end;
+            if right.is_empty() && left.is_empty() {
+                self.0.swap_remove(index);
+            } else if left.is_empty() {
+                self.0[index] = right;
+            } else {
+                self.0[index] = left;
+                if !right.is_empty() {
+                    self.0.push(right);
+                }
             }
         }
     }

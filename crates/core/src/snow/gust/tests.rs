@@ -7,7 +7,7 @@ fn push(from: [f32; 2], to: [f32; 2], radius: f32) -> [f32; 2] {
     };
     let mut pending = [0.0; 2];
     if let Some(gust) = Gust::new(CursorPath { from, to }) {
-        gust.push(&flake, &mut pending);
+        pending = gust.pushed(&flake, pending);
     }
     pending
 }
@@ -65,12 +65,13 @@ fn rest_releases_the_same_distance_in_half_a_second() {
         let mut pending = [62.0, -31.0];
         let mut distance = [0.0; 2];
         for _ in 0..fps / 2 {
-            let step = super::drift(&mut pending, release);
+            let (step, left) = super::drift(pending, release);
+            pending = left;
             distance[0] += step[0];
             distance[1] += step[1];
         }
         assert_eq!(pending, [0.0; 2]);
-        assert_eq!(super::drift(&mut pending, release), [0.0; 2]);
+        assert_eq!(super::drift(pending, release).0, [0.0; 2]);
         assert!((distance[0] - 62.0).abs() < 0.001);
         assert!((distance[1] + 31.0).abs() < 0.001);
     }

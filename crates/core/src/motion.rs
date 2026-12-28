@@ -34,12 +34,12 @@ impl Motion {
     }
 }
 
-pub(super) struct Track {
+struct Track {
     id: usize,
     bounds: Rect,
     time: Duration,
     previous: Option<(Duration, [f32; 2])>,
-    pub(crate) motion: Motion,
+    motion: Motion,
 }
 
 impl Track {
@@ -85,16 +85,25 @@ impl Track {
     }
 }
 
-pub(super) fn sync(tracks: &mut Vec<Track>, windows: &[Window], time: Duration) {
-    for (index, &window) in windows.iter().enumerate() {
-        if let Some(offset) = tracks[index..].iter().position(|t| t.id == window.id) {
-            tracks.swap(index, index + offset);
-            tracks[index].sample(window, time);
-        } else {
-            let last = tracks.len();
-            tracks.push(Track::new(window, time));
-            tracks.swap(index, last);
-        }
+/// Reuses measurements across Z-order changes, dropping missing handles at each snapshot.
+#[derive(Default)]
+pub(super) struct Tracks(Vec<Track>);
+
+impl Tracks {
+    pub fn get(&self, index: usize) -> Option<Motion> {
+        self.0.get(index).map(|track| track.motion)
     }
-    tracks.truncate(windows.len());
+    pub fn sync(&mut self, windows: &[Window], time: Duration) {
+        for (index, &window) in windows.iter().enumerate() {
+            if let Some(offset) = self.0[index..].iter().position(|t| t.id == window.id) {
+                self.0.swap(index, index + offset);
+                self.0[index].sample(window, time);
+            } else {
+                let last = self.0.len();
+                self.0.push(Track::new(window, time));
+                self.0.swap(index, last);
+            }
+        }
+        self.0.truncate(windows.len());
+    }
 }

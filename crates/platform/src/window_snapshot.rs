@@ -42,14 +42,21 @@ impl WindowBounds {
 #[derive(Default)]
 pub(crate) struct WindowScan {
     candidates: HashSet<usize>,
+    pending: Vec<WindowBounds>,
 }
 
 impl WindowScan {
-    pub(crate) fn collect(
-        &mut self,
-        overlays: &[Overlay<'_>],
-        out: &mut Vec<WindowBounds>,
-    ) -> Result<bool> {
+    /// Borrows the last complete scan until the next collection.
+    pub(crate) fn pending(&self) -> &[WindowBounds] {
+        &self.pending
+    }
+
+    /// Takes the new snapshot and keeps the previous storage for the next scan.
+    pub(crate) fn publish(&mut self, old: Vec<WindowBounds>) -> Vec<WindowBounds> {
+        std::mem::replace(&mut self.pending, old)
+    }
+
+    pub(crate) fn collect(&mut self, overlays: &[Overlay<'_>]) -> Result<bool> {
         self.candidates.clear();
         // SAFETY: EnumWindows runs the callback synchronously and never retains the set pointer.
         unsafe {
@@ -58,7 +65,7 @@ impl WindowScan {
                 LPARAM(&mut self.candidates as *mut _ as isize),
             )?;
         }
-        out.clear();
+        self.pending.clear();
         // SAFETY: Null requests the first top-level window and needs no live handle.
         let mut next = unsafe { GetTopWindow(None) }.ok();
         // The limit also covers windows inserted after EnumWindows and breaks Z-order cycles.
@@ -73,12 +80,12 @@ impl WindowScan {
             if self.candidates.remove(&(window.0.addr()))
                 && let Some(bounds) = visible_window(window, overlays)
             {
-                out.push(bounds);
+                self.pending.push(bounds);
             }
             // SAFETY: GetWindow only queries the handle and reports a vanished window as failure.
             next = unsafe { GetWindow(window, GW_HWNDNEXT) }.ok();
         }
-        out.clear();
+        self.pending.clear();
         Ok(false)
     }
 }

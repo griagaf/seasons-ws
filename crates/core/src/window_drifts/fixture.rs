@@ -23,7 +23,9 @@ impl WindowDrifts {
     }
 
     pub fn emit(&self, out: &mut Vec<Sprite>) {
-        self.drifts.emit(&self.world, out);
+        let batch = crate::SpriteBuffer::default();
+        let batch = self.drifts.emit(&self.world, batch);
+        out.extend(batch.into_vec());
     }
 
     pub fn settle(&mut self, from: [f32; 2], to: [f32; 2]) -> bool {

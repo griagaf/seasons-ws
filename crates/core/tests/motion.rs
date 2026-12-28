@@ -11,8 +11,7 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
     for _ in 0..15 {
         Effect::update(&mut snow, 0.05, &world);
     }
-    let mut expected = Vec::new();
-    Effect::emit(&snow, &world, &mut expected);
+    let mut expected = snow.sprites().to_vec();
     assert!(expected.iter().any(|s| s.profile().is_some()));
 
     for step in 1..=8 {
@@ -24,8 +23,7 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
                 *sprite = sprite.translated([4.0, 0.0]);
             }
         }
-        let mut actual = Vec::new();
-        Effect::emit(&snow, &world, &mut actual);
+        let actual = snow.sprites();
         assert_eq!(actual.len(), expected.len());
         assert!(actual == expected);
     }
@@ -80,16 +78,16 @@ fn shake_requires_more_than_twenty_thousand_pixels_per_second_squared() {
     for (distance, shakes) in [(7, false), (8, false), (9, true)] {
         let mut effects = Effects::new(200, 200);
         effects.sync_at([window(1, 50, 80)], Duration::ZERO);
-        let mut sprites = Vec::new();
+
         for _ in 0..15 {
-            effects.frame(0.05, None, &mut sprites);
+            effects.frame(0.05, None);
         }
         effects.sync_at([window(1, 54, 80)], Duration::from_millis(20));
-        effects.frame(0.0, None, &mut sprites);
-        let before = sprites.len();
+        effects.frame(0.0, None);
+        let before = effects.sprites().len();
         effects.sync_at([window(1, 58 - distance, 80)], Duration::from_millis(40));
-        effects.frame(0.0, None, &mut sprites);
-        assert_eq!(sprites.len() > before, shakes);
+        effects.frame(0.0, None);
+        assert_eq!(effects.sprites().len() > before, shakes);
     }
 }
 
@@ -114,7 +112,9 @@ impl Effect for Probe {
     }
 
     fn update(&mut self, _: f32, _: &World) {}
-    fn emit(&self, _: &World, _: &mut Vec<Sprite>) {}
+    fn sprites(&self) -> &[Sprite] {
+        &[]
+    }
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn effects_receive_signed_motion_only_with_the_changed_snapshot() {
     let moving = Motion::new([100.0, -200.0], [0.0; 2]).expect("finite motion");
     effects.add(Probe(vec![Motion::default(), moving].into_iter()));
     effects.sync_at([window(1, 5, 50)], Duration::from_millis(50));
-    effects.frame(0.01, None, &mut Vec::new());
+    effects.frame(0.01, None);
 }
 
 #[test]

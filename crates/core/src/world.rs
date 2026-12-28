@@ -5,7 +5,7 @@ use crate::{CursorPath, Motion, Window, motion};
 
 pub struct Edge {
     pub(crate) window: Window,
-    pub(crate) exposed: Vec<Range<i32>>,
+    exposed: crate::window::Spans,
     pub(crate) free: [bool; 2],
 }
 
@@ -16,7 +16,7 @@ impl Edge {
     }
     /// Visible half-open spans in overlay-local pixels.
     pub fn spans(&self) -> &[Range<i32>] {
-        &self.exposed
+        self.exposed.as_slice()
     }
     /// Whether the left and right ends can shed material.
     pub fn free_ends(&self) -> [bool; 2] {
@@ -30,7 +30,7 @@ impl Edge {
     }
 
     pub fn segment_at(&self, x: f32) -> Option<Range<i32>> {
-        segment_at(&self.exposed, x)
+        segment_at(self.exposed.as_slice(), x)
     }
 }
 
@@ -45,7 +45,7 @@ pub struct World {
     pub(crate) cursor: Option<CursorPath>,
     size: [u32; 2],
     windows: Vec<Window>,
-    tracks: Vec<motion::Track>,
+    tracks: motion::Tracks,
     edges: Vec<Edge>,
 }
 
@@ -55,7 +55,7 @@ impl World {
             cursor: None,
             size: [width, height],
             windows: Vec::new(),
-            tracks: Vec::new(),
+            tracks: motion::Tracks::default(),
             edges: Vec::new(),
         }
     }
@@ -78,7 +78,7 @@ impl World {
 
     pub fn motion(&self, id: usize) -> Option<Motion> {
         let index = self.windows.iter().position(|window| window.id == id)?;
-        Some(self.tracks[index].motion)
+        self.tracks.get(index)
     }
 
     /// Time since the start of the session, shared by every screen.
@@ -86,7 +86,7 @@ impl World {
         self.windows.clear();
         self.windows.extend(snapshot);
         let windows = &self.windows;
-        motion::sync(&mut self.tracks, windows, time);
+        self.tracks.sync(windows, time);
         let size = self.size.map(crate::pixels::extent);
         let mut used = 0;
         for (index, window) in windows.iter().enumerate() {
@@ -98,7 +98,7 @@ impl World {
             if self.edges.len() == used {
                 self.edges.push(Edge {
                     window: *window,
-                    exposed: Vec::new(),
+                    exposed: crate::window::Spans::default(),
                     free: [false; 2],
                 });
             }
@@ -112,7 +112,7 @@ impl World {
                             && (rect.left..=rect.right).contains(&end)
                     })
             });
-            window.exposed_top(size, &windows[..index], &mut edge.exposed);
+            edge.exposed.update(*window, size, &windows[..index]);
             used += 1;
         }
         self.edges.truncate(used);

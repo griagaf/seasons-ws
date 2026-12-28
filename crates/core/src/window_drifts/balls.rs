@@ -50,9 +50,9 @@ impl Ball {
             .is_some_and(|e| e.segment_at(self.sprite.x).is_some())
     }
 
-    fn break_apart(&self, spills: &mut Vec<Spill>) {
-        let count = (self.sprite.radii[0] as usize).min(MAX_SPILLS - spills.len());
-        for index in 0..count {
+    fn fragments(&self, available: usize) -> impl Iterator<Item = Spill> {
+        let count = (self.sprite.radii[0] as usize).min(available);
+        (0..count).map(move |index| {
             let variation = (index as f32 + 0.5) / count as f32;
             let position = [self.sprite.x, self.sprite.y];
             let velocity = [
@@ -64,8 +64,8 @@ impl Ball {
             chip.sprite.radii = [(self.sprite.radii[0] * CHIP_RATIO)
                 .clamp(MIN_CHIP_PX, MAX_CHIP_PX)
                 + variation; 2];
-            spills.push(chip);
-        }
+            chip
+        })
     }
 }
 
@@ -237,7 +237,7 @@ impl WindowSnow {
             let ball = &mut self.balls[index];
             if ball.support.is_none()
                 && self.active != Some(index)
-                && !ball.fly(world, &mut self.profiles, dt)
+                && !ball.fly(world, &self.profiles, dt)
             {
                 continue;
             }
@@ -255,7 +255,11 @@ impl WindowSnow {
         self.resolve_impacts(world);
     }
 
-    pub(super) fn emit_balls(&self, world: &World, out: &mut Vec<Sprite>) {
+    pub(super) fn emit_balls(
+        &self,
+        world: &World,
+        mut out: crate::SpriteBuffer,
+    ) -> crate::SpriteBuffer {
         for ball in self
             .balls
             .iter()
@@ -263,6 +267,7 @@ impl WindowSnow {
         {
             out.push(ball.sprite);
         }
+        out
     }
 }
 

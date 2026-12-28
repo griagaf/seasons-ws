@@ -145,14 +145,14 @@ fn rounded_support_ends_at_physical_corners_only() {
     let mut source = window(1, [-20, 10, 90, 40]);
     source.corner = 8;
     assert_eq!(source.support(), -12..82);
-    let mut visible = Vec::new();
-    source.exposed_top([100, 60], &[], &mut visible);
+    let mut visible = crate::window::Spans::default();
+    visible.update(source, [100, 60], &[]);
     assert_eq!(visible.as_slice(), std::slice::from_ref(&(0..82)));
     for width in [15, 16, 17] {
         source.bounds.left = 5;
         source.bounds.right = 5 + width;
-        source.exposed_top([100, 60], &[], &mut visible);
-        assert_eq!(visible.is_empty(), width <= 16);
+        visible.update(source, [100, 60], &[]);
+        assert_eq!(visible.as_slice().is_empty(), width <= 16);
     }
 }
 
@@ -160,9 +160,9 @@ fn rounded_support_ends_at_physical_corners_only() {
 fn front_windows_cut_the_edge_even_when_their_tops_are_offscreen() {
     let source = window(1, [-5, 10, 110, 30]);
     let front = [window(2, [10, -20, 40, 25]), window(3, [25, 4, 45, 11])];
-    let mut visible = Vec::new();
-    source.exposed_top([100, 60], &front, &mut visible);
-    assert_eq!(visible, [0..10, 45..100]);
+    let mut visible = crate::window::Spans::default();
+    visible.update(source, [100, 60], &front);
+    assert_eq!(visible.as_slice(), [0..10, 45..100]);
 }
 
 #[test]
@@ -171,11 +171,11 @@ fn only_rectangles_intersecting_the_top_row_can_hide_it() {
     let above = window(2, [0, 0, 60, 15]);
     let below = window(3, [0, 16, 60, 35]);
     let covering = window(4, [0, 15, 60, 35]);
-    let mut visible = Vec::new();
-    source.exposed_top([100, 60], &[above, below], &mut visible);
+    let mut visible = crate::window::Spans::default();
+    visible.update(source, [100, 60], &[above, below]);
     assert_eq!(visible.as_slice(), std::slice::from_ref(&(5..50)));
-    source.exposed_top([100, 60], &[covering], &mut visible);
-    assert!(visible.is_empty());
+    visible.update(source, [100, 60], &[covering]);
+    assert!(visible.as_slice().is_empty());
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn snowfall_collects_on_front_and_exposed_background_edges() {
     }
 
     let mut sprites = Vec::new();
-    Effect::emit(&snow, &scene, &mut sprites);
+    sprites.extend_from_slice(snow.sprites());
     sprites.retain(|s| s.profile.is_some());
     assert!(sprites.iter().any(|sprite| sprite.y < 36.0));
     let mut background = sprites.iter().filter(|sprite| sprite.y > 36.0);

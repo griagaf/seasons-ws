@@ -3,9 +3,10 @@ use seasons_core::{Cursor, CursorPath, Effects};
 fn sweep(fps: usize) -> f32 {
     let dt = 1.0 / fps as f32;
     let mut scene = Effects::new(1920, 1080);
-    let mut out = Vec::new();
-    scene.frame(0.0, None, &mut out);
-    let (index, flake) = out
+
+    scene.frame(0.0, None);
+    let (index, flake) = scene
+        .sprites()
         .iter()
         .enumerate()
         .find(|(_, s)| {
@@ -15,37 +16,37 @@ fn sweep(fps: usize) -> f32 {
     let origin = *flake;
     let target = |i: usize| [origin.x() - 300.0 + 1800.0 * i as f32 * dt, origin.y()];
     let mut calm = Effects::new(1920, 1080);
-    let mut baseline = Vec::new();
+
     for i in 0..fps / 3 {
         let path = CursorPath::new(target(i), target(i + 1)).expect("finite path");
-        scene.frame(dt, Some(path), &mut out);
-        calm.frame(dt, None, &mut baseline);
+        scene.frame(dt, Some(path));
+        calm.frame(dt, None);
     }
-    let offset = out[index].x() - baseline[index].x();
+    let offset = scene.sprites()[index].x() - calm.sprites()[index].x();
     assert!(offset > 10.0);
     for _ in 0..fps / 2 {
-        scene.frame(dt, None, &mut out);
-        calm.frame(dt, None, &mut baseline);
+        scene.frame(dt, None);
+        calm.frame(dt, None);
     }
-    let settled = out[index].x() - baseline[index].x();
+    let settled = scene.sprites()[index].x() - calm.sprites()[index].x();
     assert!(settled > offset);
-    scene.frame(dt, None, &mut out);
-    calm.frame(dt, None, &mut baseline);
-    assert!((out[index].x() - baseline[index].x() - settled).abs() < 0.001);
+    scene.frame(dt, None);
+    calm.frame(dt, None);
+    assert!((scene.sprites()[index].x() - calm.sprites()[index].x() - settled).abs() < 0.001);
     settled
 }
 
 #[test]
 fn resuming_does_not_dump_the_remaining_push_into_one_frame() {
     let mut scene = Effects::new(1920, 1080);
-    let mut out = Vec::new();
+
     let path = CursorPath::new([0.0, 540.0], [1920.0, 540.0]).expect("finite path");
-    scene.frame(0.016, Some(path), &mut out);
-    let previous = out.clone();
-    scene.frame(0.25, None, &mut out);
+    scene.frame(0.016, Some(path));
+    let previous = scene.sprites().to_vec();
+    scene.frame(0.25, None);
     let (before, after) = previous
         .iter()
-        .zip(&out)
+        .zip(scene.sprites())
         .find(|(s, _)| (s.x() - 960.0).abs() < 500.0 && (s.y() - 540.0).abs() < 50.0)
         .expect("flake in the swipe");
     assert!((after.x() - before.x()).abs() < 0.1);
