@@ -23,8 +23,8 @@ impl WindowDrifts {
     }
 
     pub fn emit(&self, out: &mut Vec<Sprite>) {
-        let mut batch = crate::SpriteBuffer::default();
-        self.drifts.emit(&self.world, &mut batch);
+        let batch = crate::SpriteBuffer::default();
+        let batch = self.drifts.emit(&self.world, batch);
         out.extend(batch.into_vec());
     }
 

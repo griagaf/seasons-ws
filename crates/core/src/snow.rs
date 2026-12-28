@@ -156,7 +156,7 @@ impl Snow {
 
     fn rebuild(&mut self, world: &World) {
         self.output.clear();
-        self.profiles.emit(world, &mut self.output);
+        self.output = self.profiles.emit(world, std::mem::take(&mut self.output));
         self.output.append(&self.sprites);
     }
 

@@ -72,19 +72,23 @@ impl SnowProfile {
     }
 
     #[cfg(test)]
-    pub(crate) fn emit(&self, out: &mut crate::SpriteBuffer) {
-        self.emit_span(self.edge.clone(), out);
+    pub(crate) fn emit(&self, out: crate::SpriteBuffer) -> crate::SpriteBuffer {
+        self.emit_span(self.edge.clone(), out)
     }
 
-    pub(crate) fn emit_segment(&self, x: Range<i32>, out: &mut crate::SpriteBuffer) {
+    pub(crate) fn emit_segment(
+        &self,
+        x: Range<i32>,
+        out: crate::SpriteBuffer,
+    ) -> crate::SpriteBuffer {
         let start = self.edge.start.max(pixels::clipped(x.start));
         let end = self.edge.end.min(pixels::clipped(x.end));
-        self.emit_span(start..end, out);
+        self.emit_span(start..end, out)
     }
 
-    fn emit_span(&self, span: Range<u32>, out: &mut crate::SpriteBuffer) {
+    fn emit_span(&self, span: Range<u32>, mut out: crate::SpriteBuffer) -> crate::SpriteBuffer {
         if span.is_empty() {
-            return;
+            return out;
         }
         let first = pixels::index((span.start - self.edge.start) / CELL_WIDTH);
         let end_cell = pixels::index((span.end - self.edge.start).div_ceil(CELL_WIDTH));
@@ -113,6 +117,7 @@ impl SnowProfile {
                 ..Sprite::default()
             });
         }
+        out
     }
 
     pub(crate) fn contains_snow(&self, [x, y]: [f32; 2]) -> bool {

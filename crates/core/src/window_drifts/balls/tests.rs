@@ -33,8 +33,8 @@ fn rolling_emits_one_dense_body_with_its_rotation() {
     let (world, mut scene) = loaded();
     assert!(scene.mold(&world, Some([25., 49.])));
     assert!(scene.mold(&world, Some([85., 49.])));
-    let mut sprites = crate::SpriteBuffer::default();
-    scene.emit_balls(&world, &mut sprites);
+    let sprites = crate::SpriteBuffer::default();
+    let sprites = scene.emit_balls(&world, sprites);
     let sprites = sprites.into_vec();
     assert_eq!(sprites.len(), 1);
     assert_eq!(sprites[0].region, Region::Snowball);

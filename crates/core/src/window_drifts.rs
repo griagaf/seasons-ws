@@ -229,14 +229,14 @@ impl WindowSnow {
         }
     }
 
-    pub fn emit(&self, world: &World, out: &mut crate::SpriteBuffer) {
+    pub fn emit(&self, world: &World, mut out: crate::SpriteBuffer) -> crate::SpriteBuffer {
         for (profile, edge) in self.profiles.iter().zip(world.edges()).rev() {
             for segment in edge.spans() {
-                profile.drift.emit_segment(segment.clone(), out);
+                out = profile.drift.emit_segment(segment.clone(), out);
             }
         }
         out.extend(self.spills.iter().map(|spill| spill.sprite));
-        self.emit_balls(world, out);
+        self.emit_balls(world, out)
     }
 
     pub(super) fn smooth(&mut self, world: &World, dt: f32) {

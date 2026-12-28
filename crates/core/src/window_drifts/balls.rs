@@ -255,7 +255,11 @@ impl WindowSnow {
         self.resolve_impacts(world);
     }
 
-    pub(super) fn emit_balls(&self, world: &World, out: &mut crate::SpriteBuffer) {
+    pub(super) fn emit_balls(
+        &self,
+        world: &World,
+        mut out: crate::SpriteBuffer,
+    ) -> crate::SpriteBuffer {
         for ball in self
             .balls
             .iter()
@@ -263,6 +267,7 @@ impl WindowSnow {
         {
             out.push(ball.sprite);
         }
+        out
     }
 }
 
