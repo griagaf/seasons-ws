@@ -34,6 +34,15 @@ Vertex vertex_main(uint vertex_id : SV_VertexID, float4 bounds : BOUNDS,
     return output;
 }
 
+float snow_grain(float2 uv)
+{
+    float2 cell = floor(uv);
+    float2 t = smoothstep(0.0, 1.0, frac(uv));
+    float4 seeds = dot(cell, float2(0.06711, 0.00584)) + float4(0, 0.06711, 0.00584, 0.07295);
+    float4 values = frac(52.982 * frac(seeds));
+    return lerp(lerp(values.x, values.y, t.x), lerp(values.z, values.w, t.x), t.y) - 0.5;
+}
+
 float4 pixel_main(Vertex input) : SV_Target
 {
     if (input.profile.y >= 0.0)
@@ -56,9 +65,14 @@ float4 pixel_main(Vertex input) : SV_Target
         float sine, cosine;
         sincos(input.profile.x, sine, cosine);
         float2 normal = float2(cosine * p.x - sine * p.y, sine * p.x + cosine * p.y);
-        float light = saturate(0.58 - dot(normal, float2(0.32, 0.55)) - 0.22 * dot(p,p));
-        float grain = frac(52.982 * frac(dot(floor(input.uv * 36), float2(0.06711,0.00584))));
-        color = lerp(float3(0.67, 0.80, 0.94), color, light) + 0.045 * grain;
+        float z = sqrt(saturate(1.0 - dot(p, p)));
+        float light = 0.74 * z - dot(normal, float2(0.40, 0.54));
+        float diffuse = smoothstep(-0.65, 0.95, light);
+        float rim = (1.0 - z) * (1.0 - z);
+        float grain = snow_grain(p * 4.0) * 0.054 + snow_grain(p * 13.0) * 0.034;
+        float detail = 1.0 - smoothstep(0.075, 0.24, length(ddx(p)));
+        color = lerp(float3(0.62, 0.75, 0.90), color, diffuse);
+        color += 0.055 * rim + 0.025 * diffuse + detail * grain;
     }
     return float4(saturate(color) * alpha, alpha);
 }

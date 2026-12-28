@@ -28,6 +28,19 @@ fn loaded() -> (World, Profiles) {
 }
 
 #[test]
+fn rolling_emits_one_dense_body_with_its_rotation() {
+    let (world, mut scene) = loaded();
+    assert!(scene.mold(&world, Some([25., 49.])));
+    assert!(scene.mold(&world, Some([85., 49.])));
+    let mut sprites = Vec::new();
+    scene.emit_balls(&world, &mut sprites);
+    assert_eq!(sprites.len(), 1);
+    assert_eq!(sprites[0].region, Region::Snowball);
+    assert_eq!(sprites[0].opacity, 1.0);
+    assert!(sprites[0].rotation > 0.0);
+}
+
+#[test]
 fn rolling_grows_rotates_and_can_resume_on_an_empty_track() {
     let (world, mut scene) = loaded();
     assert!(!scene.mold(&world, Some([13., 51.])));

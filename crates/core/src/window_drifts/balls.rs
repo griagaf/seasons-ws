@@ -44,22 +44,6 @@ impl Ball {
             spills.push(chip);
         }
     }
-
-    fn emit(&self, out: &mut Vec<Sprite>) {
-        let sprite = self.sprite;
-        let radius = sprite.radii[0];
-        let (sin, cos) = sprite.rotation.sin_cos();
-        out.push(sprite);
-        out.push(Sprite {
-            x: sprite.x + radius * 0.47 * cos,
-            y: sprite.y + radius * 0.47 * sin,
-            radii: [radius * 0.24; 2],
-            region: Region::Light,
-            opacity: 0.7,
-            tint: [255; 3],
-            ..sprite
-        });
-    }
 }
 
 impl Profiles {
@@ -277,7 +261,7 @@ impl Profiles {
             .iter()
             .filter(|b| b.support.is_none() || b.visible(world))
         {
-            ball.emit(out);
+            out.push(ball.sprite);
         }
     }
 }
