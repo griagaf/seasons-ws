@@ -15,7 +15,7 @@ pub enum MoldKey {
 
 #[derive(Default)]
 /// Tracks which monitor captured the current gesture.
-pub enum Gesture {
+enum Gesture {
     #[default]
     /// Waits for key release after cancellation.
     Blocked,
@@ -28,7 +28,7 @@ pub enum Gesture {
 /// Use the release frame if the cursor is still moving. One stationary frame
 /// lets the Shift transition arrive just after the last pointer sample.
 #[must_use]
-pub fn impulse(path: Option<CursorPath>, dt: f32, previous: [f32; 2]) -> [f32; 2] {
+fn impulse(path: Option<CursorPath>, dt: f32, previous: [f32; 2]) -> [f32; 2] {
     if !dt.is_finite() || !(0.0..=0.1).contains(&dt) || dt == 0.0 {
         return [0.; 2];
     }
@@ -41,7 +41,7 @@ pub fn impulse(path: Option<CursorPath>, dt: f32, previous: [f32; 2]) -> [f32; 2
 
 impl Gesture {
     /// Samples desktop pixels and elapsed seconds, rejecting gaps over 100 ms.
-    pub fn sample(&mut self, key: MoldKey, point: Option<[i32; 2]>, dt: f32) -> Option<[i32; 2]> {
+    fn sample(&mut self, key: MoldKey, point: Option<[i32; 2]>, dt: f32) -> Option<[i32; 2]> {
         match key {
             MoldKey::Released => *self = Self::Ready,
             MoldKey::Cancelled => *self = Self::Blocked,
@@ -56,12 +56,7 @@ impl Gesture {
     #[must_use]
     // Signed physical screen coordinates fit the exact desktop range of the overlay.
     #[allow(clippy::cast_precision_loss)]
-    pub fn local(
-        &self,
-        point: Option<[i32; 2]>,
-        monitor: usize,
-        origin: [i32; 2],
-    ) -> Option<[f32; 2]> {
+    fn local(&self, point: Option<[i32; 2]>, monitor: usize, origin: [i32; 2]) -> Option<[f32; 2]> {
         if matches!(self, Self::Blocked)
             || matches!(self, Self::Rolling(owner) if *owner != monitor)
         {
@@ -72,7 +67,7 @@ impl Gesture {
     }
 
     /// Records capture or loss after polling one screen.
-    pub fn contact(&mut self, monitor: usize, active: bool) {
+    fn contact(&mut self, monitor: usize, active: bool) {
         if active {
             *self = Self::Rolling(monitor);
         } else if matches!(self, Self::Rolling(owner) if *owner == monitor) {

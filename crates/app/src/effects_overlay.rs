@@ -1,12 +1,12 @@
 use std::time::{Duration, Instant};
 
-use seasons_core::{Cursor, CursorPath, Effects, Rect, Window};
+use seasons_core::{CursorPath, Effects, Rect, Window};
 use seasons_platform::{Overlay, SessionEnd, WindowBounds, WindowTracker};
 use seasons_render::{RenderError, Renderer, is_device_lost};
 
 use crate::recovery;
 
-use seasons_core::gesture::{self, MoldKey};
+use seasons_core::gesture::{self, MoldKey, Pointer, PointerFrame};
 
 const FRAME_INTERVAL: Duration = Duration::from_nanos(16_666_667);
 const DEVICE_RETRY: Duration = Duration::from_millis(250);
@@ -113,11 +113,9 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
             .iter_mut()
             .enumerate()
             .try_for_each(|(index, screen)| {
-                let mark =
-                    group
-                        .pointer
-                        .gesture
-                        .local(input.marker, index, screen.overlay.origin());
+                let mark = group
+                    .pointer
+                    .marker(&input.marker, index, screen.overlay.origin());
                 screen.draw(dt, input.wind, mark)
             });
         last_frame = now;
@@ -129,16 +127,9 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
     }
 }
 
-#[derive(Default)]
-struct Pointer {
-    cursor: Cursor,
-    velocity: [f32; 2],
-    gesture: gesture::Gesture,
-}
-
 struct FrameInput {
     wind: Option<CursorPath>,
-    marker: Option<[i32; 2]>,
+    marker: PointerFrame,
 }
 
 /// Owns the screens and shared pointer history for one display configuration.
@@ -149,40 +140,20 @@ struct ScreenGroup<'a> {
 impl ScreenGroup<'_> {
     fn sample(&mut self, dt: f32) -> FrameInput {
         let position = seasons_platform::cursor_position();
-        let path = self.pointer.cursor.sample(position, dt);
-        let was_rolling = matches!(self.pointer.gesture, gesture::Gesture::Rolling(_));
         let key = match seasons_platform::mold_key() {
             seasons_platform::MoldKey::Released => MoldKey::Released,
             seasons_platform::MoldKey::Held => MoldKey::Held,
             seasons_platform::MoldKey::Cancelled => MoldKey::Cancelled,
         };
-        if was_rolling && key == MoldKey::Released && position.is_some() && dt <= 0.1 {
-            for screen in &mut self.screens {
-                screen
-                    .effects
-                    .toss(gesture::impulse(path, dt, self.pointer.velocity));
-            }
-        }
-        let point = self.pointer.gesture.sample(key, position, dt);
+        let (marker, release) = self.pointer.begin(key, position, dt);
         for (index, screen) in self.screens.iter_mut().enumerate() {
-            let local = self
-                .pointer
-                .gesture
-                .local(point, index, screen.overlay.origin());
-            let active = screen.effects.mold(local);
-            self.pointer.gesture.contact(index, active);
+            if let Some(velocity) = release {
+                screen.effects.toss(velocity);
+            }
+            let local = self.pointer.local(&marker, index, screen.overlay.origin());
+            self.pointer.contact(index, screen.effects.mold(local));
         }
-        let rolling = matches!(self.pointer.gesture, gesture::Gesture::Rolling(_));
-        self.pointer.velocity = if rolling && was_rolling {
-            gesture::impulse(path, dt, [0.; 2])
-        } else {
-            [0.; 2]
-        };
-        let wind = path.filter(|_| !was_rolling && !rolling);
-
-        FrameInput {
-            wind,
-            marker: point.filter(|_| rolling),
-        }
+        let wind = self.pointer.finish(&marker);
+        FrameInput { wind, marker }
     }
 }
