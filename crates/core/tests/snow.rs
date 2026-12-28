@@ -88,3 +88,41 @@ fn the_nearest_flakes_are_brighter_than_the_distant_layer() {
         assert!(layer[2].opacity() > 0.54);
     }
 }
+
+#[test]
+fn live_controls_reuse_storage_and_pause_falling() {
+    let mut scene = seasons_core::default_scene(1920, 1080);
+    scene.frame(0.0, None);
+    let storage = scene.sprites().as_ptr();
+    let first = scene.sprites()[0];
+    assert_eq!(scene.set_param(0, "speed", -1), Some(0));
+    for n in [4000, 0, 50, 1000, 4050] {
+        let expected = n.min(4000);
+        assert_eq!(scene.set_param(0, "count", n), Some(expected));
+        scene.frame(0.016, None);
+        assert_eq!(scene.sprites().len(), expected.cast_unsigned() as usize);
+        if expected > 0 {
+            assert_eq!(scene.sprites().as_ptr(), storage);
+        }
+    }
+    assert_eq!(scene.sprites()[0], first);
+    assert_eq!(scene.set_param(1, "count", 100), None);
+    assert_eq!(scene.set_param(0, "unknown", 0), None);
+    assert_eq!(scene.set_param(0, "speed", 299), Some(300));
+    scene.frame(0.016, None);
+    assert_ne!(scene.sprites()[0], first);
+}
+
+#[test]
+fn overlay_has_room_for_the_entire_control_range() {
+    let mut scene = seasons_core::default_scene(1920, 1080);
+    scene.frame(0.0, None);
+    assert_eq!(scene.frame_capacity(), 4002);
+    scene.overlay([Sprite::default(); 2]);
+    let storage = scene.sprites().as_ptr();
+    assert_eq!(scene.set_param(0, "count", 4000), Some(4000));
+    scene.frame(0.0, None);
+    scene.overlay([Sprite::default(); 2]);
+    assert_eq!(scene.sprites().len(), 4002);
+    assert_eq!(scene.sprites().as_ptr(), storage);
+}

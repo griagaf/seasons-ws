@@ -30,13 +30,16 @@ const FALL_PER_RADIUS_PER_SEC: f32 = 15.0;
 const GUST_SECONDS: f32 = 0.5;
 const GUST_DECAY_PER_SEC: f32 = 12.0;
 
-const PARTICLE_COUNT: usize = 1000;
-const WINDOW_FLAKES: usize = PARTICLE_COUNT / 4;
+const PARTICLE_COUNT: usize = parameters::CONTROLS[0].initial().cast_unsigned() as usize;
+const MAX_FLAKES: usize = parameters::CONTROLS[0].limits()[1].cast_unsigned() as usize;
+const COLLISION_STRIDE: usize = 4;
 
 /// A deterministic snowfall with height profiles and a bounded fragment pool.
 pub struct Snow {
-    sprites: [Sprite; PARTICLE_COUNT],
-    pending: [[f32; 2]; PARTICLE_COUNT],
+    sprites: Vec<Sprite>,
+    active: usize,
+    pending: Vec<[f32; 2]>,
+    speed: f32,
     gust_left: f32,
     width: f32,
     height: f32,
@@ -53,27 +56,36 @@ impl Snow {
         let width = width.max(1).px();
         let height = height.max(1).px();
         let mut seed = Samples(0x85e2_31d5);
-        let sprites = std::array::from_fn(|index| {
-            let (radius, opacity, tint) = LAYERS[index % LAYERS.len()];
-            Sprite {
-                x: seed.next() * width,
-                y: seed.next() * height,
-                radii: [radius * (RADIUS_MIN_RATIO + RADIUS_VARIATION * seed.next()); 2],
-                tint,
-                opacity: opacity * (OPACITY_MIN_RATIO + OPACITY_VARIATION * seed.next()),
-                ..Sprite::default()
-            }
-        });
+        let mut respawn_seed = seed;
+        let sprites = (0..MAX_FLAKES)
+            .map(|index| {
+                // Preserve the respawn sequence of the original default population.
+                if index == PARTICLE_COUNT {
+                    respawn_seed = seed;
+                }
+                let (radius, opacity, tint) = LAYERS[index % LAYERS.len()];
+                Sprite {
+                    x: seed.next() * width,
+                    y: seed.next() * height,
+                    radii: [radius * (RADIUS_MIN_RATIO + RADIUS_VARIATION * seed.next()); 2],
+                    tint,
+                    opacity: opacity * (OPACITY_MIN_RATIO + OPACITY_VARIATION * seed.next()),
+                    ..Sprite::default()
+                }
+            })
+            .collect();
         Self {
             sprites,
-            pending: [[0.0; 2]; PARTICLE_COUNT],
+            active: PARTICLE_COUNT,
+            pending: vec![[0.0; 2]; MAX_FLAKES],
+            speed: 1.0,
             gust_left: 0.0,
             width,
             height,
             wind_time: 0.0,
-            seed,
+            seed: respawn_seed,
             profiles: WindowSnow::new(),
-            output: crate::SpriteBuffer::with_capacity(PARTICLE_COUNT),
+            output: crate::SpriteBuffer::with_capacity(MAX_FLAKES),
         }
     }
 
@@ -85,19 +97,19 @@ impl Snow {
 
         let gust = self.apply_stroke(input, world);
         let release = self.gust_release(dt, gust.is_some());
-        let dt = dt.min(MAX_STEP_SECONDS);
+        let dt = dt.min(MAX_STEP_SECONDS) * self.speed;
         let motion = FlakeMotion {
             gust,
             release,
             dt,
             wind: self.wind(dt),
         };
-        for (index, sprite) in self.sprites.iter_mut().enumerate() {
+        for (index, sprite) in self.sprites[..self.active].iter_mut().enumerate() {
             let ([x, y], remaining) = motion.step(*sprite, self.pending[index]);
             let [radius_x, radius_y] = sprite.radii;
             let from = [sprite.x, sprite.y + radius_y];
             let to = [x, y + radius_y];
-            let respawn = index < WINDOW_FLAKES
+            let respawn = index < self.active / COLLISION_STRIDE
                 && (y > self.height + radius_y || self.profiles.settle(world, from, to));
             if respawn {
                 self.pending[index] = [0.0; 2];
@@ -157,19 +169,20 @@ impl Snow {
     /// Active airborne flakes in depth order without window deposits.
     #[must_use]
     pub fn flakes(&self) -> &[Sprite] {
-        &self.sprites
+        &self.sprites[..self.active]
     }
 
     fn rebuild(&mut self, world: &World) {
         self.output.clear();
         self.output = self.profiles.emit(world, std::mem::take(&mut self.output));
-        self.output.append(&self.sprites);
+        self.output.reserve(MAX_FLAKES);
+        self.output.append(&self.sprites[..self.active]);
     }
 
     #[must_use]
     /// Number of airborne particles, excluding drifts and fragments.
     pub fn sprite_count(&self) -> usize {
-        self.sprites.len()
+        self.active
     }
 }
 
@@ -190,6 +203,24 @@ impl Effect for Snow {
         &parameters::CONTROLS
     }
 
+    fn apply(&mut self, spec: crate::ParamSpec, value: i32) -> bool {
+        let Some(control) = parameters::CONTROLS.iter().find(|c| c.key() == spec.key()) else {
+            return false;
+        };
+        let value = control.normalize(value);
+        match control.key() {
+            "count" => {
+                self.active = value.cast_unsigned() as usize;
+                self.pending[self.active..].fill([0.0; 2]);
+            }
+            // The normalized speed is bounded to 0..=300 percent.
+            #[allow(clippy::cast_possible_truncation)]
+            "speed" => self.speed = f32::from(value.cast_unsigned() as u16) / 100.0,
+            _ => return false,
+        }
+        true
+    }
+
     fn on_windows(&mut self, world: &World) {
         self.profiles.sync(world);
         self.rebuild(world);
@@ -206,6 +237,10 @@ impl Effect for Snow {
         self.rebuild(world);
     }
 
+    fn headroom(&self) -> usize {
+        MAX_FLAKES - self.active
+    }
+
     fn sprites(&self) -> &[Sprite] {
         if self.output.as_slice().is_empty() {
             self.flakes()
@@ -216,6 +251,7 @@ impl Effect for Snow {
 }
 
 /// Deterministic sequence shared by initialization and respawning.
+#[derive(Clone, Copy)]
 struct Samples(u32);
 
 impl Samples {

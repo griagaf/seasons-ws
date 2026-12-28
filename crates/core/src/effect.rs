@@ -43,6 +43,12 @@ pub trait Effect {
         &[]
     }
 
+    /// Applies a value on this layer's declared grid for the next update.
+    /// Returns false for unsupported controls. Call through [`Effects::set_param`] to normalize.
+    fn apply(&mut self, _spec: crate::ParamSpec, _value: i32) -> bool {
+        false
+    }
+
     /// Receives one immutable snapshot when the visible desktop changes.
     fn on_windows(&mut self, _world: &World) {}
     /// Accesses the optional interaction capability of this layer.
@@ -51,6 +57,10 @@ pub trait Effect {
     }
     /// Advances this layer by dt seconds against a shared scene snapshot.
     fn update(&mut self, input: FrameInput, world: &World);
+    /// Extra sprites this layer may activate through controls without a scene change.
+    fn headroom(&self) -> usize {
+        0
+    }
     /// Borrows the current layer in draw order until the next update.
     fn sprites(&self) -> &[Sprite];
 }
@@ -91,6 +101,14 @@ impl Effects {
     #[must_use]
     pub fn params(&self, index: usize) -> Option<&'static [crate::ParamSpec]> {
         self.layers.get(index).map(|effect| effect.params())
+    }
+
+    /// Normalizes a setting and returns its applied value, or None for an unsupported control.
+    pub fn set_param(&mut self, index: usize, key: &str, value: i32) -> Option<i32> {
+        let layer = self.layers.get_mut(index)?;
+        let spec = layer.params().iter().find(|spec| spec.key() == key)?;
+        let value = spec.normalize(value);
+        layer.apply(*spec, value).then_some(value)
     }
 
     /// Enumerates static mask declarations once when building a presentation target.
@@ -137,12 +155,27 @@ impl Effects {
         let input = FrameInput::new(dt, cursor);
         self.foreground.clear();
         self.direct = self.layers.len() == 1;
+        if !self.direct {
+            self.foreground
+                .reserve(self.frame_capacity().next_power_of_two());
+        }
         for effect in &mut self.layers {
             effect.update(input, &self.world);
             if !self.direct {
                 self.foreground.append(effect.sprites());
             }
         }
+    }
+
+    /// Initial presentation capacity for all layers plus the two pointer quads.
+    /// Dynamic geometry such as new desktop surfaces may still require growth.
+    #[must_use]
+    pub fn frame_capacity(&self) -> usize {
+        self.layers
+            .iter()
+            .map(|layer| layer.sprites().len() + layer.headroom())
+            .sum::<usize>()
+            + 2
     }
 
     /// Borrows the current frame in painter's order until the next mutation.
@@ -158,6 +191,8 @@ impl Effects {
     /// Appends transient foreground geometry after all effect layers.
     pub fn overlay(&mut self, foreground: impl IntoIterator<Item = Sprite>) {
         if self.direct {
+            self.foreground
+                .reserve(self.frame_capacity().next_power_of_two());
             self.foreground.append(self.layers[0].sprites());
             self.direct = false;
         }
