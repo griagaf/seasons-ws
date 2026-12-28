@@ -189,27 +189,6 @@ impl Snow {
         &self.sprites[..self.active]
     }
 
-    fn rebuild(&mut self, world: &World) {
-        self.output.clear();
-        self.output = self.profiles.emit(world, std::mem::take(&mut self.output));
-        self.output.reserve(MAX_FLAKES);
-        if self.scale.to_bits() == 1.0_f32.to_bits() && self.opacity.to_bits() == 1.0_f32.to_bits()
-        {
-            self.output.append(&self.sprites[..self.active]);
-            return;
-        }
-        self.output.extend(
-            self.sprites[..self.active]
-                .iter()
-                .copied()
-                .map(|mut sprite| {
-                    sprite.radii = sprite.radii.map(|radius| radius * self.scale);
-                    sprite.opacity *= self.opacity;
-                    sprite
-                }),
-        );
-    }
-
     #[must_use]
     /// Number of airborne particles, excluding drifts and fragments.
     pub fn sprite_count(&self) -> usize {
@@ -235,22 +214,7 @@ impl Effect for Snow {
     }
 
     fn apply(&mut self, spec: crate::ParamSpec, value: i32) -> bool {
-        let Some(control) = parameters::CONTROLS.iter().find(|c| c.key() == spec.key()) else {
-            return false;
-        };
-        let value = control.normalize(value);
-        match control.key() {
-            "count" => {
-                self.active = self.share.count(value.cast_unsigned() as usize);
-                self.pending[self.active..].fill([0.0; 2]);
-            }
-            "speed" => self.speed = parameters::ratio(value),
-            "size" => self.scale = parameters::ratio(value),
-            "opacity" => self.opacity = parameters::ratio(value),
-            "wind" => self.wind_strength = parameters::ratio(value),
-            _ => return false,
-        }
-        true
+        self.configure(spec, value)
     }
 
     fn on_windows(&mut self, world: &World) {
