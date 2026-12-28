@@ -6,7 +6,7 @@ const CELL_WIDTH: u32 = 6;
 const MAX_HEIGHT: f32 = 14.0;
 const DEPOSIT_HEIGHT: f32 = 1.6;
 
-pub struct Drift {
+pub(crate) struct Drift {
     width: u32,
     edge: Range<u32>,
     support: Range<i32>,
@@ -17,7 +17,7 @@ pub struct Drift {
 }
 
 impl Drift {
-    pub fn new(width: u32) -> Self {
+    pub(crate) fn new(width: u32) -> Self {
         Self {
             width,
             edge: 0..0,
@@ -30,7 +30,7 @@ impl Drift {
     }
 
     /// Places the profile in overlay pixels, clearing it when its width changes.
-    pub fn set_edge(&mut self, x: Range<i32>, y: i32) {
+    pub(crate) fn set_edge(&mut self, x: Range<i32>, y: i32) {
         let start = (x.start.max(0) as u32).min(self.width);
         let end = (x.end.max(0) as u32).clamp(start, self.width);
         if self.edge.len() != (start..end).len() {
@@ -41,11 +41,12 @@ impl Drift {
         self.y = y as f32;
     }
 
-    pub fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.heights.fill(0.0);
     }
 
-    pub fn max_sprites(&self) -> usize {
+    #[cfg(test)]
+    pub(crate) fn max_sprites(&self) -> usize {
         self.heights.len()
     }
 
@@ -67,11 +68,12 @@ impl Drift {
         (span.end == self.support.end).then_some((span.end as f32 + 1.0, self.y))
     }
 
-    pub fn emit(&self, out: &mut Vec<Sprite>) {
+    #[cfg(test)]
+    pub(crate) fn emit(&self, out: &mut Vec<Sprite>) {
         self.emit_span(self.edge.clone(), out);
     }
 
-    pub fn emit_segment(&self, x: Range<i32>, out: &mut Vec<Sprite>) {
+    pub(crate) fn emit_segment(&self, x: Range<i32>, out: &mut Vec<Sprite>) {
         let start = self.edge.start.max(x.start.max(0) as u32);
         let end = self.edge.end.min(x.end.max(0) as u32);
         self.emit_span(start..end, out);
@@ -110,7 +112,7 @@ impl Drift {
         }
     }
 
-    pub fn contains_snow(&self, [x, y]: [f32; 2]) -> bool {
+    pub(crate) fn contains_snow(&self, [x, y]: [f32; 2]) -> bool {
         if !(self.edge.start as f32..self.edge.end as f32).contains(&x) {
             return false;
         }
@@ -159,7 +161,7 @@ impl Drift {
     }
 
     /// Returns true on contact, including when the cell has reached its height limit.
-    pub fn deposit(&mut self, x: f32) -> bool {
+    pub(crate) fn deposit(&mut self, x: f32) -> bool {
         if !(f64::from(self.edge.start)..f64::from(self.edge.end)).contains(&f64::from(x)) {
             return false;
         }
@@ -170,7 +172,7 @@ impl Drift {
     }
 
     /// Collects whole exposed cells along the track, measured in square pixels.
-    pub fn collect(&mut self, span: Range<i32>, path: [f32; 2], capacity: f32) -> f32 {
+    pub(crate) fn collect(&mut self, span: Range<i32>, path: [f32; 2], capacity: f32) -> f32 {
         if !capacity.is_finite() || capacity <= 0.0 || !path.iter().all(|v| v.is_finite()) {
             return 0.0;
         }
@@ -247,7 +249,7 @@ impl Drift {
         }
     }
 
-    pub fn heights(&self) -> &[f32] {
+    pub(crate) fn heights(&self) -> &[f32] {
         &self.heights[..self.edge.len().div_ceil(CELL_WIDTH as usize)]
     }
 
@@ -335,7 +337,7 @@ impl Drift {
         }
     }
 
-    pub fn smooth(&mut self, dt: f32) {
+    pub(crate) fn smooth(&mut self, dt: f32) {
         if !dt.is_finite() || dt <= 0.0 {
             return;
         }
@@ -350,3 +352,6 @@ impl Drift {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
