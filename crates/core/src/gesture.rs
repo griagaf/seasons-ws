@@ -1,17 +1,34 @@
-use seasons_core::{CursorPath, Region, Sprite};
-use seasons_platform::MoldKey;
+//! Monitor ownership and local coordinates for desktop pointer gestures.
+
+use crate::{CursorPath, Region, Sprite};
+
+/// Platform-independent state of the interaction key.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum MoldKey {
+    /// Released, allowing another gesture.
+    Released,
+    /// Pressed on a readable desktop.
+    Held,
+    /// Cancelled until the key is released.
+    Cancelled,
+}
 
 #[derive(Default)]
-pub(super) enum Gesture {
+/// Tracks which monitor captured the current gesture.
+enum Gesture {
     #[default]
+    /// Waits for key release after cancellation.
     Blocked,
+    /// Ready to contact a layer.
     Ready,
+    /// Captured by the specified monitor index.
     Rolling(usize),
 }
 
 /// Use the release frame if the cursor is still moving. One stationary frame
 /// lets the Shift transition arrive just after the last pointer sample.
-pub(super) fn impulse(path: Option<CursorPath>, dt: f32, previous: [f32; 2]) -> [f32; 2] {
+#[must_use]
+fn impulse(path: Option<CursorPath>, dt: f32, previous: [f32; 2]) -> [f32; 2] {
     if !dt.is_finite() || !(0.0..=0.1).contains(&dt) || dt == 0.0 {
         return [0.; 2];
     }
@@ -23,7 +40,8 @@ pub(super) fn impulse(path: Option<CursorPath>, dt: f32, previous: [f32; 2]) -> 
 }
 
 impl Gesture {
-    pub fn sample(&mut self, key: MoldKey, point: Option<[i32; 2]>, dt: f32) -> Option<[i32; 2]> {
+    /// Samples desktop pixels and elapsed seconds, rejecting gaps over 100 ms.
+    fn sample(&mut self, key: MoldKey, point: Option<[i32; 2]>, dt: f32) -> Option<[i32; 2]> {
         match key {
             MoldKey::Released => *self = Self::Ready,
             MoldKey::Cancelled => *self = Self::Blocked,
@@ -34,14 +52,11 @@ impl Gesture {
         None
     }
 
+    /// Returns local physical pixels only for an eligible monitor.
+    #[must_use]
     // Signed physical screen coordinates fit the exact desktop range of the overlay.
     #[allow(clippy::cast_precision_loss)]
-    pub fn local(
-        &self,
-        point: Option<[i32; 2]>,
-        monitor: usize,
-        origin: [i32; 2],
-    ) -> Option<[f32; 2]> {
+    fn local(&self, point: Option<[i32; 2]>, monitor: usize, origin: [i32; 2]) -> Option<[f32; 2]> {
         if matches!(self, Self::Blocked)
             || matches!(self, Self::Rolling(owner) if *owner != monitor)
         {
@@ -51,7 +66,8 @@ impl Gesture {
         Some([x as f32 - origin[0] as f32, y as f32 - origin[1] as f32])
     }
 
-    pub fn contact(&mut self, monitor: usize, active: bool) {
+    /// Records capture or loss after polling one screen.
+    fn contact(&mut self, monitor: usize, active: bool) {
         if active {
             *self = Self::Rolling(monitor);
         } else if matches!(self, Self::Rolling(owner) if *owner == monitor) {
@@ -60,11 +76,16 @@ impl Gesture {
     }
 }
 
-pub(super) fn marker([x, y]: [f32; 2]) -> [Sprite; 2] {
+/// Creates two pointer quads near a captured monitor-local point in pixels.
+#[must_use]
+pub fn marker([x, y]: [f32; 2]) -> [Sprite; 2] {
     let y = if y > 24.0 { y - 18.0 } else { y + 18.0 };
     [(6.0, [18, 83, 164]), (3.5, [175, 248, 255])]
         .map(|(radius, tint)| Sprite::new(Region::LIGHT, [x, y], [radius; 2]).painted(tint, 1.0))
 }
+
+mod pointer;
+pub use pointer::{Pointer, PointerFrame};
 
 #[cfg(test)]
 mod tests {
