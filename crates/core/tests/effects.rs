@@ -1,4 +1,5 @@
 use seasons_core::{Effect, Effects, Rect, Region, Snow, Sprite, Window, World};
+use std::time::Duration;
 
 #[derive(Default)]
 struct Dots {
@@ -46,7 +47,7 @@ fn window(id: usize, left: i32, right: i32, top: i32) -> Window {
 #[test]
 fn additional_layer_observes_occlusion_and_appends_after_snow() {
     let mut effects = Effects::new(100, 60);
-    effects.sync([window(2, 0, 20, 5), window(1, 0, 90, 15)]);
+    effects.sync_at([window(2, 0, 20, 5), window(1, 0, 90, 15)], Duration::ZERO);
     effects.add(Dots::default());
     let mut out = Vec::with_capacity(1200);
     let ptr = out.as_ptr();
@@ -57,7 +58,7 @@ fn additional_layer_observes_occlusion_and_appends_after_snow() {
     );
     effects.frame(0.1, &mut out);
     assert_eq!(out.last().map(|s| (s.x, s.y)), Some((20.0, 15.0)));
-    effects.sync([]);
+    effects.sync_at([], Duration::ZERO);
     effects.frame(0.1, &mut out);
     assert!((1001..=1064).contains(&out.len()));
     assert!(out.iter().all(|sprite| sprite.profile.is_none()));
@@ -77,8 +78,8 @@ fn layered_snow_matches_the_standalone_effect_and_draw_order() {
     let mut expected = Vec::new();
     for x in [30, 45, 70] {
         let windows = [window(2, x, x + 20, 10), window(1, 0, 120, 30)];
-        effects.sync(windows);
-        world.sync(windows);
+        effects.sync_at(windows, Duration::ZERO);
+        world.sync_at(windows, Duration::ZERO);
         snow.on_windows(&world);
         for _ in 0..50 {
             effects.frame(0.05, &mut actual);

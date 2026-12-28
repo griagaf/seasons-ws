@@ -237,7 +237,7 @@ fn snowfall_collects_on_front_and_exposed_background_edges() {
     let front = window(1, [30, 35, 70, 75]);
     let back = window(2, [10, 52, 110, 82]);
     let mut scene = World::new(120, 90);
-    scene.sync([front, back]);
+    scene.sync_at([front, back], std::time::Duration::ZERO);
     let mut snow = Snow::new(120, 90);
     snow.on_windows(&scene);
     for _ in 0..200 {

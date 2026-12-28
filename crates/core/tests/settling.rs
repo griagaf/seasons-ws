@@ -1,17 +1,21 @@
 use seasons_core::{Effect, Rect, Snow, Window, World};
+use std::time::Duration;
 
 fn frame(left: i32, right: i32, top: i32) -> World {
     let mut world = World::new(120, 90);
-    world.sync([Window {
-        id: 1,
-        corner: 0,
-        bounds: Rect {
-            left,
-            top,
-            right,
-            bottom: 80,
-        },
-    }]);
+    world.sync_at(
+        [Window {
+            id: 1,
+            corner: 0,
+            bounds: Rect {
+                left,
+                top,
+                right,
+                bottom: 80,
+            },
+        }],
+        Duration::ZERO,
+    );
     world
 }
 

@@ -62,10 +62,6 @@ impl World {
         &self.edges
     }
 
-    pub fn sync(&mut self, snapshot: impl IntoIterator<Item = Window>) {
-        self.sync_at(snapshot, Duration::ZERO);
-    }
-
     pub fn motion(&self, id: usize) -> Option<Motion> {
         let index = self.windows.iter().position(|window| window.id == id)?;
         Some(self.tracks[index].motion)
