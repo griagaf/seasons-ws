@@ -56,6 +56,8 @@ impl Default for Settings {
     }
 }
 
+mod pending;
+pub use pending::PendingSave;
 mod storage;
 pub use storage::{Loaded, load};
 mod validation;
