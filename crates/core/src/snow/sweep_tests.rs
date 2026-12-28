@@ -33,7 +33,7 @@ fn pass(dt: f32, from: [f32; 2], to: [f32; 2]) -> Vec<f32> {
     let sprites = sprites.into_vec();
     sprites
         .iter()
-        .filter(|s| s.profile.is_none())
+        .filter(|s| s.profile().is_none())
         .map(|s| s.x)
         .collect()
 }

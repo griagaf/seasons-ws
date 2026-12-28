@@ -21,7 +21,7 @@ fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {
     assert_eq!(full, repeated);
     let heights: Vec<_> = full
         .iter()
-        .map(|s| s.profile.expect("bank profile"))
+        .map(|s| s.profile().expect("bank profile"))
         .collect();
     assert!(heights.windows(2).all(|pair| pair[0][1] == pair[1][0]));
     assert!(heights.iter().flatten().all(|&h| h > 0.0 && h <= 14.0));
@@ -34,19 +34,19 @@ fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {
         let clipped = crate::SpriteBuffer::default();
         let clipped = drift.emit_segment(x..x + 3, clipped);
         let clipped = clipped.into_vec();
-        let [middle, end] = clipped[0].profile.expect("bank profile");
+        let [middle, end] = clipped[0].profile().expect("bank profile");
         assert!((middle - left.midpoint(right)).abs() < 0.0001 && end == right);
     }
     drift.set_edge(0..240, 0);
     let top = crate::SpriteBuffer::default();
     let top = drift.emit(top);
     let top = top.into_vec();
-    assert!(top.iter().all(|s| s.inverted));
-    assert!(full.iter().all(|s| !s.inverted));
+    assert!(top.iter().all(crate::Sprite::inverted));
+    assert!(full.iter().all(|s| !s.inverted()));
     assert!(top.iter().all(|s| s.y - s.radii[1] == 0.0));
     let crest: Vec<_> = top
         .iter()
-        .map(|s| s.profile.expect("bank profile"))
+        .map(|s| s.profile().expect("bank profile"))
         .collect();
     assert!(crest.windows(2).all(|pair| pair[0][1] == pair[1][0]));
     assert!(crest.iter().any(|pair| pair[0] != pair[1]));
@@ -64,7 +64,7 @@ fn saturated_cells_tile_the_frame_including_the_partial_end() {
     let sprites = sprites.into_vec();
     let mut left = 3.0;
     for sprite in sprites {
-        assert!(sprite.profile.is_some() && sprite.y + sprite.radii[1] == 25.0);
+        assert!(sprite.profile().is_some() && sprite.y + sprite.radii[1] == 25.0);
         assert_eq!(sprite.x - sprite.radii[0], left);
         left = sprite.x + sprite.radii[0];
     }
@@ -179,7 +179,7 @@ fn hit_test_matches_the_crest_and_inverted_ceiling() {
         let sprites = crate::SpriteBuffer::default();
         let sprites = drift.emit(sprites);
         let sprites = sprites.into_vec();
-        let [lo, hi] = sprites[0].profile.expect("strip");
+        let [lo, hi] = sprites[0].profile().expect("strip");
         let depth = lo.midpoint(hi);
         let y = |d: f32| if top == 0 { d } else { 40.0 - d };
         assert!(drift.contains_snow([23.0, y(depth - 0.1)]));
