@@ -85,15 +85,20 @@ pub enum Error {
 }
 
 impl Settings {
-    /// Reads a versioned TOML document, ignoring unknown fields.
+    /// Reads and normalizes a versioned TOML document, ignoring unknown fields.
     ///
     /// # Errors
     /// Returns [`Error::Invalid`] for missing versions or invalid data and
     /// [`Error::Version`] for unsupported formats.
     pub fn parse(source: &str) -> Result<Self, Error> {
-        let table: toml::Table = toml::from_str(source).map_err(|_| Error::Invalid)?;
+        let mut table: toml::Table = toml::from_str(source).map_err(|_| Error::Invalid)?;
         match table.get("version").and_then(toml::Value::as_integer) {
-            Some(VERSION) => table.try_into().map_err(|_| Error::Invalid),
+            Some(VERSION) => {
+                validation::filter_extensions(&mut table);
+                let mut settings: Self = table.try_into().map_err(|_| Error::Invalid)?;
+                settings.normalize();
+                Ok(settings)
+            }
             Some(other) => Err(Error::Version(other)),
             None => Err(Error::Invalid),
         }

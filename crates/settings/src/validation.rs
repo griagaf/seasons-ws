@@ -2,6 +2,32 @@
 
 use super::Settings;
 
+/// Extension metadata may have a different type from today's integer controls.
+pub(super) fn filter_extensions(table: &mut toml::Table) {
+    if let Some(screens) = table.get_mut("screens").and_then(toml::Value::as_array_mut) {
+        screens.retain(|number| number.as_integer().is_none_or(|n| u32::try_from(n).is_ok()));
+    }
+    let Some(groups) = table
+        .get_mut("parameters")
+        .and_then(toml::Value::as_table_mut)
+    else {
+        return;
+    };
+    groups.retain(|name, group| {
+        let Some(values) = group.as_table_mut() else {
+            return name == "snow";
+        };
+        values.retain(|key, value| {
+            value.is_integer()
+                || (name == "snow"
+                    && seasons_core::Snow::PARAMS
+                        .iter()
+                        .any(|spec| spec.key() == key))
+        });
+        true
+    });
+}
+
 impl Settings {
     /// Selects the available layer and snaps its controls to their declared grids.
     /// Keeps unavailable screens and extension values for later sessions.
@@ -53,20 +79,26 @@ fn valid_shortcut(shortcut: &str) -> bool {
 
 #[test]
 fn normalizes_once_and_keeps_unknown_controls() -> Result<(), super::Error> {
-    let mut settings = Settings::parse(
+    let settings = Settings::parse(
         r#"
         version=1
         effect="missing"
-        screens=[2,0,2,1]
+        screens=[2,0,2,1,-1,4294967296]
         pause_hotkey="Ctrl+F9"
         [parameters.snow]
         speed=108
         count=9223372036854775807
         size=-10
         new_key=3
+        unknown_text="future"
+        [parameters.other]
+        mode=true
     "#,
     )?;
-    settings.normalize();
+    assert!(matches!(
+        Settings::parse("version=1\n[parameters.snow]\nwind=true"),
+        Err(super::Error::Invalid)
+    ));
     let snow = &settings.parameters["snow"];
     assert_eq!(
         (snow["count"], snow["speed"], snow["size"]),
@@ -81,8 +113,7 @@ fn normalizes_once_and_keeps_unknown_controls() -> Result<(), super::Error> {
     for key in ["Ctrl+Ctrl+A", "Alt+F25", "Shift+Alt+Ctrl+F10", "A"] {
         assert!(!valid_shortcut(key));
     }
-    let mut saved = Settings::parse(&settings.encode()?)?;
-    saved.normalize();
+    let saved = Settings::parse(&settings.encode()?)?;
     assert_eq!(settings, saved);
     Ok(())
 }

@@ -94,10 +94,7 @@ pub fn load(path: &Path) -> Result<Loaded, Error> {
     }
     let source = str::from_utf8(&data).map_err(|_| Error::Invalid);
     match source.and_then(Settings::parse) {
-        Ok(mut settings) => {
-            settings.normalize();
-            Ok(Loaded::Ready(settings))
-        }
+        Ok(settings) => Ok(Loaded::Ready(settings)),
         Err(Error::Invalid) => backup(path, &data),
         Err(error) => Err(error),
     }
