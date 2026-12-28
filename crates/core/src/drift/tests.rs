@@ -1,4 +1,4 @@
-use seasons_core::Drift;
+use crate::Drift;
 
 #[test]
 fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {

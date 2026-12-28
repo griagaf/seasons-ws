@@ -13,15 +13,15 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
     }
     let mut expected = Vec::new();
     Effect::emit(&snow, &world, &mut expected);
-    assert!(expected.iter().any(|s| s.profile.is_some()));
+    assert!(expected.iter().any(|s| s.profile().is_some()));
 
     for step in 1..=8 {
         let time = Duration::from_millis(step * 20);
         world.sync_at([window(1, 50 + step as i32 * 4, 80)], time);
         snow.on_windows(&world);
         for sprite in &mut expected {
-            if sprite.profile.is_some() {
-                sprite.x += 4.0;
+            if sprite.profile().is_some() {
+                *sprite = sprite.translated([4.0, 0.0]);
             }
         }
         let mut actual = Vec::new();
@@ -39,10 +39,10 @@ fn interval_velocities_are_compared_at_their_midpoints() {
     world.sync_at([window(1, 0, 5)], Duration::from_millis(75));
     assert_eq!(
         world.motion(1),
-        Some(Motion {
-            velocity: [-100.0, 100.0],
-            acceleration: [-8000.0, (100.0_f64 / 0.0375) as f32],
-        })
+        Some(
+            Motion::new([-100.0, 100.0], [-8000.0, (100.0_f64 / 0.0375) as f32])
+                .expect("finite motion")
+        )
     );
 }
 
@@ -51,7 +51,7 @@ fn short_intervals_preserve_constant_velocity() {
     let mut world = World::new(200, 200);
     for ms in [0, 7, 20, 37, 46, 62] {
         world.sync_at([window(1, ms, 0)], Duration::from_millis(ms as u64));
-        assert_eq!(world.motion(1).map(|m| m.acceleration), Some([0.0; 2]));
+        assert_eq!(world.motion(1).map(|m| m.acceleration()), Some([0.0; 2]));
     }
 }
 
@@ -72,16 +72,7 @@ fn gaps_clock_resets_and_disappearance_discard_old_velocity() {
 }
 
 fn window(id: usize, left: i32, top: i32) -> Window {
-    Window {
-        id,
-        corner: 0,
-        bounds: Rect {
-            left,
-            top,
-            right: left + 50,
-            bottom: top + 50,
-        },
-    }
+    Window::new(id, Rect::new(left, top, left + 50, top + 50), 0)
 }
 
 #[test]
@@ -107,14 +98,12 @@ fn dragging_a_resize_handle_resets_translation_history() {
     let mut world = World::new(200, 200);
     world.sync_at([window(1, 0, 0)], Duration::ZERO);
     world.sync_at([window(1, 10, 0)], Duration::from_millis(20));
-    let mut resized = window(1, 10, 0);
-    resized.bounds.left = 0;
+    let resized = Window::new(1, Rect::new(0, 0, 60, 50), 0);
     world.sync_at([resized], Duration::from_millis(40));
     assert_eq!(world.motion(1), Some(Motion::default()));
-    resized.bounds.left += 4;
-    resized.bounds.right += 4;
+    let resized = Window::new(1, Rect::new(4, 0, 64, 50), 0);
     world.sync_at([resized], Duration::from_millis(60));
-    assert_eq!(world.motion(1).map(|m| m.acceleration), Some([0.0; 2]));
+    assert_eq!(world.motion(1).map(|m| m.acceleration()), Some([0.0; 2]));
 }
 
 struct Probe(std::vec::IntoIter<Motion>);
@@ -132,10 +121,7 @@ impl Effect for Probe {
 fn effects_receive_signed_motion_only_with_the_changed_snapshot() {
     let mut effects = Effects::new(200, 200);
     effects.sync_at([window(1, 0, 60)], Duration::ZERO);
-    let moving = Motion {
-        velocity: [100.0, -200.0],
-        acceleration: [0.0; 2],
-    };
+    let moving = Motion::new([100.0, -200.0], [0.0; 2]).expect("finite motion");
     effects.add(Probe(vec![Motion::default(), moving].into_iter()));
     effects.sync_at([window(1, 5, 50)], Duration::from_millis(50));
     effects.frame(0.01, None, &mut Vec::new());
@@ -154,9 +140,6 @@ fn constant_velocity_survives_reordering_and_irregular_intervals() {
     assert_eq!(world.motion(2), Some(Motion::default()));
     assert_eq!(
         world.motion(1),
-        Some(Motion {
-            velocity: [200.0, -100.0],
-            acceleration: [0.0; 2],
-        })
+        Some(Motion::new([200.0, -100.0], [0.0; 2]).expect("finite motion"))
     );
 }

@@ -26,24 +26,24 @@ struct Instance {
 
 impl Instance {
     fn pack(sprite: &Sprite, [scale_x, scale_y]: [f32; 2]) -> Self {
-        let [red, green, blue] = sprite.tint;
+        let [red, green, blue] = sprite.tint();
         Self {
             bounds: [
-                sprite.x * scale_x - 1.0,
-                1.0 - sprite.y * scale_y,
-                sprite.radii[0] * scale_x,
-                sprite.radii[1] * scale_y,
+                sprite.x() * scale_x - 1.0,
+                1.0 - sprite.y() * scale_y,
+                sprite.radii()[0] * scale_x,
+                sprite.radii()[1] * scale_y,
             ],
             // Negative opacity encodes a strip anchored to the viewport ceiling.
-            opacity: if sprite.inverted {
-                -sprite.opacity
+            opacity: if sprite.inverted() {
+                -sprite.opacity()
             } else {
-                sprite.opacity
+                sprite.opacity()
             },
             shape: sprite
-                .profile
-                .unwrap_or([sprite.rotation, -scale_x / scale_y]),
-            material: [red, green, blue, sprite.region as u8],
+                .profile()
+                .unwrap_or([sprite.rotation(), -scale_x / scale_y]),
+            material: [red, green, blue, sprite.region() as u8],
         }
     }
 }

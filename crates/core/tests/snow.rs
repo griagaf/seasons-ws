@@ -4,14 +4,7 @@ use seasons_core::{Effect, Snow, Sprite, World};
 fn emits_a_thousand_sprites_into_the_callers_buffer() {
     let snow = Snow::new(1920, 1080);
     let mut sprites = Vec::with_capacity(1001);
-    let marker = Sprite {
-        x: 0.0,
-        y: 0.0,
-        radii: [0.0; 2],
-        opacity: 0.0,
-        profile: None,
-        ..Sprite::default()
-    };
+    let marker = Sprite::default().painted([255; 3], 0.0);
     sprites.push(marker);
     let pointer = sprites.as_ptr();
     snow.emit(&mut sprites);
@@ -21,10 +14,10 @@ fn emits_a_thousand_sprites_into_the_callers_buffer() {
     assert!(
         sprites
             .iter()
-            .any(|sprite| sprite.y < 200.0 && sprite.radii[0] > 0.0)
+            .any(|sprite| sprite.y() < 200.0 && sprite.radii()[0] > 0.0)
     );
-    assert!(sprites.iter().any(|sprite| sprite.y > 880.0));
-    assert!(sprites.iter().any(|sprite| sprite.opacity > 0.45));
+    assert!(sprites.iter().any(|sprite| sprite.y() > 880.0));
+    assert!(sprites.iter().any(|sprite| sprite.opacity() > 0.45));
 }
 
 #[test]
@@ -42,7 +35,7 @@ fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
             first
                 .iter()
                 .zip(&current)
-                .any(|(before, after)| before.y < upper_y && after.y > before.y)
+                .any(|(before, after)| before.y() < upper_y && after.y() > before.y())
         );
     }
     let mut wrapped = false;
@@ -52,14 +45,14 @@ fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
         snow.update(1.0 / 60.0, &world);
         current.clear();
         snow.emit(&mut current);
-        assert!(current.iter().all(|s| s.x >= -s.radii[0]
-            && s.x <= 240.0 + s.radii[0]
-            && s.y >= -s.radii[1]
-            && s.y <= 160.0 + s.radii[1]));
+        assert!(current.iter().all(|s| s.x() >= -s.radii()[0]
+            && s.x() <= 240.0 + s.radii()[0]
+            && s.y() >= -s.radii()[1]
+            && s.y() <= 160.0 + s.radii()[1]));
         wrapped |= first
             .iter()
             .zip(&current)
-            .any(|(before, after)| before.y > after.y);
+            .any(|(before, after)| before.y() > after.y());
     }
     assert!(wrapped);
     assert_eq!(current.as_ptr(), pointer);
@@ -87,9 +80,9 @@ fn the_nearest_flakes_are_brighter_than_the_distant_layer() {
     let (layers, _) = sprites.as_chunks::<3>();
     assert!(!layers.is_empty());
     for layer in layers {
-        assert!(layer[0].tint[0] < layer[1].tint[0]);
-        assert!(layer[1].tint[0] < layer[2].tint[0]);
-        assert!(layer[0].opacity < layer[2].opacity);
-        assert!(layer[2].opacity > 0.54);
+        assert!(layer[0].tint()[0] < layer[1].tint()[0]);
+        assert!(layer[1].tint()[0] < layer[2].tint()[0]);
+        assert!(layer[0].opacity() < layer[2].opacity());
+        assert!(layer[2].opacity() > 0.54);
     }
 }

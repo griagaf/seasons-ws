@@ -7,8 +7,31 @@ pub(crate) const MAX_GAP: Duration = Duration::from_millis(100);
 /// Motion at the current snapshot in physical pixels and seconds (right, down).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Motion {
-    pub velocity: [f32; 2],
-    pub acceleration: [f32; 2],
+    pub(crate) velocity: [f32; 2],
+    pub(crate) acceleration: [f32; 2],
+}
+
+impl Motion {
+    /// Constructs a measurement, rejecting non-finite pixel rates.
+    pub fn new(velocity: [f32; 2], acceleration: [f32; 2]) -> Option<Self> {
+        velocity
+            .into_iter()
+            .chain(acceleration)
+            .all(f32::is_finite)
+            .then_some(Self {
+                velocity,
+                acceleration,
+            })
+    }
+
+    /// Screen velocity in physical pixels per second.
+    pub fn velocity(self) -> [f32; 2] {
+        self.velocity
+    }
+    /// Acceleration in physical pixels per second squared.
+    pub fn acceleration(self) -> [f32; 2] {
+        self.acceleration
+    }
 }
 
 pub(super) struct Track {
@@ -16,7 +39,7 @@ pub(super) struct Track {
     bounds: Rect,
     time: Duration,
     previous: Option<(Duration, [f32; 2])>,
-    pub motion: Motion,
+    pub(crate) motion: Motion,
 }
 
 impl Track {

@@ -3,8 +3,8 @@ use crate::motion::MAX_GAP;
 /// One frame of motion in local physical pixels, paired with the frame's dt.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CursorPath {
-    pub from: [f32; 2],
-    pub to: [f32; 2],
+    pub(crate) from: [f32; 2],
+    pub(crate) to: [f32; 2],
 }
 
 #[derive(Default)]
@@ -27,6 +27,24 @@ impl Cursor {
 }
 
 impl CursorPath {
+    /// Returns a path in physical pixels, or None for a non-finite endpoint.
+    pub fn new(from: [f32; 2], to: [f32; 2]) -> Option<Self> {
+        from.into_iter()
+            .chain(to)
+            .all(f32::is_finite)
+            .then_some(Self { from, to })
+    }
+
+    /// Start of the segment, in pixels relative to the current origin.
+    pub fn from(self) -> [f32; 2] {
+        self.from
+    }
+
+    /// End of the segment in the same coordinate system.
+    pub fn to(self) -> [f32; 2] {
+        self.to
+    }
+
     pub fn relative_to(self, [left, top]: [i32; 2]) -> Self {
         let local = |[x, y]: [f32; 2]| [x - left as f32, y - top as f32];
         Self {

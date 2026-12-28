@@ -6,16 +6,7 @@ fn center_keeps_snow_during_and_after_a_wide_window() {
     let mut snow = Snow::new(1920, 1080);
     let mut scene = World::new(1920, 1080);
     scene.sync_at(
-        [Window {
-            id: 1,
-            corner: 0,
-            bounds: Rect {
-                left: 320,
-                top: 100,
-                right: 1600,
-                bottom: 1000,
-            },
-        }],
+        [Window::new(1, Rect::new(320, 100, 1600, 1000), 0)],
         Duration::ZERO,
     );
     snow.on_windows(&scene);
@@ -31,8 +22,8 @@ fn center_keeps_snow_during_and_after_a_wide_window() {
         sprites.clear();
         snow.emit(&mut sprites);
         let mut counts = [0; 3];
-        for flake in sprites.iter().filter(|s| s.y > 200.0) {
-            let column = (flake.x / 640.0).clamp(0.0, 2.0) as usize;
+        for flake in sprites.iter().filter(|s| s.y() > 200.0) {
+            let column = (flake.x() / 640.0).clamp(0.0, 2.0) as usize;
             counts[column] += 1;
         }
         assert!(

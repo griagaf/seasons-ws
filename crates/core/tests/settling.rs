@@ -4,16 +4,7 @@ use std::time::Duration;
 fn frame(left: i32, right: i32, top: i32) -> World {
     let mut world = World::new(120, 90);
     world.sync_at(
-        [Window {
-            id: 1,
-            corner: 0,
-            bounds: Rect {
-                left,
-                top,
-                right,
-                bottom: 80,
-            },
-        }],
+        [Window::new(1, Rect::new(left, top, right, 80), 0)],
         Duration::ZERO,
     );
     world
@@ -36,13 +27,13 @@ fn crossing_flakes_feed_the_drift_and_respawn_above_the_screen() {
 
     let mut landed = 0;
     for (i, ((start, falling), actual)) in before.iter().zip(&expected).zip(&after).enumerate() {
-        let bottom = start.y + start.radii[1];
-        let next_bottom = falling.y + falling.radii[1];
+        let bottom = start.y() + start.radii()[1];
+        let next_bottom = falling.y() + falling.radii()[1];
         if i < 250 && bottom < edge_y && next_bottom >= edge_y {
             let fraction = (edge_y - bottom) / (next_bottom - bottom);
-            let x = start.x + (falling.x - start.x) * fraction;
+            let x = start.x() + (falling.x() - start.x()) * fraction;
             if (30.0..90.0).contains(&x) {
-                assert_eq!(actual.y, -actual.radii[1]);
+                assert_eq!(actual.y(), -actual.radii()[1]);
                 landed += 1;
                 continue;
             }
@@ -52,7 +43,7 @@ fn crossing_flakes_feed_the_drift_and_respawn_above_the_screen() {
     assert!(landed > 0);
     let mut scene = Vec::new();
     Effect::emit(&snow, &world, &mut scene);
-    assert!(scene.iter().any(|s| s.profile.is_some()));
+    assert!(scene.iter().any(|s| s.profile().is_some()));
 }
 
 #[test]
@@ -66,14 +57,14 @@ fn full_width_top_edge_collects_visible_snow_without_stopping_fall_below_it() {
 
     let mut sprites = Vec::new();
     Effect::emit(&snow, &world, &mut sprites);
-    sprites.retain(|s| s.profile.is_some());
-    assert!(sprites.iter().any(|sprite| sprite.y > 2.0));
+    sprites.retain(|s| s.profile().is_some());
+    assert!(sprites.iter().any(|sprite| sprite.y() > 2.0));
     assert!(
         sprites
             .iter()
-            .all(|sprite| sprite.y - sprite.radii[1] >= 0.0)
+            .all(|sprite| sprite.y() - sprite.radii()[1] >= 0.0)
     );
     sprites.clear();
     snow.emit(&mut sprites);
-    assert!(sprites.iter().filter(|sprite| sprite.y > 20.0).count() > 500);
+    assert!(sprites.iter().filter(|sprite| sprite.y() > 20.0).count() > 500);
 }
