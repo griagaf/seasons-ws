@@ -6,6 +6,28 @@ mod sweep_tests;
 
 use gust::Gust;
 
+// Each depth layer couples base radius in pixels, opacity and sRGB tint.
+const LAYERS: [(f32, f32, [u8; 3]); 3] = [
+    (1.1, 0.32, [218, 233, 251]),
+    (1.8, 0.48, [232, 244, 255]),
+    (2.7, 0.68, [249, 252, 255]),
+];
+const RADIUS_MIN_RATIO: f32 = 0.8;
+const RADIUS_VARIATION: f32 = 0.4;
+const OPACITY_MIN_RATIO: f32 = 0.82;
+const OPACITY_VARIATION: f32 = 0.18;
+const MAX_STEP_SECONDS: f32 = 0.05;
+const WIND_CYCLE_SECONDS: f32 = std::f32::consts::TAU * 8.0;
+const BREEZE_PX_PER_SEC: f32 = 10.0;
+const BREEZE_RAD_PER_SEC: f32 = 0.25;
+const RIPPLE_PX_PER_SEC: f32 = 5.0;
+const RIPPLE_RAD_PER_SEC: f32 = 0.875;
+const WIND_RESPONSE_PER_PX: f32 = 0.58;
+const FALL_PX_PER_SEC: f32 = 13.0;
+const FALL_PER_RADIUS_PER_SEC: f32 = 15.0;
+const GUST_SECONDS: f32 = 0.5;
+const GUST_DECAY_PER_SEC: f32 = 12.0;
+
 const PARTICLE_COUNT: usize = 1000;
 const WINDOW_FLAKES: usize = PARTICLE_COUNT / 4;
 
@@ -33,17 +55,13 @@ impl Snow {
         let height = height.max(1) as f32;
         let mut seed = 0x85e2_31d5;
         let sprites = std::array::from_fn(|index| {
-            let (radius, opacity) = match index % 3 {
-                0 => (1.1, 0.32),
-                1 => (1.8, 0.48),
-                _ => (2.7, 0.68),
-            };
+            let (radius, opacity, tint) = LAYERS[index % LAYERS.len()];
             Sprite {
                 x: unit_sample(&mut seed) * width,
                 y: unit_sample(&mut seed) * height,
-                radii: [radius * (0.8 + 0.4 * unit_sample(&mut seed)); 2],
-                tint: [[218, 233, 251], [232, 244, 255], [249, 252, 255]][index % 3],
-                opacity: opacity * (0.82 + 0.18 * unit_sample(&mut seed)),
+                radii: [radius * (RADIUS_MIN_RATIO + RADIUS_VARIATION * unit_sample(&mut seed)); 2],
+                tint,
+                opacity: opacity * (OPACITY_MIN_RATIO + OPACITY_VARIATION * unit_sample(&mut seed)),
                 profile: None,
                 ..Sprite::default()
             }
@@ -92,13 +110,14 @@ impl Snow {
                 .sweep(world, velocity, |point| stroke.touches(point));
         }
         let release = self.gust_release(dt, gust.is_some());
-        let dt = dt.min(0.05);
-        self.wind_time = (self.wind_time + dt) % (std::f32::consts::TAU * 8.0);
-        let wind = 10.0 * (self.wind_time * 0.25).sin() + 5.0 * (self.wind_time * 0.875).sin();
+        let dt = dt.min(MAX_STEP_SECONDS);
+        self.wind_time = (self.wind_time + dt) % WIND_CYCLE_SECONDS;
+        let wind = BREEZE_PX_PER_SEC * (self.wind_time * BREEZE_RAD_PER_SEC).sin()
+            + RIPPLE_PX_PER_SEC * (self.wind_time * RIPPLE_RAD_PER_SEC).sin();
         for (index, sprite) in self.sprites.iter_mut().enumerate() {
             let [radius_x, radius_y] = sprite.radii;
-            let dx = wind * radius_x * 0.58 * dt;
-            let dy = (13.0 + 15.0 * radius_y) * dt;
+            let dx = wind * radius_x * WIND_RESPONSE_PER_PX * dt;
+            let dy = (FALL_PX_PER_SEC + FALL_PER_RADIUS_PER_SEC * radius_y) * dt;
             let pending = &mut self.pending[index];
             if let Some(gust) = &gust {
                 gust.push(sprite, pending);
@@ -136,12 +155,16 @@ impl Snow {
             self.gust_left = 0.0;
             return None;
         }
-        self.gust_left = if moving { 0.5 } else { self.gust_left - dt };
+        self.gust_left = if moving {
+            GUST_SECONDS
+        } else {
+            self.gust_left - dt
+        };
         if self.gust_left <= f32::EPSILON {
             self.gust_left = 0.0;
             return Some(1.0);
         }
-        Some(1.0 - (-12.0 * dt).exp())
+        Some(1.0 - (-GUST_DECAY_PER_SEC * dt).exp())
     }
 
     pub fn emit(&self, out: &mut Vec<Sprite>) {
