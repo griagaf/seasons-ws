@@ -166,7 +166,7 @@ impl WindowSnow {
             profile.exposed.extend_from_slice(edge.spans());
             profile.drift.set_edge(window.support(), window.bounds.top);
             profile.drift.corner = window.corner;
-            profile.drift.phase = (window.id % 997) as f32;
+            profile.drift.phase = f32::from(u16::try_from(window.id % 997).unwrap_or_default());
             if !edge.spans().is_empty()
                 && self.spills.len() < MAX_SPILLS
                 && let Some(motion) = world.motion(window.id)
@@ -286,7 +286,9 @@ impl WindowSnow {
             && let Some((origin, y)) = drift.overflow(x, span)
             && edge.free[usize::from(origin > x)]
         {
-            let variation = (x + self.spills.len() as f32 * VARIATION_PER_PX).fract();
+            let variation = (x + f32::from(u16::try_from(self.spills.len()).unwrap_or(u16::MAX))
+                * VARIATION_PER_PX)
+                .fract();
             let outward = (origin - x).signum();
             let velocity = [
                 outward * (SLIDE_PX_PER_SEC + SLIDE_RANGE_PX_PER_SEC * variation),

@@ -34,6 +34,8 @@ impl Gesture {
         None
     }
 
+    // Signed physical screen coordinates fit the exact desktop range of the overlay.
+    #[allow(clippy::cast_precision_loss)]
     pub fn local(
         &self,
         point: Option<[i32; 2]>,

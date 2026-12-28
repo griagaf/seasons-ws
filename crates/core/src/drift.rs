@@ -156,8 +156,9 @@ impl SnowProfile {
             + 0.03 * (phase * 1.15).sin();
         let mut height = (left + right) * 0.5 * swell;
         if self.corner > 0 {
-            let x = (self.edge.start + pixels::cell_offset(index) * CELL_WIDTH).min(self.edge.end)
-                as f32;
+            let x = (self.edge.start + pixels::cell_offset(index) * CELL_WIDTH)
+                .min(self.edge.end)
+                .px();
             let inset = (x - self.support.start.px()).min(self.support.end.px() - x);
             let taper = (inset / 20.0).clamp(0.0, 1.0);
             height *= taper * taper * (3.0 - 2.0 * taper);

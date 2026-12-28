@@ -201,6 +201,8 @@ impl Effect for Snow {
 struct Samples(u32);
 
 impl Samples {
+    // Only the upper 24 bits survive the shift, so the conversion is exact.
+    #[allow(clippy::cast_precision_loss)]
     fn next(&mut self) -> f32 {
         self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         (self.0 >> 8) as f32 / 16_777_216.0

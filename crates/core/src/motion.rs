@@ -55,6 +55,9 @@ impl Track {
         }
     }
 
+    // A delta spans at most two signed 32-bit endpoints. Divide at f64 precision
+    // before rounding once to the continuous velocities used by the simulation.
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
     fn sample(&mut self, window: Window, time: Duration) {
         let mut next = Self::new(window, time);
         let dt = time.saturating_sub(self.time);
