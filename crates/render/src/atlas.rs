@@ -16,6 +16,8 @@ use windows::{
 };
 
 const SIDE: usize = 32;
+// Matches the padded snowball quad in sprite.hlsl.
+const BALL_SCALE: f32 = 1.25;
 
 fn texels(region: Region) -> [u8; SIDE * SIDE] {
     std::array::from_fn(|index| {
@@ -28,10 +30,10 @@ fn texels(region: Region) -> [u8; SIDE * SIDE] {
             Region::Light => (x.hypot(y), 0.28),
             Region::Snowball => {
                 let a = y.atan2(x);
-                let ridge = 0.035 * (5.0 * a).sin()
-                    + 0.024 * (9.0 * a + 1.7).cos()
-                    + 0.014 * (15.0 * a).sin();
-                (x.hypot(y) + ridge - 0.035, 0.065)
+                let curve = 0.016 * (3.0 * a + 0.4).sin() + 0.009 * (5.0 * a - 0.7).cos();
+                // Store signed distance with the boundary at 0.5 for screen-space smoothing.
+                let distance = 0.96 + curve - BALL_SCALE * x.hypot(y);
+                return ((0.5 + 2.0 * distance).clamp(0.0, 1.0) * 255.0).round() as u8;
             }
         };
         let falloff = ((0.95 - distance) / softness).clamp(0.0, 1.0);
@@ -96,14 +98,30 @@ pub fn sampler(device: &ID3D11Device) -> Result<ID3D11SamplerState> {
 
 #[cfg(test)]
 #[test]
-fn packed_snow_has_a_solid_center_and_an_uneven_edge() {
+fn dense_snow_has_a_continuous_round_outline_with_a_small_variation() {
     let mask = texels(Region::Snowball);
-    let at = |x: usize, y: usize| mask[y * SIDE + x];
-    for y in 6..26 {
-        for x in 6..26 {
-            assert_eq!(at(x, y), 255);
+    let p = |v: usize| ((v as f32 + 0.5) * 2.0 / SIDE as f32 - 1.0) * BALL_SCALE;
+    let mut min_radius = 1.0_f32;
+    let mut max_radius = 0.0_f32;
+    for (i, &sample) in mask.iter().enumerate() {
+        let r = p(i % SIDE).hypot(p(i / SIDE));
+        if r < 0.68 {
+            assert_eq!(sample, 255);
+        }
+        if r > 1.24 {
+            assert_eq!(sample, 0);
+        }
+        if r < 0.93 {
+            assert!(sample > 127);
+        }
+        if r > 0.99 {
+            assert!(sample < 128);
+        }
+        if (1..255).contains(&sample) {
+            let radius = r + (sample as f32 / 255.0 - 0.5) * 0.5;
+            min_radius = min_radius.min(radius);
+            max_radius = max_radius.max(radius);
         }
     }
-    assert_eq!(at(0, 0), 0);
-    assert!((0..SIDE).any(|x| at(x, 16) != at(16, x)));
+    assert!((0.03..0.055).contains(&(max_radius - min_radius)));
 }
