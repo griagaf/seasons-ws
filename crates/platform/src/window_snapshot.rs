@@ -56,17 +56,9 @@ impl WindowScan {
                 break;
             };
             if self.candidates.remove(&(window.0 as usize))
-                && !overlays.iter().any(|overlay| overlay.hwnd() == window)
-                && let Some(bounds) = window_visibility::visible_bounds(window)
+                && let Some(bounds) = visible_window(window, overlays)
             {
-                out.push(WindowBounds {
-                    id: window.0 as usize,
-                    corner: window_visibility::corner_inset(window),
-                    left: bounds.left,
-                    top: bounds.top,
-                    right: bounds.right,
-                    bottom: bounds.bottom,
-                });
+                out.push(bounds);
             }
             // SAFETY: GetWindow only queries the handle and reports a vanished window as failure.
             next = unsafe { GetWindow(window, GW_HWNDNEXT) }.ok();
@@ -74,6 +66,21 @@ impl WindowScan {
         out.clear();
         Ok(false)
     }
+}
+
+fn visible_window(window: HWND, overlays: &[Overlay<'_>]) -> Option<WindowBounds> {
+    if overlays.iter().any(|overlay| overlay.hwnd() == window) {
+        return None;
+    }
+    let bounds = window_visibility::visible_bounds(window)?;
+    Some(WindowBounds {
+        id: window.0 as usize,
+        corner: window_visibility::corner_inset(window),
+        left: bounds.left,
+        top: bounds.top,
+        right: bounds.right,
+        bottom: bounds.bottom,
+    })
 }
 
 unsafe extern "system" fn remember_window(window: HWND, context: LPARAM) -> BOOL {
