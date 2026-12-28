@@ -10,7 +10,7 @@ use windows::{
             },
             WindowsAndMessaging::{
                 IDI_APPLICATION, KillTimer, LoadIconW, RegisterWindowMessageW, SetTimer, WM_APP,
-                WM_TIMER,
+                WM_LBUTTONUP, WM_RBUTTONUP, WM_TIMER,
             },
         },
     },
@@ -20,6 +20,7 @@ use windows::{
 const CLICK: u32 = WM_APP + 2;
 const RETRY: usize = 1;
 thread_local! {
+    static REQUESTED:Cell<bool>=const{Cell::new(false)};
     static OWNER:Cell<HWND>=Cell::default();
     static RESTART:Cell<u32>=const{Cell::new(0)};
 }
@@ -67,15 +68,29 @@ fn install(hwnd: HWND) {
     }
 }
 
-pub(super) fn notify(hwnd: HWND, message: u32, id: usize) {
+pub(super) fn notify(hwnd: HWND, message: u32, id: usize, data: isize) {
     if hwnd != OWNER.get() {
         return;
+    }
+    if message == super::instance::OPEN
+        || message == CLICK
+            && id == 1
+            && matches!(u32::try_from(data).ok(), Some(WM_LBUTTONUP | WM_RBUTTONUP))
+    {
+        REQUESTED.set(true);
     }
     if (message != 0 && message == RESTART.get()) || (message == WM_TIMER && id == RETRY) {
         install(hwnd);
     }
 }
 
+pub(super) fn poll() {
+    if REQUESTED.replace(false)
+        && let Err(error) = super::menu::show(OWNER.get())
+    {
+        crate::show_error(&error.to_string());
+    }
+}
 impl Drop for Tray {
     fn drop(&mut self) {
         OWNER.set(HWND::default());

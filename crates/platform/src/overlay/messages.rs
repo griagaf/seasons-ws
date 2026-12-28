@@ -41,6 +41,7 @@ pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
     let start = Instant::now();
     let mut message = MSG::default();
     loop {
+        super::tray::poll();
         // SAFETY: message is writable, and no HWND or message range limits the queue.
         if unsafe { PeekMessageW(&raw mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
             if is_exit(&message) {
@@ -88,12 +89,16 @@ pub fn manually_paused() -> bool {
     MANUAL.get()
 }
 
+pub(super) fn toggle() {
+    MANUAL.set(!MANUAL.get());
+}
+
 fn dispatch(message: &MSG) {
     if message.hwnd.is_invalid()
         && message.message == WM_HOTKEY
         && message.wParam.0 == super::hotkeys::PAUSE_ID as usize
     {
-        MANUAL.set(!MANUAL.get());
+        toggle();
         return;
     }
     // SAFETY: PeekMessageW retrieved an initialized message from the calling thread's queue.

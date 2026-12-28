@@ -27,6 +27,7 @@ use windows::{
 mod hotkeys;
 mod instance;
 pub use instance::Instance;
+mod menu;
 mod messages;
 mod monitors;
 mod pause;
@@ -337,7 +338,7 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    tray::notify(hwnd, message, wparam.0);
+    tray::notify(hwnd, message, wparam.0, lparam.0);
     if matches!(message, WM_DISPLAYCHANGE | WM_DPICHANGED) {
         messages::display_changed();
         return LRESULT(0);
