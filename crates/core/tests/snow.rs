@@ -7,7 +7,7 @@ fn emits_a_thousand_sprites_into_the_callers_buffer() {
     let marker = Sprite::default().painted([255; 3], 0.0);
     sprites.push(marker);
     let pointer = sprites.as_ptr();
-    snow.emit(&mut sprites);
+    sprites.extend_from_slice(snow.flakes());
     assert_eq!(sprites.len(), 1001);
     assert_eq!(sprites[0], marker);
     assert_eq!(sprites.as_ptr(), pointer);
@@ -26,9 +26,9 @@ fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
     let mut snow = Snow::new(240, 160);
     let mut first = Vec::with_capacity(1000);
     let mut current = Vec::with_capacity(1000);
-    snow.emit(&mut first);
+    first.extend_from_slice(snow.flakes());
     snow.update(1.0 / 60.0, &world);
-    snow.emit(&mut current);
+    current.extend_from_slice(snow.flakes());
     let pointer = current.as_ptr();
     for upper_y in [20.0, 160.0] {
         assert!(
@@ -44,7 +44,7 @@ fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
         first.extend_from_slice(&current);
         snow.update(1.0 / 60.0, &world);
         current.clear();
-        snow.emit(&mut current);
+        current.extend_from_slice(snow.flakes());
         assert!(current.iter().all(|s| s.x() >= -s.radii()[0]
             && s.x() <= 240.0 + s.radii()[0]
             && s.y() >= -s.radii()[1]
@@ -63,12 +63,12 @@ fn invalid_time_steps_do_not_move_snow() {
     let world = World::new(100, 100);
     let mut snow = Snow::new(100, 100);
     let mut expected = Vec::new();
-    snow.emit(&mut expected);
+    expected.extend_from_slice(snow.flakes());
     for dt in [f32::NAN, f32::INFINITY, -1.0, 0.0] {
         snow.update(dt, &world);
     }
     let mut actual = Vec::new();
-    snow.emit(&mut actual);
+    actual.extend_from_slice(snow.flakes());
     assert_eq!(actual, expected);
 }
 
@@ -76,7 +76,7 @@ fn invalid_time_steps_do_not_move_snow() {
 fn the_nearest_flakes_are_brighter_than_the_distant_layer() {
     let snow = seasons_core::Snow::new(1920, 1080);
     let mut sprites = Vec::new();
-    snow.emit(&mut sprites);
+    sprites.extend_from_slice(snow.flakes());
     let (layers, _) = sprites.as_chunks::<3>();
     assert!(!layers.is_empty());
     for layer in layers {

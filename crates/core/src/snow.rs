@@ -147,6 +147,11 @@ impl Snow {
         Some(1.0 - (-GUST_DECAY_PER_SEC * dt).exp())
     }
 
+    /// Active airborne flakes in depth order without window deposits.
+    pub fn flakes(&self) -> &[Sprite] {
+        &self.sprites
+    }
+
     pub fn emit(&self, out: &mut Vec<Sprite>) {
         out.extend_from_slice(&self.sprites);
     }

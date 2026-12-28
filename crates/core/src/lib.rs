@@ -19,7 +19,7 @@ use drift::SnowProfile;
 pub use effect::{Effect, Effects};
 pub use motion::Motion;
 pub use snow::Snow;
-pub use sprite::{Region, Sprite};
+pub use sprite::{Region, Sprite, SpriteBuffer};
 pub use window::{Rect, Window};
 #[cfg(test)]
 use window_drifts::fixture::WindowDrifts;
