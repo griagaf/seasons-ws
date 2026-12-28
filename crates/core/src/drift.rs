@@ -1,4 +1,4 @@
-use crate::pixels;
+use crate::pixels::{self, Pixels};
 use std::ops::Range;
 
 use crate::{Edge, Sprite};
@@ -39,7 +39,7 @@ impl Drift {
         }
         self.edge = start..end;
         self.support = x;
-        self.y = y as f32;
+        self.y = y.px();
     }
 
     pub(crate) fn clear(&mut self) {
@@ -52,22 +52,22 @@ impl Drift {
     }
 
     pub(super) fn covers_width(&self) -> bool {
-        self.edge.len() == self.width as usize
+        self.edge.len() == pixels::index(self.width)
     }
 
     pub(super) fn overflow(&self, x: f32, span: Range<i32>) -> Option<(f32, f32)> {
         let index = (pixels::column(x)).checked_sub(self.edge.start)? / CELL_WIDTH;
-        let left = x - self.support.start as f32;
-        let right = self.support.end as f32 - x;
+        let left = x - self.support.start.px();
+        let right = self.support.end.px() - x;
         if *self.heights().get(pixels::index(index))? < MAX_HEIGHT
-            || left.min(right) > CELL_WIDTH as f32
+            || left.min(right) > CELL_WIDTH.px()
         {
             return None;
         }
         if left <= right {
-            return (span.start == self.support.start).then_some((span.start as f32 - 1.0, self.y));
+            return (span.start == self.support.start).then_some((span.start.px() - 1.0, self.y));
         }
-        (span.end == self.support.end).then_some((span.end as f32 + 1.0, self.y))
+        (span.end == self.support.end).then_some((span.end.px() + 1.0, self.y))
     }
 
     #[cfg(test)]
@@ -85,18 +85,18 @@ impl Drift {
         if span.is_empty() {
             return;
         }
-        let first = ((span.start - self.edge.start) / CELL_WIDTH) as usize;
-        let end_cell = (span.end - self.edge.start).div_ceil(CELL_WIDTH) as usize;
-        let start = span.start as f32;
-        let end = span.end as f32;
+        let first = pixels::index((span.start - self.edge.start) / CELL_WIDTH);
+        let end_cell = pixels::index((span.end - self.edge.start).div_ceil(CELL_WIDTH));
+        let start = span.start.px();
+        let end = span.end.px();
         for (offset, &height) in self.heights()[first..end_cell].iter().enumerate() {
             if height == 0.0 {
                 continue;
             }
             let index = first + offset;
             let cell = self.edge.start + pixels::cell_offset(index) * CELL_WIDTH;
-            let limit = (cell + CELL_WIDTH).min(self.edge.end) as f32;
-            let left = (cell as f32).max(start);
+            let limit = (cell + CELL_WIDTH).min(self.edge.end).px();
+            let left = (cell.px()).max(start);
             let right = limit.min(end);
             let ends = [self.crest(index), self.crest(index + 1)];
             let profile = [left, right].map(|x| self.sample(index, x, ends));
@@ -115,10 +115,10 @@ impl Drift {
     }
 
     pub(crate) fn contains_snow(&self, [x, y]: [f32; 2]) -> bool {
-        if !(self.edge.start as f32..self.edge.end as f32).contains(&x) {
+        if !(self.edge.start.px()..self.edge.end.px()).contains(&x) {
             return false;
         }
-        let index = ((pixels::column(x) - self.edge.start) / CELL_WIDTH) as usize;
+        let index = pixels::index((pixels::column(x) - self.edge.start) / CELL_WIDTH);
         if self.heights[index] <= 0.0 {
             return false;
         }
@@ -131,11 +131,11 @@ impl Drift {
 
     fn sample(&self, index: usize, x: f32, [lo, hi]: [f32; 2]) -> f32 {
         let cell = self.edge.start + pixels::cell_offset(index) * CELL_WIDTH;
-        let limit = (cell + CELL_WIDTH).min(self.edge.end) as f32;
+        let limit = (cell + CELL_WIDTH).min(self.edge.end).px();
         if x == limit {
             hi
         } else {
-            lo + (hi - lo) * ((x - cell as f32) / (limit - cell as f32))
+            lo + (hi - lo) * ((x - cell.px()) / (limit - cell.px()))
         }
     }
 
@@ -143,7 +143,7 @@ impl Drift {
         let heights = self.heights();
         let left = heights[index.saturating_sub(1)];
         let right = heights[index.min(heights.len() - 1)];
-        let phase = index as f32 + self.phase;
+        let phase = pixels::cell_offset(index).px() + self.phase;
         let swell = 0.81
             + 0.10 * (phase * 0.37).sin()
             + 0.06 * (phase * 0.79 + 1.8).sin()
@@ -152,7 +152,7 @@ impl Drift {
         if self.corner > 0 {
             let x = (self.edge.start + pixels::cell_offset(index) * CELL_WIDTH).min(self.edge.end)
                 as f32;
-            let inset = (x - self.support.start as f32).min(self.support.end as f32 - x);
+            let inset = (x - self.support.start.px()).min(self.support.end.px() - x);
             let taper = (inset / 20.0).clamp(0.0, 1.0);
             height *= taper * taper * (3.0 - 2.0 * taper);
         }
@@ -198,7 +198,7 @@ impl Drift {
             {
                 continue;
             }
-            let width = (end - start) as f32;
+            let width = (end - start).px();
             let height = &mut self.heights[i];
             let take = (*height).min((capacity - area) / width);
             *height -= take;
@@ -211,15 +211,12 @@ impl Drift {
     }
 
     fn path_cells(&self, span: &Range<i32>, [from, to]: [f32; 2]) -> Option<(usize, usize)> {
-        let left = from
-            .min(to)
-            .max(span.start as f32)
-            .max(self.edge.start as f32);
-        let right = from.max(to).min(span.end as f32).min(self.edge.end as f32);
-        if left > right || left >= self.edge.end as f32 || left >= span.end as f32 {
+        let left = from.min(to).max(span.start.px()).max(self.edge.start.px());
+        let right = from.max(to).min(span.end.px()).min(self.edge.end.px());
+        if left > right || left >= self.edge.end.px() || left >= span.end.px() {
             return None;
         }
-        let index = |x: f32| ((pixels::column(x) - self.edge.start) / CELL_WIDTH) as usize;
+        let index = |x: f32| pixels::index((pixels::column(x) - self.edge.start) / CELL_WIDTH);
 
         let first = index(left);
         let last = index(right).min(self.heights().len().saturating_sub(1));
@@ -230,13 +227,17 @@ impl Drift {
     }
 
     pub(crate) fn pile(&mut self, span: Range<i32>, x: f32, area: f32) {
-        let half_width = (area / MAX_HEIGHT).max(CELL_WIDTH as f32);
-        let width = CELL_WIDTH as f32;
+        let half_width = (area / MAX_HEIGHT).max(CELL_WIDTH.px());
+        let width = CELL_WIDTH.px();
         let peak = (area / half_width).min(MAX_HEIGHT);
         let start = self.edge.start;
         let end = self.edge.end;
-        let first = ((x - half_width - start as f32).max(0.0) / width) as usize;
-        let last = ((x + half_width - start as f32).max(0.0) / width) as usize;
+        let first = pixels::index(pixels::column(
+            (x - half_width - start.px()).max(0.0) / width,
+        ));
+        let last = pixels::index(pixels::column(
+            (x + half_width - start.px()).max(0.0) / width,
+        ));
         let count = self.heights().len();
         for (i, height) in self.heights[..count]
             .iter_mut()
@@ -246,17 +247,17 @@ impl Drift {
         {
             let left = start + pixels::cell_offset(i) * CELL_WIDTH;
             let right = left.saturating_add(CELL_WIDTH).min(end);
-            if (left as i32) < span.start || right as i32 > span.end {
+            if (pixels::extent(left)) < span.start || pixels::extent(right) > span.end {
                 continue;
             }
-            let center = (left as f32 + right as f32) * 0.5;
+            let center = (left.px() + right.px()) * 0.5;
             let weight = (1.0 - (center - x).abs() / half_width).max(0.0);
             *height = (*height + peak * weight).min(MAX_HEIGHT);
         }
     }
 
     pub(crate) fn heights(&self) -> &[f32] {
-        &self.heights[..self.edge.len().div_ceil(CELL_WIDTH as usize)]
+        &self.heights[..self.edge.len().div_ceil(pixels::index(CELL_WIDTH))]
     }
 
     pub(super) fn shake(&mut self, edge: &Edge, slots: usize, mut release: impl FnMut([f32; 2])) {
@@ -283,8 +284,9 @@ impl Drift {
             if height < 0.5 || !touches(point) {
                 return false;
             }
-            edge.segment_at(point[0])
-                .is_some_and(|span| span.start <= cell.start as i32 && span.end >= cell.end as i32)
+            edge.segment_at(point[0]).is_some_and(|span| {
+                span.start <= pixels::extent(cell.start) && span.end >= pixels::extent(cell.end)
+            })
         };
         self.shed(slots, hit, |point, height| {
             release(point, std::mem::take(height));
@@ -314,10 +316,14 @@ impl Drift {
         mut release: impl FnMut([f32; 2], &mut f32),
     ) {
         let end = self.edge.end;
-        let centers = self.edge.clone().step_by(CELL_WIDTH as usize).map(|left| {
-            let right = left.saturating_add(CELL_WIDTH).min(end);
-            ((left as f32 + right as f32) * 0.5, left..right)
-        });
+        let centers = self
+            .edge
+            .clone()
+            .step_by(pixels::index(CELL_WIDTH))
+            .map(|left| {
+                let right = left.saturating_add(CELL_WIDTH).min(end);
+                ((left.px() + right.px()) * 0.5, left..right)
+            });
         let position = |x, height: f32| [x, self.y.max(height) - height * 0.5];
         let available = centers
             .clone()
