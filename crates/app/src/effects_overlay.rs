@@ -1,7 +1,4 @@
-use std::{
-    error::Error,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use seasons_core::{Cursor, CursorPath, Effects, Rect, Sprite, Window};
 use seasons_platform::{Overlay, SessionEnd, WindowBounds, WindowTracker};
@@ -63,7 +60,22 @@ impl<'a> Screen<'a> {
     }
 }
 
-pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, Box<dyn Error>> {
+/// Startup, snapshot or presentation failure that ends an overlay session.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum RunError {
+    /// Failed to initialize or query a desktop service.
+    #[error(transparent)]
+    Platform(#[from] seasons_platform::OverlayError),
+    /// Failed to initialize graphics or present a frame.
+    #[error(transparent)]
+    Render(#[from] RenderError),
+}
+
+/// Runs the Windows message pump and draws the current display configuration.
+///
+/// # Errors
+/// Returns the native failure when screen setup, tracking or drawing cannot continue.
+pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
     let mut screens: Vec<_> = overlays.iter().map(Screen::new).collect();
     let mut tracker = WindowTracker::new(overlays)?;
     let mut pointer = Pointer::default();
