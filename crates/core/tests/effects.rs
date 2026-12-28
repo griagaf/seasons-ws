@@ -121,3 +121,20 @@ fn layers_receive_screen_local_gestures_and_release() {
     effects.frame(0.01, None);
     assert_eq!(effects.sprites().len(), 1000);
 }
+
+#[test]
+fn foreground_is_transient_and_does_not_replace_the_single_layer() {
+    let mut fx = Effects::new(120, 60);
+    assert!(fx.sprites().is_empty());
+    fx.frame(0.0, None);
+    let snow = fx.sprites().to_vec();
+    let base = fx.sprites().as_ptr();
+    let mark = Sprite::default();
+    fx.overlay([mark]);
+    fx.overlay([mark]);
+    assert_eq!(&fx.sprites()[..snow.len()], snow);
+    assert_eq!(&fx.sprites()[snow.len()..], &[mark; 2]);
+    fx.frame(0.0, None);
+    assert_eq!(fx.sprites(), snow);
+    assert_eq!(fx.sprites().as_ptr(), base);
+}

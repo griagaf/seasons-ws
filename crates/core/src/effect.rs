@@ -14,7 +14,8 @@ pub trait Effect {
 }
 
 pub struct Effects {
-    sprites: crate::SpriteBuffer,
+    foreground: crate::SpriteBuffer,
+    direct: bool,
     world: World,
     layers: Vec<Box<dyn Effect>>,
 }
@@ -23,7 +24,8 @@ impl Effects {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             world: World::new(width, height),
-            sprites: crate::SpriteBuffer::default(),
+            foreground: crate::SpriteBuffer::default(),
+            direct: false,
             layers: vec![Box::new(Snow::new(width, height))],
         }
     }
@@ -59,21 +61,32 @@ impl Effects {
     /// Advances one frame in seconds and rebuilds the scene-owned drawing buffer.
     pub fn frame(&mut self, dt: f32, cursor: Option<CursorPath>) {
         self.world.cursor = cursor;
-        self.sprites.clear();
+        self.foreground.clear();
+        self.direct = self.layers.len() == 1;
         for effect in &mut self.layers {
             effect.update(dt, &self.world);
-            self.sprites.append(effect.sprites());
+            if !self.direct {
+                self.foreground.append(effect.sprites());
+            }
         }
         self.world.cursor = None;
     }
 
     /// Borrows the current frame in painter's order until the next mutation.
     pub fn sprites(&self) -> &[Sprite] {
-        self.sprites.as_slice()
+        if self.direct {
+            self.layers[0].sprites()
+        } else {
+            self.foreground.as_slice()
+        }
     }
 
     /// Appends transient foreground geometry after all effect layers.
     pub fn overlay(&mut self, foreground: impl IntoIterator<Item = Sprite>) {
-        self.sprites.extend(foreground);
+        if self.direct {
+            self.foreground.append(self.layers[0].sprites());
+            self.direct = false;
+        }
+        self.foreground.extend(foreground);
     }
 }
