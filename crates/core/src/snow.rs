@@ -2,12 +2,14 @@ use crate::pixels::Pixels;
 use crate::{Effect, FrameInput, Interactive, Sprite, World, window_drifts::WindowSnow};
 
 mod gust;
+mod motion;
 mod parameters;
 mod population;
 #[cfg(test)]
 mod sweep_tests;
 
 use gust::Gust;
+use motion::FlakeMotion;
 
 // Each depth layer couples base radius in pixels, opacity and sRGB tint.
 const LAYERS: [(f32, f32, [u8; 3]); 3] = [
@@ -25,9 +27,6 @@ const BREEZE_PX_PER_SEC: f32 = 10.0;
 const BREEZE_RAD_PER_SEC: f32 = 0.25;
 const RIPPLE_PX_PER_SEC: f32 = 5.0;
 const RIPPLE_RAD_PER_SEC: f32 = 0.875;
-const WIND_RESPONSE_PER_PX: f32 = 0.58;
-const FALL_PX_PER_SEC: f32 = 13.0;
-const FALL_PER_RADIUS_PER_SEC: f32 = 15.0;
 const GUST_SECONDS: f32 = 0.5;
 const GUST_DECAY_PER_SEC: f32 = 12.0;
 
@@ -136,8 +135,8 @@ impl Snow {
                 continue;
             }
             self.pending[index] = remaining;
-            sprite.x = wrapped(x, self.width, radius_x);
-            sprite.y = wrapped(y, self.height, radius_y);
+            sprite.x = motion::wrapped(x, self.width, radius_x);
+            sprite.y = motion::wrapped(y, self.height, radius_y);
         }
     }
 
@@ -293,39 +292,5 @@ impl Samples {
     fn next(&mut self) -> f32 {
         self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         (self.0 >> 8) as f32 / 16_777_216.0
-    }
-}
-
-fn wrapped(position: f32, extent: f32, radius: f32) -> f32 {
-    let edge = extent + radius;
-    if position > edge || position < -radius {
-        (position + radius).rem_euclid(edge + radius) - radius
-    } else {
-        position
-    }
-}
-
-struct FlakeMotion {
-    gust: Option<Gust>,
-    release: Option<f32>,
-    dt: f32,
-    wind: f32,
-}
-
-impl FlakeMotion {
-    fn step(&self, sprite: Sprite, mut pending: [f32; 2]) -> ([f32; 2], [f32; 2]) {
-        let [radius_x, radius_y] = sprite.radii;
-        let dx = self.wind * radius_x * WIND_RESPONSE_PER_PX * self.dt;
-        let dy = (FALL_PX_PER_SEC + FALL_PER_RADIUS_PER_SEC * radius_y) * self.dt;
-
-        if let Some(gust) = &self.gust {
-            pending = gust.pushed(&sprite, pending);
-        }
-        let ([gx, gy], pending) = self
-            .release
-            .map_or(([0.0; 2], pending), |r| gust::drift(pending, r));
-        let x = sprite.x + dx + gx;
-        let y = sprite.y + dy + gy;
-        ([x, y], pending)
     }
 }
