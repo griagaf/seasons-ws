@@ -96,8 +96,8 @@ impl WindowSnow {
 
     fn drop_pile(&mut self, world: &World, [x, y]: [f32; 2], area: f32, radius: f32, first: usize) {
         let bottom = world.size()[1].px();
-        if let Some((_, span, drift, edge)) = super::super::first_contact(
-            &mut self.profiles,
+        if let Some((_, span, index, edge)) = super::super::first_contact(
+            &self.profiles,
             world,
             [[x, y - 0.5], [x, bottom]],
             &super::super::Landing { ignore: None },
@@ -110,7 +110,7 @@ impl WindowSnow {
                 chunk.pile_area = area;
                 chunk.sprite.radii = [radius.clamp(2., 6.); 2];
             } else {
-                drift.pile(span, x, area);
+                self.profiles[index].drift.pile(span, x, area);
             }
         }
     }
@@ -124,13 +124,13 @@ impl WindowSnow {
             }
             let [x, y] = b.center();
             let top = y + b.sprite.radii[0];
-            if let Some((_, span, drift, _)) = super::super::first_contact(
-                &mut self.profiles,
+            if let Some((_, span, support_index, _)) = super::super::first_contact(
+                &self.profiles,
                 world,
                 [[x, top - 0.5], [x, top + 0.5]],
                 &super::super::Landing { ignore: None },
             ) {
-                drift.pile(span, x, b.area);
+                self.profiles[support_index].drift.pile(span, x, b.area);
             }
             self.shatter(index, [x, y]);
         }

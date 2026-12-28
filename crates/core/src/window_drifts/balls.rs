@@ -237,7 +237,7 @@ impl WindowSnow {
             let ball = &mut self.balls[index];
             if ball.support.is_none()
                 && self.active != Some(index)
-                && !ball.fly(world, &mut self.profiles, dt)
+                && !ball.fly(world, &self.profiles, dt)
             {
                 continue;
             }
