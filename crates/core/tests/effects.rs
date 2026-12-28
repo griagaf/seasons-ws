@@ -3,7 +3,7 @@
 
 //! End-to-end effects checks on deterministic scene snapshots.
 
-use seasons_core::{Effect, Effects, Rect, Region, Snow, Sprite, Window, World};
+use seasons_core::{Effect, Effects, Interactive, Rect, Region, Snow, Sprite, Window, World};
 use std::time::Duration;
 
 #[derive(Default)]
@@ -99,11 +99,16 @@ fn layered_snow_matches_the_standalone_effect_and_draw_order() {
 #[test]
 fn layers_receive_screen_local_gestures_and_release() {
     struct Capture(bool, Sprite);
-    impl Effect for Capture {
-        fn mold(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
+    impl Interactive for Capture {
+        fn drag(&mut self, world: &World, point: Option<[f32; 2]>) -> bool {
             assert_eq!(world.size(), [120, 60]);
             self.0 = point == Some([50., 40.]);
             self.0
+        }
+    }
+    impl Effect for Capture {
+        fn interactive(&mut self) -> Option<&mut dyn Interactive> {
+            Some(self)
         }
 
         fn update(&mut self, _: f32, _: &World) {}
