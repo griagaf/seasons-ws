@@ -10,10 +10,7 @@ use windows::{
         System::LibraryLoader::GetModuleHandleW,
         UI::{
             HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext},
-            Input::KeyboardAndMouse::{
-                GetAsyncKeyState, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey,
-                UnregisterHotKey, VK_ESCAPE, VK_F10, VK_SHIFT,
-            },
+            Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE, VK_SHIFT},
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, HWND_TOPMOST,
                 LWA_ALPHA, PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_SHOWWINDOW,
@@ -27,6 +24,7 @@ use windows::{
     core::{Error as WinError, PCWSTR, w},
 };
 
+mod hotkeys;
 mod messages;
 mod monitors;
 
@@ -151,7 +149,7 @@ pub fn with_overlays<E: From<OverlayError>>(
         },
     )?;
     let class = WindowClass::register()?;
-    let _hotkey = ExitHotkey::register()?;
+    let _hotkey = hotkeys::ExitHotkey::register()?;
     loop {
         let Ok(bounds) = monitors::enumerate() else {
             // A topology transition can briefly leave the desktop without a display.
@@ -307,34 +305,6 @@ impl Drop for Window {
     fn drop(&mut self) {
         // SAFETY: The calling thread owns the live window; WM_CLOSE only ends the loop.
         let _ = unsafe { DestroyWindow(self.0) };
-    }
-}
-
-struct ExitHotkey;
-
-impl ExitHotkey {
-    fn register() -> Result<Self, OverlayError> {
-        // SAFETY: The hotkey targets this thread and the ID is in the application range.
-        unsafe {
-            RegisterHotKey(
-                None,
-                EXIT_HOTKEY_ID,
-                MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT,
-                u32::from(VK_F10.0),
-            )
-        }
-        .map_err(|source| OverlayError {
-            operation: "RegisterHotKey (Ctrl+Alt+Shift+F10)",
-            source,
-        })?;
-        Ok(Self)
-    }
-}
-
-impl Drop for ExitHotkey {
-    fn drop(&mut self) {
-        // SAFETY: Registration succeeded, and the registering thread is still live.
-        let _ = unsafe { UnregisterHotKey(None, EXIT_HOTKEY_ID) };
     }
 }
 
