@@ -9,11 +9,13 @@ pub struct CursorPath {
 }
 
 #[derive(Default)]
+/// Tracks consecutive desktop samples and discards long or interrupted paths.
 pub struct Cursor {
     previous: Option<[i32; 2]>,
 }
 
 impl Cursor {
+    /// Returns motion in physical pixels for a positive step of at most 100 ms.
     pub fn sample(&mut self, position: Option<[i32; 2]>, dt: f32) -> Option<CursorPath> {
         let from = std::mem::replace(&mut self.previous, position)?;
         let to = position?;
@@ -37,15 +39,19 @@ impl CursorPath {
     }
 
     /// Start of the segment, in pixels relative to the current origin.
+    #[must_use]
     pub fn from(self) -> [f32; 2] {
         self.from
     }
 
     /// End of the segment in the same coordinate system.
+    #[must_use]
     pub fn to(self) -> [f32; 2] {
         self.to
     }
 
+    #[must_use]
+    /// Subtracts the monitor origin once, preserving signed coordinates across seams.
     pub fn relative_to(self, [left, top]: [i32; 2]) -> Self {
         let local = |[x, y]: [f32; 2]| [x - left.px(), y - top.px()];
         Self {

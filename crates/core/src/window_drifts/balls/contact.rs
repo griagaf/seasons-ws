@@ -8,9 +8,9 @@ impl Ball {
     }
 
     fn contact(&self, other: &Self) -> Option<(f32, [f32; 2])> {
-        let [x, y] = self.previous;
-        let [u, v] = other.previous;
-        let (dx, dy) = (x - u, y - v);
+        let [left_x, left_y] = self.previous;
+        let [right_x, right_y] = other.previous;
+        let (dx, dy) = (left_x - right_x, left_y - right_y);
         let (vx, vy) = (
             self.sprite.x - other.sprite.x - dx,
             self.sprite.y - other.sprite.y - dy,
@@ -19,12 +19,14 @@ impl Ball {
         let radius = self.sprite.radii[0] + other.sprite.radii[0];
         let gap = dx * dx + dy * dy - radius * radius;
         let approach = -(dx * vx + dy * vy);
-        let t = contact_fraction(gap, approach, speed2)?;
+        let time = contact_fraction(gap, approach, speed2)?;
         Some((
-            t,
+            time,
             [
-                (x + u + (self.sprite.x + other.sprite.x - x - u) * t) * 0.5,
-                (y + v + (self.sprite.y + other.sprite.y - y - v) * t) * 0.5,
+                (left_x + right_x + (self.sprite.x + other.sprite.x - left_x - right_x) * time)
+                    * 0.5,
+                (left_y + right_y + (self.sprite.y + other.sprite.y - left_y - right_y) * time)
+                    * 0.5,
             ],
         ))
     }
@@ -52,6 +54,8 @@ fn contact_fraction(gap: f32, approach: f32, speed2: f32) -> Option<f32> {
 }
 
 impl WindowSnow {
+    // A displacement of even one representable step can cross a contact boundary.
+    #[allow(clippy::float_cmp)]
     pub(super) fn collide(&mut self, world: &World) {
         let mut visible = [false; super::LIMIT];
         let mut moved = [false; super::LIMIT];

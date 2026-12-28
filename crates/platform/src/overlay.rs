@@ -34,6 +34,7 @@ const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 const EXIT_HOTKEY_ID: i32 = 1;
 
 #[derive(Debug)]
+/// A desktop operation and its underlying Windows error.
 pub struct OverlayError {
     pub(crate) operation: &'static str,
     pub(crate) source: WinError,
@@ -51,6 +52,7 @@ impl error::Error for OverlayError {
     }
 }
 
+/// Borrowed composition surface valid for one monitor session.
 pub struct Overlay<'window> {
     window: &'window Window,
     size: [u32; 2],
@@ -59,16 +61,19 @@ pub struct Overlay<'window> {
 
 impl Overlay<'_> {
     /// Valid on the window thread for the duration of the callback.
+    #[must_use]
     pub fn hwnd(&self) -> HWND {
         self.window.0
     }
 
     /// Client width and height in physical pixels.
+    #[must_use]
     pub fn size(&self) -> [u32; 2] {
         self.size
     }
 
     /// Physical desktop origin, including monitors left of or above the primary.
+    #[must_use]
     pub fn origin(&self) -> [i32; 2] {
         [self.bounds.left, self.bounds.top]
     }
@@ -87,13 +92,18 @@ impl Overlay<'_> {
 pub use messages::wait;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// State of the rolling gesture keys during a single input sample.
 pub enum MoldKey {
+    /// Shift is up.
     Released,
+    /// Shift is down and capture is permitted.
     Held,
+    /// Escape requests cancellation, regardless of Shift.
     Cancelled,
 }
 
 /// Poll once per frame without registering or consuming either key.
+#[must_use]
 pub fn mold_key() -> MoldKey {
     // SAFETY: Both virtual-key codes are valid. No pointers or handles are passed.
     unsafe {
@@ -107,22 +117,29 @@ pub fn mold_key() -> MoldKey {
     }
 }
 
-/// Desktop pixels on the PMv2 overlay thread. The input desktop may be unavailable.
+/// Desktop pixels on the `PMv2` overlay thread. The input desktop may be unavailable.
+#[must_use]
 pub fn cursor_position() -> Option<[i32; 2]> {
     let mut point = POINT::default();
     // SAFETY: point is writable for the synchronous call and Windows does not retain it.
-    unsafe { GetCursorPos(&mut point) }.ok()?;
+    unsafe { GetCursorPos(&raw mut point) }.ok()?;
     Some([point.x, point.y])
 }
 
 #[derive(Debug, PartialEq, Eq)]
+/// Reason the application returned control to the monitor manager.
 pub enum SessionEnd {
+    /// Terminate the message loop and release all windows.
     Exit,
+    /// Recreate surfaces for the new display topology.
     DisplaysChanged,
 }
 
 /// Shows one composition window per monitor and runs the callback on its owning thread.
 /// Call once at process startup, before creating windows.
+///
+/// # Errors
+/// Propagates native startup errors and failures returned by the callback.
 pub fn with_overlays<E: From<OverlayError>>(
     mut run: impl FnMut(&[Overlay<'_>]) -> Result<SessionEnd, E>,
 ) -> Result<(), E> {
@@ -136,15 +153,12 @@ pub fn with_overlays<E: From<OverlayError>>(
     let class = WindowClass::register()?;
     let _hotkey = ExitHotkey::register()?;
     loop {
-        let bounds = match monitors::enumerate() {
-            Ok(bounds) => bounds,
-            Err(_) => {
-                // A topology transition can briefly leave the desktop without a display.
-                if wait(std::time::Duration::from_millis(250))? == Some(SessionEnd::Exit) {
-                    return Ok(());
-                }
-                continue;
+        let Ok(bounds) = monitors::enumerate() else {
+            // A topology transition can briefly leave the desktop without a display.
+            if wait(std::time::Duration::from_millis(250))? == Some(SessionEnd::Exit) {
+                return Ok(());
             }
+            continue;
         };
         if session(&class, bounds, &mut run)? == SessionEnd::Exit {
             return Ok(());
@@ -207,7 +221,7 @@ impl WindowClass {
             ..Default::default()
         };
         // SAFETY: class is initialized, with a static class name and callback.
-        if unsafe { RegisterClassW(&class) } == 0 {
+        if unsafe { RegisterClassW(&raw const class) } == 0 {
             return Err(OverlayError {
                 operation: "RegisterClassW",
                 source: WinError::from_thread(),

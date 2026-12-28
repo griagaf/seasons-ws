@@ -1,3 +1,6 @@
+// Tangency, reversal and full release must produce identical samples.
+#![allow(clippy::float_cmp)]
+
 use super::{CursorPath, Gust, Sprite};
 
 fn push(from: [f32; 2], to: [f32; 2], radius: f32) -> [f32; 2] {
@@ -60,8 +63,8 @@ fn size_direction_and_splitting_a_diagonal_sweep() {
 
 #[test]
 fn rest_releases_the_same_distance_in_half_a_second() {
-    for fps in [30, 60] {
-        let release = 1.0 - (-12.0_f32 / fps as f32).exp();
+    for fps in [30_u16, 60] {
+        let release = 1.0 - (-12.0_f32 / f32::from(fps)).exp();
         let mut pending = [62.0, -31.0];
         let mut distance = [0.0; 2];
         for _ in 0..fps / 2 {

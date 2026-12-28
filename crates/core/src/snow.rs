@@ -32,6 +32,7 @@ const GUST_DECAY_PER_SEC: f32 = 12.0;
 const PARTICLE_COUNT: usize = 1000;
 const WINDOW_FLAKES: usize = PARTICLE_COUNT / 4;
 
+/// A deterministic snowfall with height profiles and a bounded fragment pool.
 pub struct Snow {
     sprites: [Sprite; PARTICLE_COUNT],
     pending: [[f32; 2]; PARTICLE_COUNT],
@@ -45,6 +46,8 @@ pub struct Snow {
 }
 
 impl Snow {
+    #[must_use]
+    /// Seeds flakes across a physical display, clamping each zero extent to one pixel.
     pub fn new(width: u32, height: u32) -> Self {
         let width = width.max(1).px();
         let height = height.max(1).px();
@@ -150,6 +153,7 @@ impl Snow {
     }
 
     /// Active airborne flakes in depth order without window deposits.
+    #[must_use]
     pub fn flakes(&self) -> &[Sprite] {
         &self.sprites
     }
@@ -160,6 +164,8 @@ impl Snow {
         self.output.append(&self.sprites);
     }
 
+    #[must_use]
+    /// Number of airborne particles, excluding drifts and fragments.
     pub fn sprite_count(&self) -> usize {
         self.sprites.len()
     }
@@ -198,6 +204,8 @@ impl Effect for Snow {
 struct Samples(u32);
 
 impl Samples {
+    // Only the upper 24 bits survive the shift, so the conversion is exact.
+    #[allow(clippy::cast_precision_loss)]
     fn next(&mut self) -> f32 {
         self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         (self.0 >> 8) as f32 / 16_777_216.0

@@ -1,3 +1,8 @@
+// Fixture failures require the test-specific reason from expect.
+#![allow(clippy::expect_used)]
+
+//! End-to-end motion checks on deterministic scene snapshots.
+
 use std::time::Duration;
 
 use seasons_core::{Effect, Effects, Motion, Rect, Snow, Sprite, Window, World};
@@ -16,7 +21,14 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
 
     for step in 1..=8 {
         let time = Duration::from_millis(step * 20);
-        world.sync_at([window(1, 50 + step as i32 * 4, 80)], time);
+        world.sync_at(
+            [window(
+                1,
+                50 + i32::try_from(step).expect("eight steps") * 4,
+                80,
+            )],
+            time,
+        );
         snow.on_windows(&world);
         for sprite in &mut expected {
             if sprite.profile().is_some() {
@@ -25,7 +37,7 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
         }
         let actual = snow.sprites();
         assert_eq!(actual.len(), expected.len());
-        assert!(actual == expected);
+        assert_eq!(actual, expected);
     }
 }
 
@@ -37,10 +49,7 @@ fn interval_velocities_are_compared_at_their_midpoints() {
     world.sync_at([window(1, 0, 5)], Duration::from_millis(75));
     assert_eq!(
         world.motion(1),
-        Some(
-            Motion::new([-100.0, 100.0], [-8000.0, (100.0_f64 / 0.0375) as f32])
-                .expect("finite motion")
-        )
+        Some(Motion::new([-100.0, 100.0], [-8000.0, 8000.0_f32 / 3.0]).expect("finite motion"))
     );
 }
 
@@ -48,8 +57,14 @@ fn interval_velocities_are_compared_at_their_midpoints() {
 fn short_intervals_preserve_constant_velocity() {
     let mut world = World::new(200, 200);
     for ms in [0, 7, 20, 37, 46, 62] {
-        world.sync_at([window(1, ms, 0)], Duration::from_millis(ms as u64));
-        assert_eq!(world.motion(1).map(|m| m.acceleration()), Some([0.0; 2]));
+        world.sync_at(
+            [window(1, ms, 0)],
+            Duration::from_millis(u64::try_from(ms).expect("non-negative interval")),
+        );
+        assert_eq!(
+            world.motion(1).map(seasons_core::Motion::acceleration),
+            Some([0.0; 2])
+        );
     }
 }
 
@@ -101,7 +116,10 @@ fn dragging_a_resize_handle_resets_translation_history() {
     assert_eq!(world.motion(1), Some(Motion::default()));
     let resized = Window::new(1, Rect::new(4, 0, 64, 50), 0);
     world.sync_at([resized], Duration::from_millis(60));
-    assert_eq!(world.motion(1).map(|m| m.acceleration()), Some([0.0; 2]));
+    assert_eq!(
+        world.motion(1).map(seasons_core::Motion::acceleration),
+        Some([0.0; 2])
+    );
 }
 
 struct Probe(std::vec::IntoIter<Motion>);

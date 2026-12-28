@@ -1,3 +1,8 @@
+// Fixture failures require the test-specific reason from expect.
+#![allow(clippy::expect_used)]
+
+//! End-to-end effects checks on deterministic scene snapshots.
+
 use seasons_core::{Effect, Effects, Rect, Region, Snow, Sprite, Window, World};
 use std::time::Duration;
 
@@ -14,14 +19,17 @@ impl Effect for Dots {
     }
 
     fn update(&mut self, dt: f32, world: &World) {
-        self.phase += dt * world.size()[0] as f32;
+        self.phase += dt * f32::from(u16::try_from(world.size()[0]).expect("test width"));
         self.output.clear();
         for edge in world.edges() {
             if let Some((_, x, _)) = edge.crossing([self.phase, 0.0], [self.phase, 50.0]) {
                 self.output.push(Sprite::new(
                     Region::Leaf,
-                    [x, edge.window().bounds().top() as f32],
-                    [self.count as f32; 2],
+                    [
+                        x,
+                        f32::from(i16::try_from(edge.window().bounds().top()).expect("test edge")),
+                    ],
+                    [f32::from(u16::try_from(self.count).expect("test window count")); 2],
                 ));
             }
         }
@@ -125,7 +133,7 @@ fn layers_receive_screen_local_gestures_and_release() {
 #[test]
 fn foreground_is_transient_and_does_not_replace_the_single_layer() {
     let mut fx = Effects::new(120, 60);
-    assert!(fx.sprites().is_empty());
+    assert_eq!(fx.sprites(), []);
     fx.frame(0.0, None);
     let snow = fx.sprites().to_vec();
     let base = fx.sprites().as_ptr();

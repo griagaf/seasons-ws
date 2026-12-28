@@ -33,12 +33,15 @@ fn pending_change() -> Option<SessionEnd> {
 }
 
 /// Dispatches messages on the overlay thread until timeout, shutdown or reconfiguration.
+///
+/// # Errors
+/// Returns an overlay error when waiting for input fails.
 pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
     let start = Instant::now();
     let mut message = MSG::default();
     loop {
         // SAFETY: message is writable, and no HWND or message range limits the queue.
-        if unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
+        if unsafe { PeekMessageW(&raw mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
             if is_exit(&message) {
                 return Ok(Some(SessionEnd::Exit));
             }

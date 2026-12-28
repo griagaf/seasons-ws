@@ -1,3 +1,6 @@
+// The packed profile and shape fields must preserve every input bit.
+#![allow(clippy::float_cmp)]
+
 use super::{MAX_CAPACITY, next_capacity};
 
 #[test]
@@ -57,8 +60,16 @@ fn atlas_layers_cover_exactly_the_available_indices() {
             .painted([9, 17, 234], 0.376);
         let packed = super::Instance::pack(&sprite, [0.25, 0.5]);
         assert_eq!(packed.bounds, [-1.0, 1.0, 0.75, 3.5]);
-        assert_eq!(packed.material, [9, 17, 234, index as u8]);
+        assert_eq!(
+            packed.material,
+            [
+                9,
+                17,
+                234,
+                u8::try_from(index).expect("atlas index fits a byte")
+            ]
+        );
         assert_eq!(packed.shape, [-1.25, -0.5]);
-        assert_eq!(packed.opacity, sprite.opacity());
+        assert_eq!(packed.opacity.to_bits(), sprite.opacity().to_bits());
     }
 }

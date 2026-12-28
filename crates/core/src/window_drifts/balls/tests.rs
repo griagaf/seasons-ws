@@ -1,3 +1,6 @@
+// Carried coordinates, retained areas and velocities are copied without interpolation.
+#![allow(clippy::float_cmp)]
+
 use super::*;
 use crate::Rect;
 use std::time::Duration;
@@ -22,7 +25,11 @@ fn loaded() -> (World, WindowSnow) {
     scene.sync(&world);
     for x in (10..130).step_by(6) {
         for _ in 0..8 {
-            assert!(scene.profiles[0].drift.deposit(x as f32));
+            assert!(
+                scene.profiles[0]
+                    .drift
+                    .deposit(crate::pixels::Pixels::px(x))
+            );
         }
     }
     (world, scene)
@@ -159,11 +166,13 @@ fn reaching_the_limit_preserves_the_next_cell_and_a_lost_ball_frees_space() {
     // A single layer gives radius 3, so adjacent centers fit six pixels apart.
     scene.profiles[0].drift.clear();
     for x in (10..130).step_by(6) {
-        scene.profiles[0].drift.deposit(x as f32);
+        scene.profiles[0]
+            .drift
+            .deposit(crate::pixels::Pixels::px(x));
     }
     let buffer = scene.balls.as_ptr();
     for index in 0..LIMIT {
-        let x = 13. + 6. * index as f32;
+        let x = 13. + 6. * f32::from(u16::try_from(index).expect("bounded ball slot"));
         assert!(scene.mold(&world, Some([x, 49.75])));
         assert!(!scene.mold(&world, None));
     }

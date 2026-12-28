@@ -30,7 +30,7 @@ fn discards_failed_renderer_then_recovers_after_a_failed_rebuild() {
 #[test]
 fn discards_a_new_renderer_if_its_first_frame_fails() {
     let mut device = Recovery::empty();
-    let first = device.draw(|| Ok(()), |_| Err("lost"));
+    let first = device.draw(|| Ok(()), |()| Err("lost"));
     assert_eq!(first, Err("lost"));
     assert!(device.0.is_none());
 }

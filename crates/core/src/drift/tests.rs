@@ -1,3 +1,8 @@
+//! Exact boundary, continuity and conservation checks on deterministic fixtures.
+
+// A one-bit seam or a changed impulse on identical inputs is a regression here.
+#![allow(clippy::float_cmp)]
+
 use crate::SnowProfile;
 
 #[test]
@@ -5,7 +10,7 @@ fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {
     let mut drift = SnowProfile::new(240);
     drift.set_edge(0..240, 10);
     for x in (0..240).step_by(6).cycle().take(400) {
-        assert!(drift.deposit(x as f32));
+        assert!(drift.deposit(crate::pixels::Pixels::px(x)));
     }
     let full = crate::SpriteBuffer::default();
     let full = drift.emit(full);
@@ -25,12 +30,12 @@ fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {
     distinct.dedup();
     assert!(distinct.len() > 3);
     for (sprite, [left, right]) in full.iter().zip(heights) {
-        let x = sprite.x as i32;
+        let x = i32::try_from(crate::pixels::column(sprite.x)).expect("within screen");
         let clipped = crate::SpriteBuffer::default();
         let clipped = drift.emit_segment(x..x + 3, clipped);
         let clipped = clipped.into_vec();
         let [middle, end] = clipped[0].profile.expect("bank profile");
-        assert!((middle - (left + right) * 0.5).abs() < 0.0001 && end == right);
+        assert!((middle - left.midpoint(right)).abs() < 0.0001 && end == right);
     }
     drift.set_edge(0..240, 0);
     let top = crate::SpriteBuffer::default();
@@ -52,7 +57,7 @@ fn saturated_cells_tile_the_frame_including_the_partial_end() {
     let mut drift = SnowProfile::new(30);
     drift.set_edge(3..22, 25);
     for x in (3..22).cycle().take(190) {
-        assert!(drift.deposit(x as f32));
+        assert!(drift.deposit(crate::pixels::Pixels::px(x)));
     }
     let sprites = crate::SpriteBuffer::default();
     let sprites = drift.emit(sprites);
@@ -158,7 +163,7 @@ fn clearing_or_resizing_discards_the_profile() {
     assert!(drift.heights().iter().all(|&height| height == 0.0));
     drift.set_edge(0..0, 0);
     assert!(!drift.deposit(0.0));
-    assert!(drift.heights().is_empty());
+    assert_eq!(drift.heights(), []);
 }
 
 #[test]
@@ -167,7 +172,7 @@ fn hit_test_matches_the_crest_and_inverted_ceiling() {
     for top in [0, 40] {
         drift.set_edge(10..24, top);
         drift.clear();
-        assert!(!drift.contains_snow([23.0, top as f32]));
+        assert!(!drift.contains_snow([23.0, crate::pixels::Pixels::px(top)]));
         for _ in 0..10 {
             assert!(drift.deposit(23.0));
         }
@@ -175,7 +180,7 @@ fn hit_test_matches_the_crest_and_inverted_ceiling() {
         let sprites = drift.emit(sprites);
         let sprites = sprites.into_vec();
         let [lo, hi] = sprites[0].profile.expect("strip");
-        let depth = (lo + hi) * 0.5;
+        let depth = lo.midpoint(hi);
         let y = |d: f32| if top == 0 { d } else { 40.0 - d };
         assert!(drift.contains_snow([23.0, y(depth - 0.1)]));
         assert!(!drift.contains_snow([23.0, y(depth + 0.1)]));

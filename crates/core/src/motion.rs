@@ -25,10 +25,12 @@ impl Motion {
     }
 
     /// Screen velocity in physical pixels per second.
+    #[must_use]
     pub fn velocity(self) -> [f32; 2] {
         self.velocity
     }
     /// Acceleration in physical pixels per second squared.
+    #[must_use]
     pub fn acceleration(self) -> [f32; 2] {
         self.acceleration
     }
@@ -53,6 +55,9 @@ impl Track {
         }
     }
 
+    // A delta spans at most two signed 32-bit endpoints. Divide at f64 precision
+    // before rounding once to the continuous velocities used by the simulation.
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
     fn sample(&mut self, window: Window, time: Duration) {
         let mut next = Self::new(window, time);
         let dt = time.saturating_sub(self.time);

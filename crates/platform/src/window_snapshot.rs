@@ -26,14 +26,17 @@ pub struct WindowBounds {
 
 impl WindowBounds {
     /// Opaque identifier stable across snapshots of a live window.
+    #[must_use]
     pub fn id(self) -> usize {
         self.id
     }
     /// Physical inset at either end of the upper edge in pixels.
+    #[must_use]
     pub fn corner(self) -> i32 {
         self.corner
     }
     /// Half-open rectangle in physical pixels, ordered left, top, right, bottom.
+    #[must_use]
     pub fn rect(self) -> [i32; 4] {
         [self.left, self.top, self.right, self.bottom]
     }
@@ -62,7 +65,7 @@ impl WindowScan {
         unsafe {
             EnumWindows(
                 Some(remember_window),
-                LPARAM(&mut self.candidates as *mut _ as isize),
+                LPARAM(&raw mut self.candidates as isize),
             )?;
         }
         self.pending.clear();

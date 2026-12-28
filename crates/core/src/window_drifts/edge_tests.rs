@@ -1,8 +1,11 @@
+// Clipping must preserve the original cells exactly.
+#![allow(clippy::float_cmp)]
+
 use crate::{Effect, Rect, Snow, Window, WindowDrifts, World};
 
 #[test]
 fn loose_snow_falls_outward_then_fades_away() {
-    let mut scene = WindowDrifts::new(120, 100000);
+    let mut scene = WindowDrifts::new(120, 100_000);
     scene.sync(&[window(1, [10, 15, 110, 40])]);
     for _ in 0..20 {
         scene.settle([11.0, 14.0], [11.0, 16.0]);
@@ -34,7 +37,7 @@ fn loose_snow_falls_outward_then_fades_away() {
     for _ in 0..20 {
         scene.drifts.smooth(&scene.world, 0.05);
     }
-    assert!(particles(&scene).is_empty());
+    assert_eq!(particles(&scene), []);
 }
 
 fn spills(windows: &[Window], x: f32) -> Vec<f32> {
@@ -56,17 +59,20 @@ fn spills(windows: &[Window], x: f32) -> Vec<f32> {
 fn only_exposed_physical_ends_shed_excess_snow() {
     let back = window(1, [10, 15, 110, 40]);
     let narrow_cover = window(2, [13, 5, 15, 40]);
-    assert!(spills(&[narrow_cover, back], 15.5).is_empty());
+    assert_eq!(spills(&[narrow_cover, back], 15.5), []);
     assert!(spills(&[back], 11.0).iter().any(|&x| x < 10.0));
     assert!(spills(&[back], 109.0).iter().any(|&x| x >= 110.0));
-    assert!(spills(&[back], 60.0).is_empty());
+    assert_eq!(spills(&[back], 60.0), []);
     let spanning = window(1, [-30, 15, 150, 40]);
     for x in [1.0, 119.0] {
-        assert!(spills(&[spanning], x).is_empty());
+        assert_eq!(spills(&[spanning], x), []);
     }
     for right in [10, 11, 50] {
         let front = window(2, [0, 5, right, 40]);
-        assert!(spills(&[front, back], right as f32 + 0.5).is_empty());
+        assert_eq!(
+            spills(&[front, back], crate::pixels::Pixels::px(right) + 0.5),
+            []
+        );
     }
 }
 
@@ -74,7 +80,10 @@ fn filled(window: Window) -> WindowDrifts {
     let mut scene = WindowDrifts::new(120, 60);
     scene.sync(&[window]);
     for x in (0..120).cycle().take(1200) {
-        scene.settle([x as f32, 14.0], [x as f32, 16.0]);
+        scene.settle(
+            [crate::pixels::Pixels::px(x), 14.0],
+            [crate::pixels::Pixels::px(x), 16.0],
+        );
     }
     scene
 }
@@ -116,7 +125,7 @@ fn screen_and_occluder_clip_without_tapering_snow() {
     scene.sync(&[window(2, [41, 5, 83, 40]), back]);
     let mut cut = Vec::new();
     scene.emit(&mut cut);
-    assert!(!cut.is_empty());
+    assert_ne!(cut, []);
     for cell in cut {
         assert!(cell.x + cell.radii[0] <= 41.0 || cell.x - cell.radii[0] >= 83.0);
         assert!(cell.profile.expect("profile").iter().all(|&h| h > 5.0));
@@ -175,7 +184,7 @@ fn only_rectangles_intersecting_the_top_row_can_hide_it() {
     visible.update(source, [100, 60], &[above, below]);
     assert_eq!(visible.as_slice(), std::slice::from_ref(&(5..50)));
     visible.update(source, [100, 60], &[covering]);
-    assert!(visible.as_slice().is_empty());
+    assert_eq!(visible.as_slice(), []);
 }
 
 #[test]
@@ -187,7 +196,7 @@ fn resizing_and_raising_another_window_preserves_uncovered_snow() {
     assert!(scene.settle([40.0, 49.0], [40.0, 51.0]));
     let mut before = Vec::new();
     scene.emit(&mut before);
-    assert!(!before.is_empty());
+    assert_ne!(before, []);
 
     for left in [110, 100, 95, 105, 120] {
         scene.sync(&[window(2, [left, 10, 160, 80]), fixed]);
@@ -206,13 +215,13 @@ fn covered_snow_stays_hidden_and_returns_when_revealed() {
     assert!(scene.settle([16.0, 14.0], [16.0, 16.0]));
     let mut before = Vec::new();
     scene.emit(&mut before);
-    assert!(!before.is_empty());
+    assert_ne!(before, []);
 
     scene.sync(&[front, back]);
     assert!(!scene.settle([16.0, 14.0], [16.0, 16.0]));
     let mut after = Vec::new();
     scene.emit(&mut after);
-    assert!(after.is_empty());
+    assert_eq!(after, []);
 
     scene.sync(&[back, front]);
     scene.emit(&mut after);

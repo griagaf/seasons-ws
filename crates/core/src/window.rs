@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Half-open physical pixel bounds in overlay-local coordinates.
 pub struct Rect {
     pub(crate) left: i32,
     pub(crate) top: i32,
@@ -9,6 +10,7 @@ pub struct Rect {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Identity and geometry of one supporting window at a snapshot time.
 pub struct Window {
     pub(crate) id: usize,
     pub(crate) corner: i32,
@@ -17,6 +19,7 @@ pub struct Window {
 
 impl Rect {
     /// Half-open local pixel bounds. Empty and inverted rectangles expose no edge.
+    #[must_use]
     pub fn new(left: i32, top: i32, right: i32, bottom: i32) -> Self {
         Self {
             left,
@@ -27,18 +30,22 @@ impl Rect {
     }
 
     /// Top row in physical pixels, increasing downwards.
+    #[must_use]
     pub fn top(self) -> i32 {
         self.top
     }
     /// Exclusive bottom row in physical pixels.
+    #[must_use]
     pub fn bottom(self) -> i32 {
         self.bottom
     }
     /// Left column in physical pixels, increasing rightwards.
+    #[must_use]
     pub fn left(self) -> i32 {
         self.left
     }
     /// Exclusive right column in physical pixels.
+    #[must_use]
     pub fn right(self) -> i32 {
         self.right
     }
@@ -54,6 +61,7 @@ impl Rect {
 
 impl Window {
     /// Constructs one snapshot with a nonnegative corner inset in physical pixels.
+    #[must_use]
     pub fn new(id: usize, bounds: Rect, corner: i32) -> Self {
         Self {
             id,
@@ -63,19 +71,23 @@ impl Window {
     }
 
     /// Stable identifier for the lifetime of the window.
+    #[must_use]
     pub fn id(self) -> usize {
         self.id
     }
     /// Local rectangle before clipping and occlusion.
+    #[must_use]
     pub fn bounds(self) -> Rect {
         self.bounds
     }
     /// Corner inset in physical pixels.
+    #[must_use]
     pub fn corner(self) -> i32 {
         self.corner
     }
 
     /// Physical support before monitor clipping or occlusion.
+    #[must_use]
     pub fn support(self) -> Range<i32> {
         let inset = self.corner.max(0);
         self.bounds.left.saturating_add(inset)..self.bounds.right.saturating_sub(inset)

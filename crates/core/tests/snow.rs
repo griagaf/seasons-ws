@@ -1,3 +1,5 @@
+//! End-to-end snow checks on deterministic scene snapshots.
+
 use seasons_core::{Effect, Snow, Sprite, World};
 
 #[test]
@@ -78,7 +80,7 @@ fn the_nearest_flakes_are_brighter_than_the_distant_layer() {
     let mut sprites = Vec::new();
     sprites.extend_from_slice(snow.flakes());
     let (layers, _) = sprites.as_chunks::<3>();
-    assert!(!layers.is_empty());
+    assert_eq!(layers.len(), snow.sprite_count() / 3);
     for layer in layers {
         assert!(layer[0].tint()[0] < layer[1].tint()[0]);
         assert!(layer[1].tint()[0] < layer[2].tint()[0]);

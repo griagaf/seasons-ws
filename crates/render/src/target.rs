@@ -18,7 +18,7 @@ use windows::{
 use crate::device;
 
 pub struct Target<'window> {
-    _composition_target: IDCompositionTarget,
+    _root: IDCompositionTarget,
     _composition_device: IDCompositionDevice,
     view: ID3D11RenderTargetView,
     swap_chain: IDXGISwapChain1,
@@ -33,11 +33,11 @@ impl<'window> Target<'window> {
         let back_buffer: ID3D11Texture2D = unsafe { swap_chain.GetBuffer(0)? };
         let mut view = None;
         // SAFETY: back_buffer belongs to device and view is writable.
-        unsafe { device.CreateRenderTargetView(&back_buffer, None, Some(&mut view))? };
+        unsafe { device.CreateRenderTargetView(&back_buffer, None, Some(&raw mut view))? };
         let view = view.ok_or_else(|| Error::from_hresult(E_FAIL))?;
         let (target, composition) = attach(&dxgi, &swap_chain, overlay)?;
         Ok(Self {
-            _composition_target: target,
+            _root: target,
             _composition_device: composition,
             view,
             swap_chain,

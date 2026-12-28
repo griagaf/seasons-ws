@@ -78,6 +78,8 @@ impl Gust {
     }
 }
 
+// This sentinel is written explicitly when the remaining motion is consumed.
+#[allow(clippy::float_cmp)]
 pub(super) fn drift(pending: [f32; 2], release: f32) -> ([f32; 2], [f32; 2]) {
     if pending == [0.0; 2] {
         return (pending, pending);

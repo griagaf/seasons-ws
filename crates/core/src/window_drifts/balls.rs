@@ -50,6 +50,13 @@ impl Ball {
             .is_some_and(|e| e.segment_at(self.sprite.x).is_some())
     }
 
+    // Radii are finite and positive. One chip per whole pixel, at most MAX_SPILLS
+    // chips, so both indices are well within the exact integer range of f32.
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::cast_precision_loss
+    )]
     fn fragments(&self, available: usize) -> impl Iterator<Item = Spill> {
         let count = (self.sprite.radii[0] as usize).min(available);
         (0..count).map(move |index| {

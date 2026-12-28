@@ -39,6 +39,10 @@ pub struct WindowTracker<'a> {
 }
 
 impl<'a> WindowTracker<'a> {
+    /// Creates the initial snapshot tracker on the overlay thread.
+    ///
+    /// # Errors
+    /// Returns the native hook registration failure if observation cannot start.
     pub fn new(overlays: &'a [Overlay<'a>]) -> Result<Self, OverlayError> {
         Ok(Self {
             overlays,
@@ -58,6 +62,9 @@ impl<'a> WindowTracker<'a> {
     }
 
     /// Returns the initial or changed snapshot. An interrupted scan keeps the previous one.
+    ///
+    /// # Errors
+    /// Returns a window enumeration failure while retaining the last good snapshot.
     pub fn refresh(&mut self) -> Result<Option<&[WindowBounds]>, OverlayError> {
         let now = Instant::now();
         if !DIRTY.with(|dirty| dirty.replace(false)) && now < self.next_scan {

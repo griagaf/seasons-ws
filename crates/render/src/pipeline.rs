@@ -1,3 +1,4 @@
+use windows::Win32::Foundation::E_INVALIDARG;
 use windows::{
     Win32::{
         Foundation::E_FAIL,
@@ -32,8 +33,8 @@ pub fn bind(
     let mut pixel = None;
     let mut layout = None;
     let viewport = D3D11_VIEWPORT {
-        Width: width as f32,
-        Height: height as f32,
+        Width: f32::from(u16::try_from(width).map_err(|_| Error::from_hresult(E_INVALIDARG))?),
+        Height: f32::from(u16::try_from(height).map_err(|_| Error::from_hresult(E_INVALIDARG))?),
         MaxDepth: 1.0,
         ..Default::default()
     };
@@ -44,9 +45,9 @@ pub fn bind(
     // SAFETY: Bytecode matches its shader stage and input layout. All COM outputs
     // are writable and the context and resources belong to the same device.
     unsafe {
-        device.CreateVertexShader(vertex_code, None, Some(&mut vertex))?;
-        device.CreatePixelShader(shader::bytes(&pixel_blob), None, Some(&mut pixel))?;
-        device.CreateInputLayout(&layout_elements(), vertex_code, Some(&mut layout))?;
+        device.CreateVertexShader(vertex_code, None, Some(&raw mut vertex))?;
+        device.CreatePixelShader(shader::bytes(&pixel_blob), None, Some(&raw mut pixel))?;
+        device.CreateInputLayout(&layout_elements(), vertex_code, Some(&raw mut layout))?;
         context.IASetInputLayout(layout.as_ref());
         context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
         context.VSSetShader(vertex.as_ref(), None);
@@ -105,10 +106,10 @@ fn blend(device: &ID3D11Device) -> Result<ID3D11BlendState> {
         SrcBlendAlpha: D3D11_BLEND_ONE,
         DestBlendAlpha: D3D11_BLEND_INV_SRC_ALPHA,
         BlendOpAlpha: D3D11_BLEND_OP_ADD,
-        RenderTargetWriteMask: D3D11_COLOR_WRITE_ENABLE_ALL.0 as u8,
+        RenderTargetWriteMask: u8::try_from(D3D11_COLOR_WRITE_ENABLE_ALL.0).unwrap_or_default(),
     };
     let mut blend = None;
     // SAFETY: The blend descriptor and the writable output slot live through the call.
-    unsafe { device.CreateBlendState(&desc, Some(&mut blend))? };
+    unsafe { device.CreateBlendState(&raw const desc, Some(&raw mut blend))? };
     blend.ok_or_else(|| Error::from_hresult(E_FAIL))
 }

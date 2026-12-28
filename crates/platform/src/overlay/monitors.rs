@@ -10,7 +10,7 @@ use super::OverlayError;
 
 pub(super) fn enumerate() -> Result<Vec<RECT>, OverlayError> {
     let mut bounds = Vec::<RECT>::new();
-    let data = LPARAM(&mut bounds as *mut _ as isize);
+    let data = LPARAM(&raw mut bounds as isize);
     // SAFETY: Enumeration is synchronous and the vector lives until the final callback.
     if !unsafe { EnumDisplayMonitors(None, None, Some(collect), data) }.as_bool()
         || bounds.is_empty()

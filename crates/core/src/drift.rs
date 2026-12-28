@@ -108,7 +108,7 @@ impl SnowProfile {
             let height = profile[0].max(profile[1]);
             let radius_y = height * 0.5;
             out.push(Sprite {
-                x: (left + right) * 0.5,
+                x: left.midpoint(right),
                 y: self.y.max(height) - radius_y,
                 radii: [(right - left) * 0.5, radius_y],
                 opacity: 0.97,
@@ -135,6 +135,8 @@ impl SnowProfile {
         (0.0..height).contains(&depth)
     }
 
+    // Only the exact cell boundary must select the adjacent sample.
+    #[allow(clippy::float_cmp)]
     fn sample(&self, index: usize, x: f32, [lo, hi]: [f32; 2]) -> f32 {
         let cell = self.edge.start + pixels::cell_offset(index) * CELL_WIDTH;
         let limit = (cell + CELL_WIDTH).min(self.edge.end).px();
@@ -154,10 +156,11 @@ impl SnowProfile {
             + 0.10 * (phase * 0.37).sin()
             + 0.06 * (phase * 0.79 + 1.8).sin()
             + 0.03 * (phase * 1.15).sin();
-        let mut height = (left + right) * 0.5 * swell;
+        let mut height = left.midpoint(right) * swell;
         if self.corner > 0 {
-            let x = (self.edge.start + pixels::cell_offset(index) * CELL_WIDTH).min(self.edge.end)
-                as f32;
+            let x = (self.edge.start + pixels::cell_offset(index) * CELL_WIDTH)
+                .min(self.edge.end)
+                .px();
             let inset = (x - self.support.start.px()).min(self.support.end.px() - x);
             let taper = (inset / 20.0).clamp(0.0, 1.0);
             height *= taper * taper * (3.0 - 2.0 * taper);
@@ -256,7 +259,7 @@ impl SnowProfile {
             if (pixels::extent(left)) < span.start || pixels::extent(right) > span.end {
                 continue;
             }
-            let center = (left.px() + right.px()) * 0.5;
+            let center = left.px().midpoint(right.px());
             let weight = (1.0 - (center - x).abs() / half_width).max(0.0);
             *height = (*height + peak * weight).min(MAX_HEIGHT);
         }
@@ -328,7 +331,7 @@ impl SnowProfile {
             .step_by(pixels::index(CELL_WIDTH))
             .map(|left| {
                 let right = left.saturating_add(CELL_WIDTH).min(end);
-                ((left.px() + right.px()) * 0.5, left..right)
+                (left.px().midpoint(right.px()), left..right)
             });
         let position = |x, height: f32| [x, self.y.max(height) - height * 0.5];
         let available = centers

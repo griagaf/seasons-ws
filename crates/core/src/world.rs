@@ -3,6 +3,7 @@ use std::{ops::Range, time::Duration};
 
 use crate::{CursorPath, Motion, Window, motion};
 
+/// A supporting edge clipped to one monitor and all foreground rectangles.
 pub struct Edge {
     pub(crate) window: Window,
     exposed: crate::window::Spans,
@@ -11,24 +12,30 @@ pub struct Edge {
 
 impl Edge {
     /// Window supporting this edge, including its physical rectangle.
+    #[must_use]
     pub fn window(&self) -> Window {
         self.window
     }
     /// Visible half-open spans in overlay-local pixels.
+    #[must_use]
     pub fn spans(&self) -> &[Range<i32>] {
         self.exposed.as_slice()
     }
     /// Whether the left and right ends can shed material.
+    #[must_use]
     pub fn free_ends(&self) -> [bool; 2] {
         self.free
     }
 
     /// Returns the fraction, contact X and exposed span for a downward crossing.
+    #[must_use]
     pub fn crossing(&self, from: [f32; 2], to: [f32; 2]) -> Option<(f32, f32, Range<i32>)> {
         let (fraction, x) = crossing(self.window.bounds.top.px(), from, to)?;
         Some((fraction, x, self.segment_at(x)?))
     }
 
+    #[must_use]
+    /// Finds the half-open visible range containing x in local physical pixels.
     pub fn segment_at(&self, x: f32) -> Option<Range<i32>> {
         segment_at(self.exposed.as_slice(), x)
     }
@@ -41,6 +48,11 @@ pub(super) fn segment_at(spans: &[Range<i32>], x: f32) -> Option<Range<i32>> {
         .cloned()
 }
 
+/// Scene geometry and motion for one display.
+///
+/// The origin is the upper left of this monitor in physical pixels. X increases
+/// rightward and Y downward. Windows crossing a monitor seam can have negative
+/// origins. Right and bottom ends are exclusive. Time starts at session creation.
 pub struct World {
     pub(crate) cursor: Option<CursorPath>,
     size: [u32; 2],
@@ -50,6 +62,8 @@ pub struct World {
 }
 
 impl World {
+    #[must_use]
+    /// Creates an empty local scene with dimensions in physical pixels.
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             cursor: None,
@@ -60,22 +74,32 @@ impl World {
         }
     }
 
+    #[must_use]
+    /// Current path in local physical pixels, or None between frames.
     pub fn cursor(&self) -> Option<CursorPath> {
         self.cursor
     }
 
+    #[must_use]
+    /// Screen width and height in physical pixels.
     pub fn size(&self) -> [u32; 2] {
         self.size
     }
 
+    #[must_use]
+    /// Latest local snapshot in front-to-back order.
     pub fn windows(&self) -> &[Window] {
         &self.windows
     }
 
+    #[must_use]
+    /// Upper supports in Z order, including fully covered segments.
     pub fn edges(&self) -> &[Edge] {
         &self.edges
     }
 
+    #[must_use]
+    /// Last measured motion, or None if the window was removed.
     pub fn motion(&self, id: usize) -> Option<Motion> {
         let index = self.windows.iter().position(|window| window.id == id)?;
         self.tracks.get(index)

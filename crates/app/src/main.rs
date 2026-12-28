@@ -1,3 +1,6 @@
+#![warn(missing_docs)]
+//! Desktop effect host and Windows command-line entry point.
+
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 

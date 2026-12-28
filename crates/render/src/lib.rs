@@ -1,4 +1,5 @@
-//! Отрисовка спрайтов через Direct3D 11 и DirectComposition.
+#![warn(missing_docs)]
+//! Renders sprite layers with `Direct3D` 11 and `DirectComposition`.
 
 mod atlas;
 mod device;
@@ -27,6 +28,7 @@ use crate::{instances::InstanceBuffer, target::Target};
 // d3dumddi.h: Present can return the driver HRESULT as well as the DXGI HRESULT.
 const D3DDDIERR_DEVICEREMOVED: HRESULT = HRESULT(0x8876_0870_u32.cast_signed());
 
+/// Owns the device and composition target for one borrowed overlay.
 pub struct Renderer<'window> {
     device: ID3D11Device,
     context: ID3D11DeviceContext,
@@ -37,6 +39,9 @@ pub struct Renderer<'window> {
 
 impl<'window> Renderer<'window> {
     /// The overlay and its Win32 thread must remain available until the renderer is dropped.
+    ///
+    /// # Errors
+    /// Returns a native error on invalid dimensions or resource creation failure.
     pub fn new(overlay: &'window Overlay<'_>, capacity: usize) -> Result<Self> {
         let [width, height] = overlay.size();
         if width == 0 || height == 0 {
@@ -57,6 +62,10 @@ impl<'window> Renderer<'window> {
         })
     }
 
+    /// Presents the ordered frame, including a transparent clear for an empty slice.
+    ///
+    /// # Errors
+    /// Returns an upload, resize or presentation failure, including device removal.
     pub fn draw(&mut self, sprites: &[Sprite]) -> Result<()> {
         self.instances
             .reserve(&self.device, &self.context, sprites.len())?;
@@ -72,6 +81,8 @@ impl<'window> Renderer<'window> {
     }
 }
 
+#[must_use]
+/// Reports device removal and reset errors requiring a fresh renderer.
 pub fn is_device_lost(error: &Error) -> bool {
     matches!(
         error.code(),
