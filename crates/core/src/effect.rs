@@ -53,16 +53,7 @@ impl Effects {
         }
     }
 
-    pub fn frame(&mut self, dt: f32, out: &mut Vec<Sprite>) {
-        self.frame_with_cursor(dt, None, out);
-    }
-
-    pub fn frame_with_cursor(
-        &mut self,
-        dt: f32,
-        cursor: Option<CursorPath>,
-        out: &mut Vec<Sprite>,
-    ) {
+    pub fn frame(&mut self, dt: f32, cursor: Option<CursorPath>, out: &mut Vec<Sprite>) {
         self.world.cursor = cursor;
         out.clear();
         for effect in &mut self.layers {

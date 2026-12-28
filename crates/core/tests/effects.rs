@@ -51,19 +51,19 @@ fn additional_layer_observes_occlusion_and_appends_after_snow() {
     effects.add(Dots::default());
     let mut out = Vec::with_capacity(1200);
     let ptr = out.as_ptr();
-    effects.frame(0.1, &mut out);
+    effects.frame(0.1, None, &mut out);
     assert_eq!(
         out.last().map(|s| (s.x, s.y, s.radii)),
         Some((10.0, 5.0, [2.0; 2]))
     );
-    effects.frame(0.1, &mut out);
+    effects.frame(0.1, None, &mut out);
     assert_eq!(out.last().map(|s| (s.x, s.y)), Some((20.0, 15.0)));
     effects.sync_at([], Duration::ZERO);
-    effects.frame(0.1, &mut out);
+    effects.frame(0.1, None, &mut out);
     assert!((1001..=1064).contains(&out.len()));
     assert!(out.iter().all(|sprite| sprite.profile.is_none()));
     for _ in 0..52 {
-        effects.frame(0.05, &mut out);
+        effects.frame(0.05, None, &mut out);
     }
     assert_eq!(out.len(), 1000);
     assert_eq!(out.as_ptr(), ptr);
@@ -82,7 +82,7 @@ fn layered_snow_matches_the_standalone_effect_and_draw_order() {
         world.sync_at(windows, Duration::ZERO);
         snow.on_windows(&world);
         for _ in 0..50 {
-            effects.frame(0.05, &mut actual);
+            effects.frame(0.05, None, &mut actual);
             Effect::update(&mut snow, 0.05, &world);
             expected.clear();
             Effect::emit(&snow, &world, &mut expected);
@@ -116,9 +116,9 @@ fn layers_receive_screen_local_gestures_and_release() {
     effects.add(Capture(false));
     assert!(effects.mold(Some([50., 40.])));
     let mut out = Vec::new();
-    effects.frame(0.01, &mut out);
+    effects.frame(0.01, None, &mut out);
     assert_eq!(out.len(), 1002);
     assert!(!effects.mold(None));
-    effects.frame(0.01, &mut out);
+    effects.frame(0.01, None, &mut out);
     assert_eq!(out.len(), 1000);
 }

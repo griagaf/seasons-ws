@@ -53,7 +53,7 @@ impl<'a> Screen<'a> {
         point: Option<[f32; 2]>,
     ) -> Result<(), RenderError> {
         let local = path.map(|p| p.relative_to(self.overlay.origin()));
-        self.effects.frame_with_cursor(dt, local, &mut self.sprites);
+        self.effects.frame(dt, local, &mut self.sprites);
         if let Some(position) = point {
             gesture::marker(position, &mut self.sprites);
         }

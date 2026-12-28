@@ -91,13 +91,13 @@ fn shake_requires_more_than_twenty_thousand_pixels_per_second_squared() {
         effects.sync_at([window(1, 50, 80)], Duration::ZERO);
         let mut sprites = Vec::new();
         for _ in 0..15 {
-            effects.frame(0.05, &mut sprites);
+            effects.frame(0.05, None, &mut sprites);
         }
         effects.sync_at([window(1, 54, 80)], Duration::from_millis(20));
-        effects.frame(0.0, &mut sprites);
+        effects.frame(0.0, None, &mut sprites);
         let before = sprites.len();
         effects.sync_at([window(1, 58 - distance, 80)], Duration::from_millis(40));
-        effects.frame(0.0, &mut sprites);
+        effects.frame(0.0, None, &mut sprites);
         assert_eq!(sprites.len() > before, shakes);
     }
 }
@@ -138,7 +138,7 @@ fn effects_receive_signed_motion_only_with_the_changed_snapshot() {
     };
     effects.add(Probe(vec![Motion::default(), moving].into_iter()));
     effects.sync_at([window(1, 5, 50)], Duration::from_millis(50));
-    effects.frame(0.01, &mut Vec::new());
+    effects.frame(0.01, None, &mut Vec::new());
 }
 
 #[test]
