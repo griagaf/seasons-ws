@@ -25,7 +25,7 @@ fn crossing_flakes_feed_the_drift_and_respawn_above_the_screen() {
 
     let (mut before, mut after, mut expected) = (Vec::new(), Vec::new(), Vec::new());
     snow.emit(&mut before);
-    falling.update(0.05);
+    falling.update(0.05, &World::new(120, 90));
     falling.emit(&mut expected);
     Effect::update(&mut snow, 0.05, &world);
     snow.emit(&mut after);
