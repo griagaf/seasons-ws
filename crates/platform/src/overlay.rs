@@ -87,7 +87,7 @@ impl Overlay<'_> {
     }
 }
 
-pub use messages::wait;
+pub use messages::{manually_paused, wait};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// State of the rolling gesture keys during a single input sample.
@@ -139,6 +139,8 @@ pub enum SessionEnd {
 /// # Errors
 /// Propagates native startup errors and failures returned by the callback.
 pub fn with_overlays<E: From<OverlayError>>(
+    emergency_exit: bool,
+    pause_hotkey: &str,
     mut run: impl FnMut(&[Overlay<'_>]) -> Result<SessionEnd, E>,
 ) -> Result<(), E> {
     // SAFETY: Sets the process default without dereferencing any pointers.
@@ -149,7 +151,13 @@ pub fn with_overlays<E: From<OverlayError>>(
         },
     )?;
     let class = WindowClass::register()?;
-    let _hotkey = hotkeys::ExitHotkey::register()?;
+    let _exit = (cfg!(debug_assertions) || emergency_exit)
+        .then(hotkeys::Hotkey::exit)
+        .transpose()?;
+    let _pause = hotkeys::Hotkey::pause(pause_hotkey).unwrap_or_else(|error| {
+        crate::show_error(&error.to_string());
+        None
+    });
     loop {
         let Ok(bounds) = monitors::enumerate() else {
             // A topology transition can briefly leave the desktop without a display.

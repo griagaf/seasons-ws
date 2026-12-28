@@ -19,6 +19,7 @@ use super::{EXIT_HOTKEY_ID, OverlayError, SessionEnd};
 const MAX_TIMEOUT_MILLISECONDS: u32 = u32::MAX - 1;
 
 thread_local! {
+    static MANUAL: Cell<bool> = const { Cell::new(false) };
     static DISPLAY_CHANGED: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -81,7 +82,20 @@ fn is_exit(message: &MSG) -> bool {
             && message.wParam.0 == EXIT_HOTKEY_ID as usize)
 }
 
+/// User pause state shared by all displays on the current thread.
+#[must_use]
+pub fn manually_paused() -> bool {
+    MANUAL.get()
+}
+
 fn dispatch(message: &MSG) {
+    if message.hwnd.is_invalid()
+        && message.message == WM_HOTKEY
+        && message.wParam.0 == super::hotkeys::PAUSE_ID as usize
+    {
+        MANUAL.set(!MANUAL.get());
+        return;
+    }
     // SAFETY: PeekMessageW retrieved an initialized message from the calling thread's queue.
     let _ = unsafe { TranslateMessage(message) };
     // SAFETY: PeekMessageW retrieved an initialized message from the calling thread's queue.
