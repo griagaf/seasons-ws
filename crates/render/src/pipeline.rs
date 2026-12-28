@@ -44,9 +44,9 @@ pub fn bind(
     // SAFETY: Bytecode matches its shader stage and input layout. All COM outputs
     // are writable and the context and resources belong to the same device.
     unsafe {
-        device.CreateVertexShader(vertex_code, None, Some(&mut vertex))?;
-        device.CreatePixelShader(shader::bytes(&pixel_blob), None, Some(&mut pixel))?;
-        device.CreateInputLayout(&layout_elements(), vertex_code, Some(&mut layout))?;
+        device.CreateVertexShader(vertex_code, None, Some(&raw mut vertex))?;
+        device.CreatePixelShader(shader::bytes(&pixel_blob), None, Some(&raw mut pixel))?;
+        device.CreateInputLayout(&layout_elements(), vertex_code, Some(&raw mut layout))?;
         context.IASetInputLayout(layout.as_ref());
         context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
         context.VSSetShader(vertex.as_ref(), None);
@@ -109,6 +109,6 @@ fn blend(device: &ID3D11Device) -> Result<ID3D11BlendState> {
     };
     let mut blend = None;
     // SAFETY: The blend descriptor and the writable output slot live through the call.
-    unsafe { device.CreateBlendState(&desc, Some(&mut blend))? };
+    unsafe { device.CreateBlendState(&raw const desc, Some(&raw mut blend))? };
     blend.ok_or_else(|| Error::from_hresult(E_FAIL))
 }

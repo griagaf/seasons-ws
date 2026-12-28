@@ -65,7 +65,7 @@ impl WindowScan {
         unsafe {
             EnumWindows(
                 Some(remember_window),
-                LPARAM(&mut self.candidates as *mut _ as isize),
+                LPARAM(&raw mut self.candidates as isize),
             )?;
         }
         self.pending.clear();

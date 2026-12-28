@@ -72,11 +72,13 @@ pub fn texture_view(device: &ID3D11Device) -> Result<ID3D11ShaderResourceView> {
     };
     let mut texture = None;
     // SAFETY: Each array layer has SIDE rows of SIDE live R8 bytes until creation returns.
-    unsafe { device.CreateTexture2D(&desc, Some(data.as_ptr()), Some(&mut texture))? };
+    unsafe {
+        device.CreateTexture2D(&raw const desc, Some(data.as_ptr()), Some(&raw mut texture))?
+    };
     let texture = texture.ok_or_else(|| Error::from_hresult(E_FAIL))?;
     let mut view = None;
     // SAFETY: This texture was created with shader-resource binding; the output slot is writable.
-    unsafe { device.CreateShaderResourceView(&texture, None, Some(&mut view))? };
+    unsafe { device.CreateShaderResourceView(&texture, None, Some(&raw mut view))? };
     view.ok_or_else(|| Error::from_hresult(E_FAIL))
 }
 
@@ -92,7 +94,7 @@ pub fn sampler(device: &ID3D11Device) -> Result<ID3D11SamplerState> {
     };
     let mut sampler = None;
     // SAFETY: The sampler descriptor is initialized and sampler is a writable output slot.
-    unsafe { device.CreateSamplerState(&desc, Some(&mut sampler))? };
+    unsafe { device.CreateSamplerState(&raw const desc, Some(&raw mut sampler))? };
     sampler.ok_or_else(|| Error::from_hresult(E_FAIL))
 }
 

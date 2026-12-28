@@ -34,8 +34,8 @@ fn compile(entry: PCSTR, profile: PCSTR) -> Result<ID3DBlob> {
             profile,
             0,
             0,
-            &mut shader,
-            Some(&mut diagnostics),
+            &raw mut shader,
+            Some(&raw mut diagnostics),
         )
     };
     result.map_err(|error| {

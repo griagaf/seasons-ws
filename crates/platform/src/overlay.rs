@@ -116,7 +116,7 @@ pub fn mold_key() -> MoldKey {
 pub fn cursor_position() -> Option<[i32; 2]> {
     let mut point = POINT::default();
     // SAFETY: point is writable for the synchronous call and Windows does not retain it.
-    unsafe { GetCursorPos(&mut point) }.ok()?;
+    unsafe { GetCursorPos(&raw mut point) }.ok()?;
     Some([point.x, point.y])
 }
 
@@ -212,7 +212,7 @@ impl WindowClass {
             ..Default::default()
         };
         // SAFETY: class is initialized, with a static class name and callback.
-        if unsafe { RegisterClassW(&class) } == 0 {
+        if unsafe { RegisterClassW(&raw const class) } == 0 {
             return Err(OverlayError {
                 operation: "RegisterClassW",
                 source: WinError::from_thread(),

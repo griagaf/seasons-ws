@@ -32,9 +32,9 @@ pub fn create() -> Result<(ID3D11Device, ID3D11DeviceContext)> {
             D3D11_CREATE_DEVICE_BGRA_SUPPORT,
             Some(&[D3D_FEATURE_LEVEL_11_0]),
             D3D11_SDK_VERSION,
-            Some(&mut device),
+            Some(&raw mut device),
             None,
-            Some(&mut context),
+            Some(&raw mut context),
         )?;
     }
     device
@@ -66,6 +66,6 @@ pub fn swap_chain(
     unsafe {
         let adapter = dxgi.GetAdapter()?;
         let factory: IDXGIFactory2 = adapter.GetParent()?;
-        factory.CreateSwapChainForComposition(device, &desc, None::<&IDXGIOutput>)
+        factory.CreateSwapChainForComposition(device, &raw const desc, None::<&IDXGIOutput>)
     }
 }

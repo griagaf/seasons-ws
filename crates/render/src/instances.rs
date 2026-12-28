@@ -71,7 +71,7 @@ impl InstanceBuffer {
         };
         let mut buffer = None;
         // SAFETY: The dynamic vertex-buffer descriptor is initialized and buffer is writable.
-        unsafe { device.CreateBuffer(&desc, None, Some(&mut buffer))? };
+        unsafe { device.CreateBuffer(&raw const desc, None, Some(&raw mut buffer))? };
         let buffer = buffer.ok_or_else(|| Error::from_hresult(E_FAIL))?;
         Ok(Self { buffer, capacity })
     }
@@ -95,7 +95,15 @@ impl InstanceBuffer {
         let buffer = Some(self.buffer.clone());
         let stride = u32::try_from(size_of::<Instance>()).unwrap_or_default();
         // SAFETY: Buffer belongs to context's device and the three arrays have one entry each.
-        unsafe { context.IASetVertexBuffers(0, 1, Some(&buffer), Some(&stride), Some(&0)) };
+        unsafe {
+            context.IASetVertexBuffers(
+                0,
+                1,
+                Some(&raw const buffer),
+                Some(&raw const stride),
+                Some(&0),
+            )
+        };
     }
 
     pub fn upload(
@@ -118,8 +126,8 @@ impl InstanceBuffer {
                 0,
                 D3D11_MAP_WRITE_DISCARD,
                 0,
-                Some(&mut mapped),
-            )?
+                Some(&raw mut mapped),
+            )?;
         };
         let destination = mapped.pData.cast::<Instance>();
         for (index, sprite) in sprites.iter().enumerate() {

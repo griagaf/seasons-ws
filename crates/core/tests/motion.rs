@@ -49,7 +49,10 @@ fn short_intervals_preserve_constant_velocity() {
     let mut world = World::new(200, 200);
     for ms in [0, 7, 20, 37, 46, 62] {
         world.sync_at([window(1, ms, 0)], Duration::from_millis(ms as u64));
-        assert_eq!(world.motion(1).map(|m| m.acceleration()), Some([0.0; 2]));
+        assert_eq!(
+            world.motion(1).map(seasons_core::Motion::acceleration),
+            Some([0.0; 2])
+        );
     }
 }
 
@@ -101,7 +104,10 @@ fn dragging_a_resize_handle_resets_translation_history() {
     assert_eq!(world.motion(1), Some(Motion::default()));
     let resized = Window::new(1, Rect::new(4, 0, 64, 50), 0);
     world.sync_at([resized], Duration::from_millis(60));
-    assert_eq!(world.motion(1).map(|m| m.acceleration()), Some([0.0; 2]));
+    assert_eq!(
+        world.motion(1).map(seasons_core::Motion::acceleration),
+        Some([0.0; 2])
+    );
 }
 
 struct Probe(std::vec::IntoIter<Motion>);

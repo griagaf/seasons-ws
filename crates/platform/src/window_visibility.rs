@@ -27,7 +27,7 @@ pub(super) fn corner_inset(window: HWND) -> i32 {
         DwmGetWindowAttribute(
             window,
             DWMWA_WINDOW_CORNER_PREFERENCE,
-            (&mut preference as *mut DWM_WINDOW_CORNER_PREFERENCE).cast(),
+            (&raw mut preference).cast(),
             u32::try_from(size_of::<DWM_WINDOW_CORNER_PREFERENCE>()).unwrap_or_default(),
         )
     };
@@ -75,14 +75,14 @@ pub(super) fn visible_bounds(window: HWND) -> Option<RECT> {
         DwmGetWindowAttribute(
             window,
             DWMWA_CLOAKED,
-            (&mut cloaked as *mut u32).cast(),
+            (&raw mut cloaked).cast(),
             u32::try_from(size_of::<u32>()).ok()?,
         )
         .ok()?;
         DwmGetWindowAttribute(
             window,
             DWMWA_EXTENDED_FRAME_BOUNDS,
-            (&mut bounds as *mut RECT).cast(),
+            (&raw mut bounds).cast(),
             u32::try_from(size_of::<RECT>()).ok()?,
         )
         .ok()?;
