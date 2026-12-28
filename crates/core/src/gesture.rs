@@ -89,6 +89,9 @@ pub fn marker([x, y]: [f32; 2]) -> [Sprite; 2] {
         .map(|(radius, tint)| Sprite::new(Region::LIGHT, [x, y], [radius; 2]).painted(tint, 1.0))
 }
 
+mod pointer;
+pub use pointer::{Pointer, PointerFrame};
+
 #[cfg(test)]
 mod tests {
     use super::{Gesture, MoldKey};
