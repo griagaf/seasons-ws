@@ -54,7 +54,6 @@ impl Spill {
                 radii: [radius; 2],
                 opacity: INITIAL_OPACITY,
                 tint: SPILL_TINT,
-                profile: None,
                 ..Sprite::default()
             },
             velocity,

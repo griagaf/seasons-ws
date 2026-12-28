@@ -25,7 +25,7 @@ impl Effect for Dots {
         for edge in world.edges() {
             if let Some((_, x, _)) = edge.crossing([self.phase, 0.0], [self.phase, 50.0]) {
                 self.output.push(Sprite::new(
-                    Region::Leaf,
+                    Region::LEAF,
                     [
                         x,
                         f32::from(i16::try_from(edge.window().bounds().top()).expect("test edge")),
@@ -162,7 +162,7 @@ fn the_scene_only_instantiates_the_requested_layers() {
     dots.sync_at([window(7, 0, 90, 15)], Duration::ZERO);
     dots.frame(0.1, None);
     assert_eq!(dots.sprites().len(), 1);
-    assert_eq!(dots.sprites()[0].region(), Region::Leaf);
+    assert_eq!(dots.sprites()[0].region(), Region::LEAF);
 }
 
 #[test]
@@ -187,4 +187,33 @@ fn metadata_distinguishes_empty_controls_from_absent_layers() {
     assert_eq!(snow[0].normalize(1076), 1100);
     assert_eq!(fx.params(1), Some([].as_slice()));
     assert_eq!(fx.params(2), None);
+}
+
+#[test]
+fn layer_declares_a_mask_without_an_enum_variant() {
+    struct Custom;
+    impl Effect for Custom {
+        fn textures(&self) -> &'static [seasons_core::Mask] {
+            static MASK: seasons_core::Mask = seasons_core::Mask::new(
+                match Region::new(9, false) {
+                    Some(id) => id,
+                    None => panic!("reserved slot"),
+                },
+                |[x, y]| if x.abs() + y.abs() < 1.0 { 255 } else { 0 },
+            );
+            std::slice::from_ref(&MASK)
+        }
+        fn update(&mut self, _: seasons_core::FrameInput, _: &World) {}
+        fn sprites(&self) -> &[Sprite] {
+            &[]
+        }
+    }
+    let mut fx = Effects::new(40, 40, vec![]);
+    fx.add(Custom);
+    let mask = fx
+        .textures()
+        .find(|m| m.region().slot() == 9)
+        .expect("custom layer");
+    assert_eq!(mask.sample([0., 0.]), 255);
+    assert_eq!(mask.sample([0.75, 0.75]), 0);
 }

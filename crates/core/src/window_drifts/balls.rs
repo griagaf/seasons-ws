@@ -147,7 +147,9 @@ impl WindowSnow {
             return false;
         }
         let radius = (ball.area / PI).sqrt().max(MIN_RADIUS_PX);
-        ball.sprite.rotation += (next - ball.sprite.x) / radius;
+        ball.sprite = ball
+            .sprite
+            .rotated(ball.sprite.rotation() + (next - ball.sprite.x) / radius);
         ball.sprite.x = next;
         ball.sprite.radii = [radius; 2];
         ball.sprite.y = (edge.window.bounds.top.px() - radius).max(radius);
@@ -197,7 +199,7 @@ impl WindowSnow {
             self.grip_y = y;
             return;
         }
-        ball.sprite.rotation += dx / radius;
+        ball.sprite = ball.sprite.rotated(ball.sprite.rotation() + dx / radius);
         ball.sprite.x = x;
         ball.sprite.y = y;
         ball.support = None;
@@ -222,9 +224,9 @@ impl WindowSnow {
         let index = self.balls.len();
         let sprite = Sprite {
             x: point[0],
-            region: Region::Snowball,
+
             tint: BALL_TINT,
-            ..Sprite::default()
+            ..Sprite::new(Region::SNOWBALL, point, [0.0; 2])
         };
         self.balls.push(Ball {
             previous: point,

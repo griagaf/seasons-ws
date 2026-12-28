@@ -42,7 +42,11 @@ impl<'window> Renderer<'window> {
     ///
     /// # Errors
     /// Returns a native error on invalid dimensions or resource creation failure.
-    pub fn new(overlay: &'window Overlay<'_>, capacity: usize) -> Result<Self> {
+    pub fn new(
+        overlay: &'window Overlay<'_>,
+        capacity: usize,
+        masks: impl Iterator<Item = &'static seasons_core::Mask>,
+    ) -> Result<Self> {
         let [width, height] = overlay.size();
         if width == 0 || height == 0 {
             return Err(Error::new(E_INVALIDARG, "Empty overlay surface"));
@@ -50,7 +54,7 @@ impl<'window> Renderer<'window> {
 
         let (device, context) = device::create()?;
         let instances = InstanceBuffer::new(&device, capacity)?;
-        pipeline::bind(&device, &context, [width, height])?;
+        pipeline::bind(&device, &context, [width, height], masks)?;
         instances.bind(&context);
         let target = Target::new(&device, overlay)?;
         Ok(Self {

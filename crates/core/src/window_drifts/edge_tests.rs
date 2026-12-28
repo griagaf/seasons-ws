@@ -14,7 +14,7 @@ fn loose_snow_falls_outward_then_fades_away() {
     let particles = |scene: &WindowDrifts| {
         let mut sprites = Vec::new();
         scene.emit(&mut sprites);
-        sprites.retain(|s| s.profile.is_none());
+        sprites.retain(|s| s.profile().is_none());
         sprites
     };
 
@@ -50,7 +50,7 @@ fn spills(windows: &[Window], x: f32) -> Vec<f32> {
     scene.emit(&mut sprites);
     sprites
         .iter()
-        .filter(|s| s.profile.is_none())
+        .filter(|s| s.profile().is_none())
         .map(|s| s.x)
         .collect()
 }
@@ -93,19 +93,19 @@ fn rounded_support_tapers_on_both_sides_including_a_partial_cell() {
     let mut source = window(1, [5, 15, 115, 40]);
     let mut straight = Vec::new();
     filled(source).emit(&mut straight);
-    straight.retain(|s| s.profile.is_some());
+    straight.retain(|s| s.profile().is_some());
     assert!(
         straight
             .iter()
-            .all(|s| s.profile.expect("profile")[0] > 5.0)
+            .all(|s| s.profile().expect("profile")[0] > 5.0)
     );
     source.corner = 8;
     let mut rounded = Vec::new();
     filled(source).emit(&mut rounded);
-    rounded.retain(|s| s.profile.is_some());
+    rounded.retain(|s| s.profile().is_some());
     let crest: Vec<_> = rounded
         .iter()
-        .map(|s| s.profile.expect("profile"))
+        .map(|s| s.profile().expect("profile"))
         .collect();
     assert_eq!(rounded[0].x - rounded[0].radii[0], 13.0);
     let last = rounded.last().expect("right corner");
@@ -128,7 +128,7 @@ fn screen_and_occluder_clip_without_tapering_snow() {
     assert_ne!(cut, []);
     for cell in cut {
         assert!(cell.x + cell.radii[0] <= 41.0 || cell.x - cell.radii[0] >= 83.0);
-        assert!(cell.profile.expect("profile").iter().all(|&h| h > 5.0));
+        assert!(cell.profile().expect("profile").iter().all(|&h| h > 5.0));
     }
     scene.sync(&[back]);
     let mut restored = Vec::new();
@@ -255,7 +255,7 @@ fn snowfall_collects_on_front_and_exposed_background_edges() {
 
     let mut sprites = Vec::new();
     sprites.extend_from_slice(snow.sprites());
-    sprites.retain(|s| s.profile.is_some());
+    sprites.retain(|s| s.profile().is_some());
     assert!(sprites.iter().any(|sprite| sprite.y < 36.0));
     let mut background = sprites.iter().filter(|sprite| sprite.y > 36.0);
     assert!(background.clone().any(|sprite| sprite.x < 30.0));

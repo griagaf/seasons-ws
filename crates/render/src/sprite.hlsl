@@ -21,8 +21,8 @@ Vertex vertex_main(uint vertex_id : SV_VertexID, float4 bounds : BOUNDS,
         sincos(shape.x, sine, cosine);
         offset = cosine * offset + sine * float2(-shape.y * offset.y, offset.x / shape.y);
     }
-    if (material.a == 4)
-        offset *= 1.25; // Leave room for edge coverage on small snowballs.
+    if ((material.a & 128u) != 0u)
+        offset *= 1.25; // Leave room for edge coverage on small distance masks.
     Vertex output;
     output.position = float4(bounds.xy + offset, 0.0, 1.0);
     output.uv = corner;
@@ -34,7 +34,7 @@ Vertex vertex_main(uint vertex_id : SV_VertexID, float4 bounds : BOUNDS,
     return output;
 }
 
-float snow_grain(float2 uv)
+float surface_grain(float2 uv)
 {
     float2 cell = floor(uv);
     float2 t = smoothstep(0.0, 1.0, frac(uv));
@@ -54,10 +54,10 @@ float4 pixel_main(Vertex input) : SV_Target
         float3 tint = lerp(float3(0.70, 0.83, 0.96), float3(1, 1, 1), exp(-depth * 0.24));
         return float4(tint * input.material.rgb, 1.0) * (input.opacity * coverage);
     }
-    float mask = atlas.Sample(atlas_sampler, float3(input.uv, input.material.a));
+    float mask = atlas.Sample(atlas_sampler, float3(input.uv, fmod(input.material.a, 128.0)));
     float alpha = mask * input.opacity;
     float3 color = input.material.rgb;
-    if (input.material.a == 4.0)
+    if (input.material.a >= 128.0)
     {
         float2 p = (input.uv * 2.0 - 1.0) * 1.25;
         float halfWidth = clamp(1.55 * length(ddx(p)), 0.001, 0.5);
@@ -69,7 +69,7 @@ float4 pixel_main(Vertex input) : SV_Target
         float light = 0.74 * z - dot(normal, float2(0.40, 0.54));
         float diffuse = smoothstep(-0.65, 0.95, light);
         float rim = (1.0 - z) * (1.0 - z);
-        float grain = snow_grain(p * 4.0) * 0.054 + snow_grain(p * 13.0) * 0.034;
+        float grain = surface_grain(p * 4.0) * 0.054 + surface_grain(p * 13.0) * 0.034;
         float detail = 1.0 - smoothstep(0.075, 0.24, length(ddx(p)));
         color = lerp(float3(0.62, 0.75, 0.90), color, diffuse);
         color += 0.036 * rim + 0.019 * diffuse + detail * grain;

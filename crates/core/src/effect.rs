@@ -33,6 +33,11 @@ impl FrameInput {
 }
 /// Simulation layer that owns its evolving state and ordered geometry.
 pub trait Effect {
+    /// Declares procedural masks on layer creation, in any order.
+    fn textures(&self) -> &'static [crate::Mask] {
+        &[]
+    }
+
     /// Returns static, language-independent parameter keys in preferred display order.
     fn params(&self) -> &'static [crate::ParamSpec] {
         &[]
@@ -88,6 +93,11 @@ impl Effects {
         self.layers.get(index).map(|effect| effect.params())
     }
 
+    /// Enumerates static mask declarations once when building a presentation target.
+    pub fn textures(&self) -> impl Iterator<Item = &'static crate::Mask> + '_ {
+        std::iter::once(&crate::masks::POINTER_MASK)
+            .chain(self.layers.iter().flat_map(|effect| effect.textures()))
+    }
     /// Appends a layer after synchronizing it to the latest snapshot.
     pub fn add(&mut self, mut effect: impl Effect + 'static) {
         effect.on_windows(&self.world);

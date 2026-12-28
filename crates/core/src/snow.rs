@@ -61,7 +61,6 @@ impl Snow {
                 radii: [radius * (RADIUS_MIN_RATIO + RADIUS_VARIATION * seed.next()); 2],
                 tint,
                 opacity: opacity * (OPACITY_MIN_RATIO + OPACITY_VARIATION * seed.next()),
-                profile: None,
                 ..Sprite::default()
             }
         });
@@ -184,6 +183,9 @@ impl Interactive for Snow {
     }
 }
 impl Effect for Snow {
+    fn textures(&self) -> &'static [crate::Mask] {
+        &crate::SNOW_MASKS
+    }
     fn params(&self) -> &'static [crate::ParamSpec] {
         &parameters::CONTROLS
     }

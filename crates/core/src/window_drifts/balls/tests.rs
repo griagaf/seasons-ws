@@ -44,9 +44,9 @@ fn rolling_emits_one_dense_body_with_its_rotation() {
     let sprites = scene.emit_balls(&world, sprites);
     let sprites = sprites.into_vec();
     assert_eq!(sprites.len(), 1);
-    assert_eq!(sprites[0].region, Region::Snowball);
+    assert_eq!(sprites[0].region(), Region::SNOWBALL);
     assert_eq!(sprites[0].opacity, 1.0);
-    assert!(sprites[0].rotation > 0.0);
+    assert!(sprites[0].rotation() > 0.0);
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn rolling_grows_rotates_and_can_resume_on_an_empty_track() {
     assert!(scene.mold(&world, Some([73., 49.])));
     let grown = scene.balls[0].sprite;
     assert!(grown.radii[0] > seed.radii[0]);
-    assert!(grown.rotation > 0.);
+    assert!(grown.rotation() > 0.);
     assert!(
         scene.profiles[0].drift.heights()[..11]
             .iter()
@@ -243,7 +243,7 @@ fn release_limits_impulse_and_rotates_during_a_throw() {
     let b = &scene.balls[0];
     assert!(b.sprite.x > 35. && b.sprite.y < 30.);
     assert!(b.velocity[0].hypot(b.velocity[1]) <= 840.);
-    assert!(b.sprite.rotation > 0.);
+    assert!(b.sprite.rotation() > 0.);
     assert!(scene.active.is_none());
 }
 

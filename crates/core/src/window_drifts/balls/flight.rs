@@ -16,7 +16,9 @@ impl Ball {
         self.sprite.y += (self.velocity[1] + (GRAVITY_PX_PER_SEC2 * 0.5) * dt) * dt;
         self.velocity[1] += GRAVITY_PX_PER_SEC2 * dt;
         self.sprite.x += self.velocity[0] * dt;
-        self.sprite.rotation += self.velocity[0] * dt / radius;
+        self.sprite = self
+            .sprite
+            .rotated(self.sprite.rotation() + self.velocity[0] * dt / radius);
         let width = world.size()[0].px();
         if self.sprite.x + radius < 0.0 || self.sprite.x - radius >= width {
             return false;
