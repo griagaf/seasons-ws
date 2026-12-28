@@ -22,6 +22,9 @@ thread_local! {
 /// Combines a sticky user pause with optional full-screen and presentation detection.
 #[must_use]
 pub fn paused(fullscreen: bool) -> bool {
+    if super::power::sleeping() {
+        return true;
+    }
     if super::manually_paused() || !fullscreen {
         return super::manually_paused();
     }

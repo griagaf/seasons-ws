@@ -31,6 +31,7 @@ mod menu;
 mod messages;
 mod monitors;
 mod pause;
+mod power;
 mod tray;
 pub use pause::paused;
 
@@ -167,6 +168,7 @@ pub fn with_overlays<E: From<OverlayError>>(
     let class = WindowClass::register()?;
     let host = instance::host(&class)?;
     let _tray = tray::Tray::new(host.0);
+    let _notifications = power::listen(host.0)?;
     let _exit = (cfg!(debug_assertions) || emergency_exit)
         .then(hotkeys::Hotkey::exit)
         .transpose()?;
@@ -339,6 +341,7 @@ unsafe extern "system" fn window_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     tray::notify(hwnd, message, wparam.0, lparam.0);
+    power::notify(message, wparam, lparam);
     if matches!(message, WM_DISPLAYCHANGE | WM_DPICHANGED) {
         messages::display_changed();
         return LRESULT(0);
