@@ -1,10 +1,10 @@
-use seasons_core::{Rect, Snow, Window, WindowDrifts};
+use seasons_core::{Effect, Rect, Snow, Window, World};
 
 #[test]
 fn center_keeps_snow_during_and_after_a_wide_window() {
     let mut snow = Snow::new(1920, 1080);
-    let mut scene = WindowDrifts::new(1920, 1080);
-    scene.sync(&[Window {
+    let mut scene = World::new(1920, 1080);
+    scene.sync([Window {
         id: 1,
         corner: 0,
         bounds: Rect {
@@ -14,11 +14,12 @@ fn center_keeps_snow_during_and_after_a_wide_window() {
             bottom: 1000,
         },
     }]);
+    snow.on_windows(&scene);
     let mut sprites = Vec::with_capacity(snow.sprite_count());
     for frame in 1..=2400 {
-        snow.update_with_windows(0.05, &mut scene);
+        Effect::update(&mut snow, 0.05, &scene);
         if frame == 1800 {
-            scene.sync(&[]);
+            scene.sync([]);
         }
         if ![600, 1800, 1820, 2000, 2400].contains(&frame) {
             continue;

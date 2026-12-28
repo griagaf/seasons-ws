@@ -1,4 +1,4 @@
-use seasons_core::{Rect, Snow, Window, WindowDrifts};
+use seasons_core::{Effect, Rect, Snow, Window, WindowDrifts, World};
 
 #[test]
 fn loose_snow_falls_outward_then_fades_away() {
@@ -236,15 +236,17 @@ fn a_flake_hits_the_first_edge_along_its_path() {
 fn snowfall_collects_on_front_and_exposed_background_edges() {
     let front = window(1, [30, 35, 70, 75]);
     let back = window(2, [10, 52, 110, 82]);
-    let mut scene = WindowDrifts::new(120, 90);
-    scene.sync(&[front, back]);
+    let mut scene = World::new(120, 90);
+    scene.sync([front, back]);
     let mut snow = Snow::new(120, 90);
+    snow.on_windows(&scene);
     for _ in 0..200 {
-        snow.update_with_windows(0.05, &mut scene);
+        Effect::update(&mut snow, 0.05, &scene);
     }
 
     let mut sprites = Vec::new();
-    scene.emit(&mut sprites);
+    Effect::emit(&snow, &scene, &mut sprites);
+    sprites.retain(|s| s.profile.is_some());
     assert!(sprites.iter().any(|sprite| sprite.y < 36.0));
     let mut background = sprites.iter().filter(|sprite| sprite.y > 36.0);
     assert!(background.clone().any(|sprite| sprite.x < 30.0));

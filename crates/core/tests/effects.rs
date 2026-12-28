@@ -1,4 +1,4 @@
-use seasons_core::{Effect, Effects, Rect, Region, Snow, Sprite, Window, WindowDrifts, World};
+use seasons_core::{Effect, Effects, Rect, Region, Snow, Sprite, Window, World};
 
 #[derive(Default)]
 struct Dots {
@@ -69,22 +69,22 @@ fn additional_layer_observes_occlusion_and_appends_after_snow() {
 }
 
 #[test]
-fn layered_snow_matches_the_original_simulation_and_draw_order() {
+fn layered_snow_matches_the_standalone_effect_and_draw_order() {
     let mut effects = Effects::new(120, 60);
     let mut snow = Snow::new(120, 60);
-    let mut drifts = WindowDrifts::new(120, 60);
+    let mut world = World::new(120, 60);
     let mut actual = Vec::new();
     let mut expected = Vec::new();
     for x in [30, 45, 70] {
         let windows = [window(2, x, x + 20, 10), window(1, 0, 120, 30)];
         effects.sync(windows);
-        drifts.sync(&windows);
+        world.sync(windows);
+        snow.on_windows(&world);
         for _ in 0..50 {
             effects.frame(0.05, &mut actual);
-            snow.update_with_windows(0.05, &mut drifts);
+            Effect::update(&mut snow, 0.05, &world);
             expected.clear();
-            drifts.emit(&mut expected);
-            snow.emit(&mut expected);
+            Effect::emit(&snow, &world, &mut expected);
             assert_eq!(actual, expected);
         }
     }
