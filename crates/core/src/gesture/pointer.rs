@@ -75,3 +75,29 @@ impl Pointer {
         sample.path.filter(|_| !rolling && !sample.was_rolling)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{MoldKey, Pointer};
+
+    #[test]
+    fn captured_motion_and_release_do_not_feed_the_wind() {
+        let mut p = Pointer::default();
+        let (idle, _) = p.begin(MoldKey::Released, Some([-22, 10]), 0.02);
+        assert!(p.finish(&idle).is_none());
+        let (down, _) = p.begin(MoldKey::Held, Some([-21, 10]), 0.02);
+        assert_eq!(p.local(&down, 1, [-100, 0]), Some([79., 10.]));
+        p.contact(1, true);
+        assert_eq!(p.marker(&down, 0, [0, 0]), None);
+        assert_eq!(p.marker(&down, 1, [-100, 0]), Some([79., 10.]));
+        assert!(p.finish(&down).is_none());
+        let (drag, _) = p.begin(MoldKey::Held, Some([-25, 12]), 0.02);
+        assert!(p.finish(&drag).is_none());
+        let (up, velocity) = p.begin(MoldKey::Released, Some([-25, 12]), 0.02);
+        assert_eq!(velocity, Some([-200., 100.]));
+        assert!(p.finish(&up).is_none());
+        let (free, velocity) = p.begin(MoldKey::Released, Some([-23, 13]), 0.02);
+        assert_eq!(velocity, None);
+        assert!(p.finish(&free).is_some());
+    }
+}
