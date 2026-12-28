@@ -111,7 +111,7 @@ pub fn mold_key() -> MoldKey {
     }
 }
 
-/// Desktop pixels on the PMv2 overlay thread. The input desktop may be unavailable.
+/// Desktop pixels on the `PMv2` overlay thread. The input desktop may be unavailable.
 #[must_use]
 pub fn cursor_position() -> Option<[i32; 2]> {
     let mut point = POINT::default();
@@ -141,15 +141,12 @@ pub fn with_overlays<E: From<OverlayError>>(
     let class = WindowClass::register()?;
     let _hotkey = ExitHotkey::register()?;
     loop {
-        let bounds = match monitors::enumerate() {
-            Ok(bounds) => bounds,
-            Err(_) => {
-                // A topology transition can briefly leave the desktop without a display.
-                if wait(std::time::Duration::from_millis(250))? == Some(SessionEnd::Exit) {
-                    return Ok(());
-                }
-                continue;
+        let Ok(bounds) = monitors::enumerate() else {
+            // A topology transition can briefly leave the desktop without a display.
+            if wait(std::time::Duration::from_millis(250))? == Some(SessionEnd::Exit) {
+                return Ok(());
             }
+            continue;
         };
         if session(&class, bounds, &mut run)? == SessionEnd::Exit {
             return Ok(());
