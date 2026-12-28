@@ -25,7 +25,7 @@ use windows::{
 use crate::{instances::InstanceBuffer, target::Target};
 
 // d3dumddi.h: Present can return the driver HRESULT as well as the DXGI HRESULT.
-const D3DDDIERR_DEVICEREMOVED: HRESULT = HRESULT(0x8876_0870_u32 as i32);
+const D3DDDIERR_DEVICEREMOVED: HRESULT = HRESULT(0x8876_0870_u32.cast_signed());
 
 pub struct Renderer<'window> {
     device: ID3D11Device,
@@ -53,7 +53,7 @@ impl<'window> Renderer<'window> {
             context,
             target,
             instances,
-            clip_scale: [2.0 / width as f32, 2.0 / height as f32],
+            clip_scale: [width, height].map(clip_scale),
         })
     }
 
@@ -89,4 +89,11 @@ fn classifies_device_loss_without_retrying_invalid_calls() {
         assert!(is_device_lost(&Error::from_hresult(code)));
     }
     assert!(!is_device_lost(&Error::from_hresult(E_INVALIDARG)));
+}
+
+/// Converts a monitor extent to normalized device units per physical pixel.
+/// The preceding size check rejects zero. D3D11 surfaces fit in 24 accurate bits.
+#[allow(clippy::cast_precision_loss)]
+fn clip_scale(pixels: u32) -> f32 {
+    2.0 / pixels as f32
 }
