@@ -250,7 +250,7 @@ fn snowfall_collects_on_front_and_exposed_background_edges() {
     let mut snow = Snow::new(120, 90);
     snow.on_windows(&scene);
     for _ in 0..200 {
-        Effect::update(&mut snow, 0.05, &scene);
+        Effect::update(&mut snow, crate::FrameInput::new(0.05, None), &scene);
     }
 
     let mut sprites = Vec::new();
