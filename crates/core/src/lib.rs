@@ -12,6 +12,7 @@ mod params;
 mod pixels;
 mod snow;
 mod sprite;
+mod sprite_buffer;
 mod window;
 mod window_drifts;
 mod world;
@@ -23,8 +24,8 @@ pub use effect::{Effect, Effects, FrameInput, Interactive};
 pub use motion::Motion;
 pub use params::ParamSpec;
 pub use snow::Snow;
-use sprite::SpriteBuffer;
 pub use sprite::{Crest, Primitive, Quad, Region, Sprite};
+use sprite_buffer::SpriteBuffer;
 pub use window::{Rect, Window};
 #[cfg(test)]
 use window_drifts::fixture::WindowDrifts;
