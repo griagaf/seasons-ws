@@ -61,14 +61,7 @@ impl Gesture {
 pub(super) fn marker([x, y]: [f32; 2], out: &mut Vec<Sprite>) {
     let y = if y > 24.0 { y - 18.0 } else { y + 18.0 };
     for (radius, tint) in [(6.0, [18, 83, 164]), (3.5, [175, 248, 255])] {
-        out.push(Sprite {
-            x,
-            y,
-            radii: [radius; 2],
-            region: Region::Light,
-            tint,
-            ..Sprite::default()
-        });
+        out.push(Sprite::new(Region::Light, [x, y], [radius; 2]).painted(tint, 1.0));
     }
 }
 

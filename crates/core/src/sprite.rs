@@ -44,3 +44,55 @@ impl Default for Sprite {
         }
     }
 }
+
+impl Sprite {
+    /// Atlas quad centered in overlay pixels with nonnegative horizontal and vertical radii.
+    pub fn new(region: Region, [x, y]: [f32; 2], radii: [f32; 2]) -> Self {
+        Self {
+            x,
+            y,
+            region,
+            radii: radii.map(|v| v.max(0.0)),
+            ..Self::default()
+        }
+    }
+
+    /// Sets the straight RGB channels and clamps opacity to the unit interval.
+    pub fn painted(self, tint: [u8; 3], opacity: f32) -> Self {
+        Self {
+            tint,
+            opacity: if opacity.is_finite() {
+                opacity.clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
+            ..self
+        }
+    }
+
+    /// Clockwise rotation in radians, with zero used for invalid angles.
+    pub fn rotated(self, rotation: f32) -> Self {
+        Self {
+            rotation: if rotation.is_finite() { rotation } else { 0.0 },
+            ..self
+        }
+    }
+
+    /// Returns a copy offset by a displacement in local physical pixels.
+    pub fn translated(self, [dx, dy]: [f32; 2]) -> Self {
+        Self {
+            x: self.x + dx,
+            y: self.y + dy,
+            ..self
+        }
+    }
+
+    /// Sets the endpoint heights in pixels and the direction toward the support.
+    pub fn strip(self, profile: [f32; 2], inverted: bool) -> Self {
+        Self {
+            profile: Some(profile),
+            inverted,
+            ..self
+        }
+    }
+}
