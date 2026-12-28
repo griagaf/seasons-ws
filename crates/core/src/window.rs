@@ -16,6 +16,33 @@ pub struct Window {
 }
 
 impl Rect {
+    /// Half-open local pixel bounds. Empty and inverted rectangles expose no edge.
+    pub fn new(left: i32, top: i32, right: i32, bottom: i32) -> Self {
+        Self {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    /// Top row in physical pixels, increasing downwards.
+    pub fn top(self) -> i32 {
+        self.top
+    }
+    /// Exclusive bottom row in physical pixels.
+    pub fn bottom(self) -> i32 {
+        self.bottom
+    }
+    /// Left column in physical pixels, increasing rightwards.
+    pub fn left(self) -> i32 {
+        self.left
+    }
+    /// Exclusive right column in physical pixels.
+    pub fn right(self) -> i32 {
+        self.right
+    }
+
     pub(super) fn top_edge(self, [width, height]: [i32; 2]) -> Range<i32> {
         let edge = self.left.max(0)..self.right.min(width);
         if self.bottom <= self.top || !(0..height).contains(&self.top) || edge.is_empty() {
@@ -26,6 +53,28 @@ impl Rect {
 }
 
 impl Window {
+    /// Constructs one snapshot with a nonnegative corner inset in physical pixels.
+    pub fn new(id: usize, bounds: Rect, corner: i32) -> Self {
+        Self {
+            id,
+            bounds,
+            corner: corner.max(0),
+        }
+    }
+
+    /// Stable identifier for the lifetime of the window.
+    pub fn id(self) -> usize {
+        self.id
+    }
+    /// Local rectangle before clipping and occlusion.
+    pub fn bounds(self) -> Rect {
+        self.bounds
+    }
+    /// Corner inset in physical pixels.
+    pub fn corner(self) -> i32 {
+        self.corner
+    }
+
     /// Physical support before monitor clipping or occlusion.
     pub fn support(self) -> Range<i32> {
         let inset = self.corner.max(0);
