@@ -19,6 +19,7 @@ pub fn prepare_output(stderr: bool) -> bool {
     unsafe { AttachConsole(ATTACH_PARENT_PROCESS) }.is_ok() && available()
 }
 
+/// Displays a startup failure when a diagnostic stream is unavailable.
 pub fn show_error(message: &str) {
     use windows::{
         Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW},

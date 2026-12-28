@@ -34,6 +34,7 @@ const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 const EXIT_HOTKEY_ID: i32 = 1;
 
 #[derive(Debug)]
+/// A desktop operation and its underlying Windows error.
 pub struct OverlayError {
     pub(crate) operation: &'static str,
     pub(crate) source: WinError,
@@ -51,6 +52,7 @@ impl error::Error for OverlayError {
     }
 }
 
+/// Borrowed composition surface valid for one monitor session.
 pub struct Overlay<'window> {
     window: &'window Window,
     size: [u32; 2],
@@ -90,9 +92,13 @@ impl Overlay<'_> {
 pub use messages::wait;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// State of the rolling gesture keys during a single input sample.
 pub enum MoldKey {
+    /// Shift is up.
     Released,
+    /// Shift is down and capture is permitted.
     Held,
+    /// Escape requests cancellation, regardless of Shift.
     Cancelled,
 }
 
@@ -121,13 +127,19 @@ pub fn cursor_position() -> Option<[i32; 2]> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+/// Reason the application returned control to the monitor manager.
 pub enum SessionEnd {
+    /// Terminate the message loop and release all windows.
     Exit,
+    /// Recreate surfaces for the new display topology.
     DisplaysChanged,
 }
 
 /// Shows one composition window per monitor and runs the callback on its owning thread.
 /// Call once at process startup, before creating windows.
+///
+/// # Errors
+/// Propagates native startup errors and failures returned by the callback.
 pub fn with_overlays<E: From<OverlayError>>(
     mut run: impl FnMut(&[Overlay<'_>]) -> Result<SessionEnd, E>,
 ) -> Result<(), E> {

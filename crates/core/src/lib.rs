@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! Симуляция эффектов и общие типы сцены.
+//! Pure effect simulation and monitor-local scene geometry.
 
 mod cursor;
 mod drift;
