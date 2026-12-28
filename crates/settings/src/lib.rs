@@ -30,6 +30,10 @@ pub struct Settings {
     pub pause_fullscreen: bool,
     /// Request startup at sign-in.
     pub autostart: bool,
+    /// Pause shortcut in modifier+key notation. Empty disables it.
+    pub pause_hotkey: String,
+    /// Enable the emergency exit shortcut in release builds.
+    pub emergency_exit: bool,
 }
 
 impl Default for Settings {
@@ -42,6 +46,8 @@ impl Default for Settings {
             screens: Vec::new(),
             pause_fullscreen: true,
             autostart: false,
+            pause_hotkey: String::new(),
+            emergency_exit: true,
         }
     }
 }
