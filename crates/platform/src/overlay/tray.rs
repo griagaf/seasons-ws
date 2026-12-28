@@ -5,24 +5,24 @@ use windows::{
         Foundation::HWND,
         UI::{
             Shell::{
-                NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
+                NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
                 Shell_NotifyIconW,
             },
             WindowsAndMessaging::{
-                IDI_APPLICATION, KillTimer, LoadIconW, RegisterWindowMessageW, SetTimer, WM_APP,
+                CreateIcon, HICON, KillTimer, RegisterWindowMessageW, SetTimer, WM_APP,
                 WM_LBUTTONUP, WM_RBUTTONUP, WM_TIMER,
             },
         },
     },
-    core::w,
+    core::{Owned, w},
 };
 
 const CLICK: u32 = WM_APP + 2;
 const RETRY: usize = 1;
 thread_local! {
-    static REQUESTED:Cell<bool>=const{Cell::new(false)};
-    static OWNER:Cell<HWND>=Cell::default();
-    static RESTART:Cell<u32>=const{Cell::new(0)};
+    static REQUESTED: Cell<bool> = const { Cell::new(false) };
+    static OWNER: Cell<HWND> = Cell::default();
+    static RESTART: Cell<u32> = const { Cell::new(0) };
 }
 
 pub(super) struct Tray(HWND);
@@ -46,21 +46,48 @@ fn data(hwnd: HWND) -> NOTIFYICONDATAW {
     }
 }
 
+fn snowflake() -> windows::core::Result<Owned<HICON>> {
+    // Transparent background, white branches and a dark outline on light taskbars.
+    let rows: [u16; 16] = [
+        0x0000, 0x0180, 0x0990, 0x05a0, 0x23c4, 0x318c, 0x1db8, 0x07e0, 0x07e0, 0x1db8, 0x318c,
+        0x23c4, 0x05a0, 0x0990, 0x0180, 0x0000,
+    ];
+    let mut mask = [u8::MAX; 32];
+    for (row, out) in rows.windows(3).zip(mask.chunks_exact_mut(2).skip(1)) {
+        let filled = row.iter().fold(0, |bits, unit| bits | unit);
+        out.copy_from_slice(&(!(filled | filled << 1 | filled >> 1)).to_be_bytes());
+    }
+    let pixels = rows.map(u16::to_be_bytes);
+    // SAFETY: Two aligned scan bytes per row for each of the two monochrome 16x16 planes.
+    let icon = unsafe {
+        CreateIcon(
+            None,
+            16,
+            16,
+            1,
+            1,
+            mask.as_ptr(),
+            pixels.as_flattened().as_ptr(),
+        )
+    }?;
+    // SAFETY: CreateIcon returned an exclusive icon. The shell copies it synchronously.
+    Ok(unsafe { Owned::new(icon) })
+}
+
 fn install(hwnd: HWND) {
     let mut icon = data(hwnd);
     icon.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
     icon.uCallbackMessage = CLICK;
-    // SAFETY: The system application icon is shared and does not require destruction.
-    let Ok(handle) = (unsafe { LoadIconW(None, IDI_APPLICATION) }) else {
-        return;
-    };
-    icon.hIcon = handle;
+    let Ok(handle) = snowflake() else { return };
+    icon.hIcon = *handle;
     for (unit, ch) in icon.szTip.iter_mut().zip("Seasons".encode_utf16()) {
         *unit = ch;
     }
     // SAFETY: The structure owns its strings. The live host receives both callbacks.
     unsafe {
-        if Shell_NotifyIconW(NIM_ADD, &raw const icon).as_bool() {
+        if Shell_NotifyIconW(NIM_ADD, &raw const icon).as_bool()
+            || Shell_NotifyIconW(NIM_MODIFY, &raw const icon).as_bool()
+        {
             let _ = KillTimer(Some(hwnd), RETRY);
         } else {
             SetTimer(Some(hwnd), RETRY, 2000, None);
