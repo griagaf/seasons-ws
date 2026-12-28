@@ -5,6 +5,7 @@ use seasons_platform::{Overlay, SessionEnd, WindowBounds, WindowTracker};
 use seasons_render::{RenderError, Renderer, is_device_lost};
 
 use crate::recovery;
+use seasons_settings::Settings;
 
 use seasons_core::gesture::{self, MoldKey, Pointer, PointerFrame};
 
@@ -75,21 +76,28 @@ pub(crate) enum RunError {
     Render(#[from] RenderError),
 }
 
+fn idle(preferences: &mut crate::preferences::Preferences) -> Result<SessionEnd, RunError> {
+    const IDLE_INTERVAL: Duration = Duration::from_millis(500);
+    loop {
+        preferences.poll(Instant::now());
+        if let Some(end) = seasons_platform::wait(IDLE_INTERVAL)? {
+            return Ok(end);
+        }
+    }
+}
+
 /// Runs the Windows message pump and draws the current display configuration.
 ///
 /// # Errors
 /// Returns the native failure when screen setup, tracking or drawing cannot continue.
-pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
-    let mut group = ScreenGroup {
-        screens: overlays
-            .iter()
-            .zip(seasons_core::desktop_scenes(
-                overlays.iter().map(Overlay::size),
-            ))
-            .map(|(overlay, effects)| Screen::new(overlay, effects))
-            .collect(),
-        pointer: Pointer::default(),
-    };
+pub fn run(
+    overlays: &[Overlay<'_>],
+    preferences: &mut crate::preferences::Preferences,
+) -> Result<SessionEnd, RunError> {
+    let mut group = ScreenGroup::new(overlays, &preferences.values);
+    if group.screens.is_empty() {
+        return idle(preferences);
+    }
     let mut tracker = WindowTracker::new(overlays)?;
 
     let start = Instant::now();
@@ -102,6 +110,7 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
             return Ok(end);
         }
         let now = Instant::now();
+        preferences.poll(now);
         if now < next_frame {
             continue;
         }
@@ -112,23 +121,21 @@ pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
             }
         }
         let dt = now.duration_since(last_frame).as_secs_f32();
-        let input = group.sample(dt);
-        let frame = group
-            .screens
-            .iter_mut()
-            .enumerate()
-            .try_for_each(|(index, screen)| {
-                let mark = group
-                    .pointer
-                    .marker(&input.marker, index, screen.overlay.origin());
-                screen.draw(dt, input.wind, mark)
-            });
+        let frame = group.present(dt, &preferences.values);
         last_frame = now;
         next_frame = match frame {
             Ok(()) => (next_frame + FRAME_INTERVAL).max(now),
             Err(error) if is_device_lost(&error) => Instant::now() + DEVICE_RETRY,
             Err(error) => return Err(error.into()),
         };
+    }
+}
+
+fn mold_key() -> MoldKey {
+    match seasons_platform::mold_key() {
+        seasons_platform::MoldKey::Released => MoldKey::Released,
+        seasons_platform::MoldKey::Held => MoldKey::Held,
+        seasons_platform::MoldKey::Cancelled => MoldKey::Cancelled,
     }
 }
 
@@ -142,23 +149,100 @@ struct ScreenGroup<'a> {
     screens: Vec<Screen<'a>>,
     pointer: Pointer,
 }
+fn selected(settings: &Settings, index: usize) -> bool {
+    settings.enabled
+        && (settings.screens.is_empty()
+            || u32::try_from(index + 1).is_ok_and(|number| settings.screens.contains(&number)))
+}
+
+impl<'a> ScreenGroup<'a> {
+    fn new(overlays: &'a [Overlay<'a>], settings: &Settings) -> Self {
+        let active: Vec<_> = overlays
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| selected(settings, *index))
+            .map(|(_, overlay)| overlay)
+            .collect();
+        let scenes = seasons_core::desktop_scenes(active.iter().map(|overlay| overlay.size()));
+        let screens = active
+            .into_iter()
+            .zip(scenes)
+            .map(|(overlay, effects)| Screen::new(overlay, configure(effects, settings)))
+            .collect();
+        Self {
+            screens,
+            pointer: Pointer::default(),
+        }
+    }
+}
+
+fn configure(mut effects: Effects, settings: &Settings) -> Effects {
+    if let Some(values) = settings.parameters.get(&settings.effect) {
+        for (key, &value) in values {
+            if let Ok(value) = i32::try_from(value) {
+                effects.set_param(0, key, value);
+            }
+        }
+    }
+    effects
+}
+
 impl ScreenGroup<'_> {
-    fn sample(&mut self, dt: f32) -> FrameInput {
-        let position = seasons_platform::cursor_position();
-        let key = match seasons_platform::mold_key() {
-            seasons_platform::MoldKey::Released => MoldKey::Released,
-            seasons_platform::MoldKey::Held => MoldKey::Held,
-            seasons_platform::MoldKey::Cancelled => MoldKey::Cancelled,
+    fn present(&mut self, dt: f32, settings: &Settings) -> Result<(), RenderError> {
+        let input = self.sample(dt, settings);
+        self.screens
+            .iter_mut()
+            .enumerate()
+            .try_for_each(|(index, screen)| {
+                let mark = self
+                    .pointer
+                    .marker(&input.marker, index, screen.overlay.origin());
+                screen.draw(dt, input.wind, mark)
+            })
+    }
+
+    fn sample(&mut self, dt: f32, settings: &Settings) -> FrameInput {
+        let position = (settings.cursor_wind || settings.snowballs)
+            .then(seasons_platform::cursor_position)
+            .flatten();
+        let key = if settings.snowballs {
+            mold_key()
+        } else {
+            MoldKey::Released
         };
         let (marker, release) = self.pointer.begin(key, position, dt);
+        if settings.snowballs {
+            self.interact(&marker, release);
+        }
+        let wind = self
+            .pointer
+            .finish(&marker)
+            .filter(|_| settings.cursor_wind);
+        FrameInput { wind, marker }
+    }
+
+    fn interact(&mut self, marker: &PointerFrame, release: Option<[f32; 2]>) {
         for (index, screen) in self.screens.iter_mut().enumerate() {
             if let Some(velocity) = release {
                 screen.effects.toss(velocity);
             }
-            let local = self.pointer.local(&marker, index, screen.overlay.origin());
+            let local = self.pointer.local(marker, index, screen.overlay.origin());
             self.pointer.contact(index, screen.effects.mold(local));
         }
-        let wind = self.pointer.finish(&marker);
-        FrameInput { wind, marker }
     }
+}
+
+#[test]
+fn desktop_uses_only_selected_screens_and_configured_controls()
+-> Result<(), seasons_settings::Error> {
+    let mut settings = Settings::parse("version=1\nscreens=[2]\n[parameters.snow]\ncount=149")?;
+    settings.normalize();
+    assert!(!selected(&settings, 0));
+    assert!(selected(&settings, 1));
+    let mut scene = configure(seasons_core::default_scene(800, 600), &settings);
+    scene.frame(0., None);
+    assert_eq!(scene.sprites().len(), 150);
+    settings.enabled = false;
+    assert!(!selected(&settings, 1));
+    Ok(())
 }

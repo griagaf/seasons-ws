@@ -7,12 +7,14 @@
 use std::{env, io, io::Write, process::ExitCode};
 
 mod effects_overlay;
+mod log;
+mod preferences;
 mod recovery;
 
 fn main() -> ExitCode {
     let mut args = env::args_os().skip(1);
     match (args.next(), args.next()) {
-        (None, None) => match seasons_platform::with_overlays(effects_overlay::run) {
+        (None, None) => match launch() {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 report(&format!("Seasons: {error}"));
@@ -35,19 +37,20 @@ fn main() -> ExitCode {
     }
 }
 
+fn launch() -> Result<(), effects_overlay::RunError> {
+    let mut preferences = preferences::Preferences::open();
+    let result = seasons_platform::with_overlays(|overlays| {
+        effects_overlay::run(overlays, &mut preferences)
+    });
+    preferences.finish();
+    result
+}
+
 fn report(message: &str) {
     if seasons_platform::prepare_output(true) && writeln!(io::stderr(), "{message}").is_ok() {
         return;
     }
-    if let Err(error) = record_failure(message) {
+    if let Err(error) = log::record(message) {
         seasons_platform::show_error(&format!("{message}\n{error}"));
     }
-}
-
-fn record_failure(message: &str) -> io::Result<()> {
-    let root =
-        env::var_os("LOCALAPPDATA").ok_or_else(|| io::Error::other("Missing LOCALAPPDATA"))?;
-    let dir = std::path::PathBuf::from(root).join("Seasons");
-    std::fs::create_dir_all(&dir)?;
-    std::fs::write(dir.join("startup.log"), format!("{message}\n"))
 }
