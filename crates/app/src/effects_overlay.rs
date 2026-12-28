@@ -111,7 +111,7 @@ pub fn run(
         }
         let now = Instant::now();
         preferences.poll(now);
-        if seasons_platform::manually_paused() {
+        if seasons_platform::paused(preferences.values.pause_fullscreen) {
             group.suspend();
             if let Some(end) = idle_until_resume(preferences)? {
                 return Ok(end);
@@ -148,7 +148,7 @@ pub fn run(
 fn idle_until_resume(
     preferences: &mut crate::preferences::Preferences,
 ) -> Result<Option<SessionEnd>, RunError> {
-    while seasons_platform::manually_paused() {
+    while seasons_platform::paused(preferences.values.pause_fullscreen) {
         preferences.poll(Instant::now());
         if let Some(end) = seasons_platform::wait(DEVICE_RETRY)? {
             return Ok(Some(end));

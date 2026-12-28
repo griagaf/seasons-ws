@@ -27,6 +27,8 @@ use windows::{
 mod hotkeys;
 mod messages;
 mod monitors;
+mod pause;
+pub use pause::paused;
 
 const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 const EXIT_HOTKEY_ID: i32 = 1;
