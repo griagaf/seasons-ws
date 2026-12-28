@@ -70,7 +70,7 @@ impl WindowScan {
             let Some(window) = next else {
                 break;
             };
-            if self.candidates.remove(&(window.0 as usize))
+            if self.candidates.remove(&(window.0.addr()))
                 && let Some(bounds) = visible_window(window, overlays)
             {
                 out.push(bounds);
@@ -89,7 +89,7 @@ fn visible_window(window: HWND, overlays: &[Overlay<'_>]) -> Option<WindowBounds
     }
     let bounds = window_visibility::visible_bounds(window)?;
     Some(WindowBounds {
-        id: window.0 as usize,
+        id: window.0.addr(),
         corner: window_visibility::corner_inset(window),
         left: bounds.left,
         top: bounds.top,
@@ -101,7 +101,7 @@ fn visible_window(window: HWND, overlays: &[Overlay<'_>]) -> Option<WindowBounds
 unsafe extern "system" fn remember_window(window: HWND, context: LPARAM) -> BOOL {
     // SAFETY: WindowScan passes a live exclusive set pointer for this synchronous invocation.
     let candidates = unsafe { &mut *(context.0 as *mut HashSet<usize>) };
-    candidates.insert(window.0 as usize);
+    candidates.insert(window.0.addr());
     true.into()
 }
 

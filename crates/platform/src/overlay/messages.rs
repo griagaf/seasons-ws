@@ -50,10 +50,9 @@ pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
         }
 
         let remaining = timeout.saturating_sub(start.elapsed());
-        let milliseconds = remaining
-            .as_nanos()
-            .div_ceil(1_000_000)
-            .min(MAX_TIMEOUT_MILLISECONDS.into()) as u32;
+        let milliseconds = u32::try_from(remaining.as_nanos().div_ceil(1_000_000))
+            .unwrap_or(MAX_TIMEOUT_MILLISECONDS)
+            .min(MAX_TIMEOUT_MILLISECONDS);
         if milliseconds == 0 {
             return Ok(pending_change());
         }

@@ -171,7 +171,7 @@ fn session<E: From<OverlayError>>(
         window.show(bounds, *size)?;
         overlays.push(Overlay {
             window,
-            size: size.map(|extent| extent as u32),
+            size: size.map(i32::cast_unsigned),
             bounds,
         });
     }
