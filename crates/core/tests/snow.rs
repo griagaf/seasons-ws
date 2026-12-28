@@ -126,3 +126,20 @@ fn overlay_has_room_for_the_entire_control_range() {
     assert_eq!(scene.sprites().len(), 4002);
     assert_eq!(scene.sprites().as_ptr(), storage);
 }
+
+#[test]
+fn desktop_shares_follow_pixel_area_and_resize_together() {
+    use seasons_core::desktop_scenes;
+    assert!(desktop_scenes([]).is_empty());
+    let mut screens = desktop_scenes([[1920, 1080], [3840, 2160]]);
+    for (count, expected) in [(1000, [200, 800]), (4000, [800, 3200]), (0, [0, 0])] {
+        for (screen, particles) in screens.iter_mut().zip(expected) {
+            assert_eq!(screen.set_param(0, "count", count), Some(count));
+            screen.frame(0., None);
+            assert_eq!(screen.sprites().len(), particles);
+        }
+    }
+    let mut single = desktop_scenes([[0, 0]]);
+    single[0].frame(0., None);
+    assert_eq!(single[0].sprites().len(), 1000);
+}

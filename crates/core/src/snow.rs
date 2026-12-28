@@ -3,6 +3,7 @@ use crate::{Effect, FrameInput, Interactive, Sprite, World, window_drifts::Windo
 
 mod gust;
 mod parameters;
+mod population;
 #[cfg(test)]
 mod sweep_tests;
 
@@ -37,6 +38,7 @@ const COLLISION_STRIDE: usize = 4;
 /// A deterministic snowfall with height profiles and a bounded fragment pool.
 pub struct Snow {
     sprites: Vec<Sprite>,
+    share: population::Share,
     active: usize,
     pending: Vec<[f32; 2]>,
     speed: f32,
@@ -76,6 +78,7 @@ impl Snow {
             .collect();
         Self {
             sprites,
+            share: population::Share::default(),
             active: PARTICLE_COUNT,
             pending: vec![[0.0; 2]; MAX_FLAKES],
             speed: 1.0,
@@ -87,6 +90,12 @@ impl Snow {
             profiles: WindowSnow::new(),
             output: crate::SpriteBuffer::with_capacity(MAX_FLAKES),
         }
+    }
+
+    pub(crate) fn distributed(mut self, previous: u128, area: u128, total: u128) -> Self {
+        self.share = population::Share::new(previous, area, total);
+        self.active = self.share.count(PARTICLE_COUNT);
+        self
     }
 
     fn advance(&mut self, input: FrameInput, world: &World) {
@@ -210,7 +219,7 @@ impl Effect for Snow {
         let value = control.normalize(value);
         match control.key() {
             "count" => {
-                self.active = value.cast_unsigned() as usize;
+                self.active = self.share.count(value.cast_unsigned() as usize);
                 self.pending[self.active..].fill([0.0; 2]);
             }
             // The normalized speed is bounded to 0..=300 percent.

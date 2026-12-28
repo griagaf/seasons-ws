@@ -19,12 +19,11 @@ struct Screen<'a> {
 }
 
 impl<'a> Screen<'a> {
-    fn new(overlay: &'a Overlay<'a>) -> Self {
-        let [width, height] = overlay.size();
+    fn new(overlay: &'a Overlay<'a>, effects: Effects) -> Self {
         Self {
             overlay,
 
-            effects: seasons_core::default_scene(width, height),
+            effects,
             renderer: recovery::Device::empty(),
         }
     }
@@ -82,7 +81,13 @@ pub(crate) enum RunError {
 /// Returns the native failure when screen setup, tracking or drawing cannot continue.
 pub fn run(overlays: &[Overlay<'_>]) -> Result<SessionEnd, RunError> {
     let mut group = ScreenGroup {
-        screens: overlays.iter().map(Screen::new).collect(),
+        screens: overlays
+            .iter()
+            .zip(seasons_core::desktop_scenes(
+                overlays.iter().map(Overlay::size),
+            ))
+            .map(|(overlay, effects)| Screen::new(overlay, effects))
+            .collect(),
         pointer: Pointer::default(),
     };
     let mut tracker = WindowTracker::new(overlays)?;

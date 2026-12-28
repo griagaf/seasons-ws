@@ -43,5 +43,29 @@ use window_drifts::fixture::WindowDrifts;
 /// ```
 #[must_use]
 pub fn default_scene(width: u32, height: u32) -> Effects {
-    Effects::new(width, height, vec![Box::new(Snow::new(width, height))])
+    scene(width, height, Snow::new(width, height))
+}
+
+fn scene(width: u32, height: u32, snow: Snow) -> Effects {
+    Effects::new(width, height, vec![Box::new(snow)])
+}
+
+/// Assembles one scene per physical display in input order, sharing a desktop budget.
+/// Each zero extent counts as one pixel. An empty desktop yields no scenes.
+#[must_use]
+pub fn desktop_scenes(sizes: impl IntoIterator<Item = [u32; 2]>) -> Vec<Effects> {
+    let screens: Vec<_> = sizes.into_iter().collect();
+    let area = |[w, h]: [u32; 2]| u128::from(w.max(1)) * u128::from(h.max(1));
+    let total = screens.iter().copied().map(area).sum();
+    let mut previous = 0;
+    screens
+        .into_iter()
+        .map(|size| {
+            let [w, h] = size;
+            let pixels = area(size);
+            let snow = Snow::new(w, h).distributed(previous, pixels, total);
+            previous += pixels;
+            scene(w, h, snow)
+        })
+        .collect()
 }
