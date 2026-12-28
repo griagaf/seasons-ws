@@ -183,6 +183,9 @@ impl Interactive for Snow {
     }
 }
 impl Effect for Snow {
+    fn textures(&self) -> &'static [crate::Mask] {
+        &crate::SNOW_MASKS
+    }
     fn params(&self) -> &'static [crate::ParamSpec] {
         &parameters::CONTROLS
     }

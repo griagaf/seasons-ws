@@ -95,7 +95,8 @@ impl Effects {
 
     /// Enumerates static mask declarations once when building a presentation target.
     pub fn textures(&self) -> impl Iterator<Item = &'static crate::Mask> + '_ {
-        self.layers.iter().flat_map(|effect| effect.textures())
+        std::iter::once(&crate::masks::POINTER_MASK)
+            .chain(self.layers.iter().flat_map(|effect| effect.textures()))
     }
     /// Appends a layer after synchronizing it to the latest snapshot.
     pub fn add(&mut self, mut effect: impl Effect + 'static) {

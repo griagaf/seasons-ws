@@ -21,7 +21,7 @@ pub use world::{Edge, World};
 pub use cursor::{Cursor, CursorPath};
 use drift::SnowProfile;
 pub use effect::{Effect, Effects, FrameInput, Interactive};
-pub use masks::{Mask, Region};
+pub use masks::{Mask, Region, SNOW_MASKS};
 pub use motion::Motion;
 pub use params::ParamSpec;
 pub use snow::Snow;

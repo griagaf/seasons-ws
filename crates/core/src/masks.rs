@@ -100,3 +100,22 @@ impl Region {
         unorm(alpha)
     }
 }
+
+/// Local atlas entries declared by the snow layer at device creation.
+pub static SNOW_MASKS: [Mask; 2] = [
+    Mask::new(Region::FLAKE, |p| Region::FLAKE.sample(p)),
+    Mask::new(Region::SNOWBALL, |p| Region::SNOWBALL.sample(p)),
+];
+
+pub(crate) static POINTER_MASK: Mask = Mask::new(Region::LIGHT, |p| Region::LIGHT.sample(p));
+
+#[test]
+fn material_handles_keep_the_mode_outside_the_array_index() {
+    assert_eq!(Region::new(128, false), None);
+    for slot in 0..=127 {
+        let flat = Region::new(slot, false).expect("seven bits");
+        let relief = Region::new(slot, true).expect("seven bits");
+        assert_eq!(flat.slot(), relief.slot());
+        assert_eq!(relief.packed(), flat.packed() | 128);
+    }
+}
