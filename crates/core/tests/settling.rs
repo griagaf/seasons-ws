@@ -25,9 +25,12 @@ fn crossing_flakes_feed_the_drift_and_respawn_above_the_screen() {
 
     let (mut before, mut after, mut expected) = (Vec::new(), Vec::new(), Vec::new());
     before.extend_from_slice(snow.flakes());
-    falling.update(0.05, &World::new(120, 90));
+    falling.update(
+        seasons_core::FrameInput::new(0.05, None),
+        &World::new(120, 90),
+    );
     expected.extend_from_slice(falling.flakes());
-    Effect::update(&mut snow, 0.05, &world);
+    Effect::update(&mut snow, seasons_core::FrameInput::new(0.05, None), &world);
     after.extend_from_slice(snow.flakes());
 
     let mut landed = 0;
@@ -56,7 +59,7 @@ fn full_width_top_edge_collects_visible_snow_without_stopping_fall_below_it() {
     let world = frame(0, 120, 0);
     snow.on_windows(&world);
     for _ in 0..400 {
-        Effect::update(&mut snow, 0.05, &world);
+        Effect::update(&mut snow, seasons_core::FrameInput::new(0.05, None), &world);
     }
 
     let mut sprites = snow.sprites().to_vec();

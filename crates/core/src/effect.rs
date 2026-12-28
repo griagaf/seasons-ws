@@ -2,6 +2,35 @@ use std::time::Duration;
 
 use crate::{CursorPath, Sprite, Window, World};
 
+/// Immutable input shared by all layers for one local simulation step.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FrameInput {
+    seconds: f32,
+    cursor: Option<CursorPath>,
+}
+
+impl FrameInput {
+    /// Constructs input from elapsed seconds and a monitor-local physical pixel segment.
+    /// Nonpositive or nonfinite intervals pause the simulation and discard the segment.
+    #[must_use]
+    pub fn new(seconds: f32, cursor: Option<CursorPath>) -> Self {
+        if seconds.is_finite() && seconds > 0.0 {
+            Self { seconds, cursor }
+        } else {
+            Self::default()
+        }
+    }
+    /// Elapsed seconds, zero for an interrupted frame.
+    #[must_use]
+    pub fn seconds(self) -> f32 {
+        self.seconds
+    }
+    /// Motion since the last frame in local physical pixels.
+    #[must_use]
+    pub fn cursor(self) -> Option<CursorPath> {
+        self.cursor
+    }
+}
 /// Simulation layer that owns its evolving state and ordered geometry.
 pub trait Effect {
     /// Receives one immutable snapshot when the visible desktop changes.
@@ -11,7 +40,7 @@ pub trait Effect {
         None
     }
     /// Advances this layer by dt seconds against a shared scene snapshot.
-    fn update(&mut self, dt: f32, world: &World);
+    fn update(&mut self, input: FrameInput, world: &World);
     /// Borrows the current layer in draw order until the next update.
     fn sprites(&self) -> &[Sprite];
 }
@@ -84,16 +113,15 @@ impl Effects {
 
     /// Advances one frame in seconds and rebuilds the scene-owned drawing buffer.
     pub fn frame(&mut self, dt: f32, cursor: Option<CursorPath>) {
-        self.world.cursor = cursor;
+        let input = FrameInput::new(dt, cursor);
         self.foreground.clear();
         self.direct = self.layers.len() == 1;
         for effect in &mut self.layers {
-            effect.update(dt, &self.world);
+            effect.update(input, &self.world);
             if !self.direct {
                 self.foreground.append(effect.sprites());
             }
         }
-        self.world.cursor = None;
     }
 
     /// Borrows the current frame in painter's order until the next mutation.

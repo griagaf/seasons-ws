@@ -22,8 +22,12 @@ fn pass(dt: f32, from: [f32; 2], to: [f32; 2]) -> Vec<f32> {
         let x = crate::pixels::Pixels::px(x);
         assert!(snow.profiles.settle(&world, [x, 99.0], [x, 101.0]));
     }
-    world.cursor = Some(CursorPath { from, to });
-    Effect::update(&mut snow, dt, &world);
+
+    Effect::update(
+        &mut snow,
+        crate::FrameInput::new(dt, Some(CursorPath { from, to })),
+        &world,
+    );
     let sprites = crate::SpriteBuffer::default();
     let sprites = snow.profiles.emit(&world, sprites);
     let sprites = sprites.into_vec();

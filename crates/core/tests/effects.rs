@@ -18,7 +18,8 @@ impl Effect for Dots {
         self.count = world.windows().len();
     }
 
-    fn update(&mut self, dt: f32, world: &World) {
+    fn update(&mut self, input: seasons_core::FrameInput, world: &World) {
+        let dt = input.seconds();
         self.phase += dt * f32::from(u16::try_from(world.size()[0]).expect("test width"));
         self.output.clear();
         for edge in world.edges() {
@@ -89,7 +90,7 @@ fn layered_snow_matches_the_standalone_effect_and_draw_order() {
         snow.on_windows(&world);
         for _ in 0..50 {
             effects.frame(0.05, None);
-            Effect::update(&mut snow, 0.05, &world);
+            Effect::update(&mut snow, seasons_core::FrameInput::new(0.05, None), &world);
 
             assert_eq!(effects.sprites(), snow.sprites());
         }
@@ -111,7 +112,7 @@ fn layers_receive_screen_local_gestures_and_release() {
             Some(self)
         }
 
-        fn update(&mut self, _: f32, _: &World) {}
+        fn update(&mut self, _: seasons_core::FrameInput, _: &World) {}
 
         fn sprites(&self) -> &[Sprite] {
             if self.0 {
@@ -162,4 +163,16 @@ fn the_scene_only_instantiates_the_requested_layers() {
     dots.frame(0.1, None);
     assert_eq!(dots.sprites().len(), 1);
     assert_eq!(dots.sprites()[0].region(), Region::Leaf);
+}
+
+#[test]
+fn invalid_intervals_discard_input_and_leave_the_snapshot_unchanged() {
+    use seasons_core::{CursorPath, FrameInput};
+    let path = CursorPath::new([1.0, 2.0], [3.0, 4.0]);
+    for step in [0.0, -0.02, f32::INFINITY, f32::NAN] {
+        assert_eq!(FrameInput::new(step, path), FrameInput::default());
+    }
+    let input = FrameInput::new(0.01, path);
+    assert_eq!(input.cursor(), path);
+    assert_eq!(input.seconds().to_bits(), 0.01_f32.to_bits());
 }

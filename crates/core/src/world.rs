@@ -1,7 +1,7 @@
 use crate::pixels::Pixels;
 use std::{ops::Range, time::Duration};
 
-use crate::{CursorPath, Motion, Window, motion};
+use crate::{Motion, Window, motion};
 
 /// A supporting edge clipped to one monitor and all foreground rectangles.
 pub struct Edge {
@@ -54,7 +54,6 @@ pub(super) fn segment_at(spans: &[Range<i32>], x: f32) -> Option<Range<i32>> {
 /// rightward and Y downward. Windows crossing a monitor seam can have negative
 /// origins. Right and bottom ends are exclusive. Time starts at session creation.
 pub struct World {
-    pub(crate) cursor: Option<CursorPath>,
     size: [u32; 2],
     windows: Vec<Window>,
     tracks: motion::Tracks,
@@ -66,18 +65,11 @@ impl World {
     /// Creates an empty local scene with dimensions in physical pixels.
     pub fn new(width: u32, height: u32) -> Self {
         Self {
-            cursor: None,
             size: [width, height],
             windows: Vec::new(),
             tracks: motion::Tracks::default(),
             edges: Vec::new(),
         }
-    }
-
-    #[must_use]
-    /// Current path in local physical pixels, or None between frames.
-    pub fn cursor(&self) -> Option<CursorPath> {
-        self.cursor
     }
 
     #[must_use]

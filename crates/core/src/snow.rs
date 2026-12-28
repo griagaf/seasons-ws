@@ -1,5 +1,5 @@
 use crate::pixels::Pixels;
-use crate::{Effect, Interactive, Sprite, World, window_drifts::WindowSnow};
+use crate::{Effect, FrameInput, Interactive, Sprite, World, window_drifts::WindowSnow};
 
 mod gust;
 #[cfg(test)]
@@ -77,12 +77,13 @@ impl Snow {
         }
     }
 
-    fn advance(&mut self, dt: f32, world: &World) {
+    fn advance(&mut self, input: FrameInput, world: &World) {
+        let dt = input.seconds();
         if dt <= 0.0 || !dt.is_finite() {
             return;
         }
 
-        let gust = self.apply_stroke(dt, world);
+        let gust = self.apply_stroke(input, world);
         let release = self.gust_release(dt, gust.is_some());
         let dt = dt.min(MAX_STEP_SECONDS);
         let motion = FlakeMotion {
@@ -110,9 +111,10 @@ impl Snow {
         }
     }
 
-    fn apply_stroke(&mut self, dt: f32, world: &World) -> Option<Gust> {
+    fn apply_stroke(&mut self, input: FrameInput, world: &World) -> Option<Gust> {
+        let dt = input.seconds();
         let gust = if dt <= crate::motion::MAX_GAP.as_secs_f32() {
-            world.cursor().and_then(Gust::new)
+            input.cursor().and_then(Gust::new)
         } else {
             None
         };
@@ -190,8 +192,9 @@ impl Effect for Snow {
         Some(self)
     }
 
-    fn update(&mut self, dt: f32, world: &World) {
-        self.advance(dt, world);
+    fn update(&mut self, input: FrameInput, world: &World) {
+        let dt = input.seconds();
+        self.advance(input, world);
         self.profiles.smooth(world, dt);
         self.rebuild(world);
     }

@@ -14,7 +14,7 @@ fn uniform_translation_carries_the_drift_without_releasing_particles() {
     world.sync_at([window(1, 50, 80)], Duration::ZERO);
     snow.on_windows(&world);
     for _ in 0..15 {
-        Effect::update(&mut snow, 0.05, &world);
+        Effect::update(&mut snow, seasons_core::FrameInput::new(0.05, None), &world);
     }
     let mut expected = snow.sprites().to_vec();
     assert!(expected.iter().any(|s| s.profile().is_some()));
@@ -129,7 +129,7 @@ impl Effect for Probe {
         assert_eq!(world.motion(1), self.0.next());
     }
 
-    fn update(&mut self, _: f32, _: &World) {}
+    fn update(&mut self, _: seasons_core::FrameInput, _: &World) {}
     fn sprites(&self) -> &[Sprite] {
         &[]
     }

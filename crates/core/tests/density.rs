@@ -14,7 +14,7 @@ fn center_keeps_snow_during_and_after_a_wide_window() {
     snow.on_windows(&scene);
     let mut sprites = Vec::with_capacity(snow.sprite_count());
     for frame in 1..=2400 {
-        Effect::update(&mut snow, 0.05, &scene);
+        Effect::update(&mut snow, seasons_core::FrameInput::new(0.05, None), &scene);
         if frame == 1800 {
             scene.sync_at([], Duration::ZERO);
         }

@@ -29,7 +29,7 @@ fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
     let mut first = Vec::with_capacity(1000);
     let mut current = Vec::with_capacity(1000);
     first.extend_from_slice(snow.flakes());
-    snow.update(1.0 / 60.0, &world);
+    snow.update(seasons_core::FrameInput::new(1.0 / 60.0, None), &world);
     current.extend_from_slice(snow.flakes());
     let pointer = current.as_ptr();
     for upper_y in [20.0, 160.0] {
@@ -44,7 +44,7 @@ fn snow_falls_in_three_depth_layers_and_wraps_at_the_edges() {
     for _ in 0..180 {
         first.clear();
         first.extend_from_slice(&current);
-        snow.update(1.0 / 60.0, &world);
+        snow.update(seasons_core::FrameInput::new(1.0 / 60.0, None), &world);
         current.clear();
         current.extend_from_slice(snow.flakes());
         assert!(current.iter().all(|s| s.x() >= -s.radii()[0]
@@ -67,7 +67,7 @@ fn invalid_time_steps_do_not_move_snow() {
     let mut expected = Vec::new();
     expected.extend_from_slice(snow.flakes());
     for dt in [f32::NAN, f32::INFINITY, -1.0, 0.0] {
-        snow.update(dt, &world);
+        snow.update(seasons_core::FrameInput::new(dt, None), &world);
     }
     let mut actual = Vec::new();
     actual.extend_from_slice(snow.flakes());
