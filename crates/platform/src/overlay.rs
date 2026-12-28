@@ -64,6 +64,14 @@ impl Overlay<'_> {
         self.window.0
     }
 
+    /// Hides the last composed frame or restores it without taking focus.
+    pub fn set_visible(&self, visible: bool) {
+        use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNA, ShowWindow};
+        let mode = if visible { SW_SHOWNA } else { SW_HIDE };
+        // SAFETY: The borrowed window is live on this thread. Return value is previous visibility.
+        let _ = unsafe { ShowWindow(self.hwnd(), mode) };
+    }
+
     /// Client width and height in physical pixels.
     #[must_use]
     pub fn size(&self) -> [u32; 2] {
