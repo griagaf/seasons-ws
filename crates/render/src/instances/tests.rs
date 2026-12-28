@@ -46,24 +46,14 @@ fn layout_matches_shader_input_and_preserves_strip_precision() {
 #[test]
 fn atlas_layers_cover_exactly_the_available_indices() {
     use seasons_core::{Region, Sprite};
-    let layers = Region::BUILTINS;
-    assert_eq!(layers.len(), Region::BUILTINS.len());
-    for (index, region) in layers.into_iter().enumerate() {
+    for slot in 0..=127 {
+        let region = Region::new(slot, slot % 2 == 1).expect("physical slot");
         let sprite = Sprite::new(region, [0.0; 2], [3.0, 7.0])
             .rotated(-1.25)
             .painted([9, 17, 234], 0.376);
         let packed = super::Instance::pack(&sprite, [0.25, 0.5]);
         assert_eq!(packed.bounds, [-1.0, 1.0, 0.75, 3.5]);
-        assert_eq!(
-            packed.material,
-            [
-                9,
-                17,
-                234,
-                u8::try_from(index).expect("atlas index fits a byte")
-                    | if index == 4 { 128 } else { 0 }
-            ]
-        );
+        assert_eq!(packed.material, [9, 17, 234, region.packed()]);
         assert_eq!(packed.shape, [-1.25, -0.5]);
         assert_eq!(packed.opacity.to_bits(), sprite.opacity().to_bits());
     }

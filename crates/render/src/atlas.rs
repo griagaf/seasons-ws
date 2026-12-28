@@ -37,13 +37,16 @@ fn texels(mask: &Mask) -> [u8; SIDE * SIDE] {
 /// Texture data is collected once per device creation, never during upload.
 fn layers(masks: impl Iterator<Item = &'static Mask>) -> Result<Vec<[u8; SIDE * SIDE]>> {
     let mut pixels = Vec::new();
-    let mut occupied = [false; 128];
+    let mut occupied: [Option<&Mask>; 128] = [None; 128];
     for mask in masks {
         let slot = usize::from(mask.region().slot());
-        if occupied[slot] {
+        if let Some(previous) = occupied[slot] {
+            if std::ptr::eq(previous, mask) {
+                continue;
+            }
             return Err(Error::from_hresult(E_INVALIDARG));
         }
-        occupied[slot] = true;
+        occupied[slot] = Some(mask);
         if pixels.len() <= slot {
             pixels.resize(slot + 1, [0; SIDE * SIDE]);
         }
@@ -138,4 +141,27 @@ fn dense_snow_has_a_continuous_round_outline_with_a_small_variation() {
         }
     }
     assert!((0.03..0.055).contains(&(max_radius - min_radius)));
+}
+
+#[test]
+fn sparse_upload_keeps_slot_numbers_and_rejects_conflicting_bindings() {
+    static SAMPLE: Mask = Mask::new(
+        match seasons_core::Region::new(12, false) {
+            Some(id) => id,
+            None => panic!("reserved slot"),
+        },
+        |_| 37,
+    );
+    static CONFLICT: Mask = Mask::new(
+        match seasons_core::Region::new(12, false) {
+            Some(id) => id,
+            None => panic!("reserved slot"),
+        },
+        |_| 46,
+    );
+    let pixels = layers([&SAMPLE, &SAMPLE].into_iter()).expect("shared mask");
+    assert_eq!(pixels.len(), 13);
+    assert_eq!(pixels[0], [0; SIDE * SIDE]);
+    assert_eq!(pixels[12], [37; SIDE * SIDE]);
+    assert!(layers([&SAMPLE, &CONFLICT].into_iter()).is_err());
 }
