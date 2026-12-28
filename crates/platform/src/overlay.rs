@@ -25,6 +25,8 @@ use windows::{
 };
 
 mod hotkeys;
+mod instance;
+pub use instance::Instance;
 mod messages;
 mod monitors;
 mod pause;
@@ -161,6 +163,7 @@ pub fn with_overlays<E: From<OverlayError>>(
         },
     )?;
     let class = WindowClass::register()?;
+    let _host = instance::host(&class)?;
     let _exit = (cfg!(debug_assertions) || emergency_exit)
         .then(hotkeys::Hotkey::exit)
         .transpose()?;
