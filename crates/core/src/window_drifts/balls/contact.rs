@@ -54,6 +54,8 @@ fn contact_fraction(gap: f32, approach: f32, speed2: f32) -> Option<f32> {
 }
 
 impl WindowSnow {
+    // A displacement of even one representable step can cross a contact boundary.
+    #[allow(clippy::float_cmp)]
     pub(super) fn collide(&mut self, world: &World) {
         let mut visible = [false; super::LIMIT];
         let mut moved = [false; super::LIMIT];

@@ -102,7 +102,7 @@ impl InstanceBuffer {
                 Some(&raw const buffer),
                 Some(&raw const stride),
                 Some(&0),
-            )
+            );
         };
     }
 

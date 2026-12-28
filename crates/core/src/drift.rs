@@ -135,6 +135,8 @@ impl SnowProfile {
         (0.0..height).contains(&depth)
     }
 
+    // Only the exact cell boundary must select the adjacent sample.
+    #[allow(clippy::float_cmp)]
     fn sample(&self, index: usize, x: f32, [lo, hi]: [f32; 2]) -> f32 {
         let cell = self.edge.start + pixels::cell_offset(index) * CELL_WIDTH;
         let limit = (cell + CELL_WIDTH).min(self.edge.end).px();

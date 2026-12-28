@@ -92,7 +92,7 @@ pub fn texture_view(device: &ID3D11Device) -> Result<ID3D11ShaderResourceView> {
     let mut texture = None;
     // SAFETY: Each array layer has SIDE rows of SIDE live R8 bytes until creation returns.
     unsafe {
-        device.CreateTexture2D(&raw const desc, Some(data.as_ptr()), Some(&raw mut texture))?
+        device.CreateTexture2D(&raw const desc, Some(data.as_ptr()), Some(&raw mut texture))?;
     };
     let texture = texture.ok_or_else(|| Error::from_hresult(E_FAIL))?;
     let mut view = None;
