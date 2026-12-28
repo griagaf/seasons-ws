@@ -19,7 +19,7 @@ fn pass(dt: f32, from: [f32; 2], to: [f32; 2]) -> Vec<f32> {
     let mut snow = Snow::new(800, 600);
     snow.on_windows(&world);
     for x in (103..160).step_by(6) {
-        let x = x as f32;
+        let x = crate::pixels::Pixels::px(x);
         assert!(snow.profiles.settle(&world, [x, 99.0], [x, 101.0]));
     }
     world.cursor = Some(CursorPath { from, to });

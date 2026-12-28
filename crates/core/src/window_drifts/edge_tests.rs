@@ -2,7 +2,7 @@ use crate::{Effect, Rect, Snow, Window, WindowDrifts, World};
 
 #[test]
 fn loose_snow_falls_outward_then_fades_away() {
-    let mut scene = WindowDrifts::new(120, 100000);
+    let mut scene = WindowDrifts::new(120, 100_000);
     scene.sync(&[window(1, [10, 15, 110, 40])]);
     for _ in 0..20 {
         scene.settle([11.0, 14.0], [11.0, 16.0]);
@@ -66,7 +66,7 @@ fn only_exposed_physical_ends_shed_excess_snow() {
     }
     for right in [10, 11, 50] {
         let front = window(2, [0, 5, right, 40]);
-        assert!(spills(&[front, back], right as f32 + 0.5).is_empty());
+        assert!(spills(&[front, back], crate::pixels::Pixels::px(right) + 0.5).is_empty());
     }
 }
 
@@ -74,7 +74,10 @@ fn filled(window: Window) -> WindowDrifts {
     let mut scene = WindowDrifts::new(120, 60);
     scene.sync(&[window]);
     for x in (0..120).cycle().take(1200) {
-        scene.settle([x as f32, 14.0], [x as f32, 16.0]);
+        scene.settle(
+            [crate::pixels::Pixels::px(x), 14.0],
+            [crate::pixels::Pixels::px(x), 16.0],
+        );
     }
     scene
 }

@@ -1,7 +1,7 @@
 use seasons_core::{Cursor, CursorPath, Effects};
 
-fn sweep(fps: usize) -> f32 {
-    let dt = 1.0 / fps as f32;
+fn sweep(fps: u16) -> f32 {
+    let dt = 1.0 / f32::from(fps);
     let mut scene = Effects::new(1920, 1080);
 
     scene.frame(0.0, None);
@@ -14,7 +14,7 @@ fn sweep(fps: usize) -> f32 {
         })
         .expect("large flake near the center");
     let origin = *flake;
-    let target = |i: usize| [origin.x() - 300.0 + 1800.0 * i as f32 * dt, origin.y()];
+    let target = |i: u16| [origin.x() - 300.0 + 1800.0 * f32::from(i) * dt, origin.y()];
     let mut calm = Effects::new(1920, 1080);
 
     for i in 0..fps / 3 {

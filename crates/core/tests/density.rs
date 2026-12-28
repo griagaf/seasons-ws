@@ -23,7 +23,7 @@ fn center_keeps_snow_during_and_after_a_wide_window() {
         sprites.extend_from_slice(snow.flakes());
         let mut counts = [0; 3];
         for flake in sprites.iter().filter(|s| s.y() > 200.0) {
-            let column = (flake.x() / 640.0).clamp(0.0, 2.0) as usize;
+            let column = usize::from(flake.x() >= 640.0) + usize::from(flake.x() >= 1280.0);
             counts[column] += 1;
         }
         assert!(

@@ -28,7 +28,7 @@ fn loaded(width: i32) -> WindowDrifts {
     let mut scene = WindowDrifts::new(1000, 200);
     scene.sync(&[window(50, width)]);
     for x in (50..50 + width).step_by(6) {
-        let center = x as f32 + 3.0;
+        let center = crate::pixels::Pixels::px(x) + 3.0;
         assert!(scene.settle([center, 49.0], [center, 51.0]));
     }
     sync(&mut scene, &[window(60, width)], 20);
