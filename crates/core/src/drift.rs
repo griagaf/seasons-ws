@@ -7,7 +7,8 @@ const CELL_WIDTH: u32 = 6;
 const MAX_HEIGHT: f32 = 14.0;
 const DEPOSIT_HEIGHT: f32 = 1.6;
 
-pub(crate) struct Drift {
+/// Height samples in physical pixels along one supporting edge.
+pub(crate) struct SnowProfile {
     width: u32,
     edge: Range<u32>,
     support: Range<i32>,
@@ -17,7 +18,7 @@ pub(crate) struct Drift {
     heights: Vec<f32>,
 }
 
-impl Drift {
+impl SnowProfile {
     pub(crate) fn new(width: u32) -> Self {
         Self {
             width,

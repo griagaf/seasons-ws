@@ -1,7 +1,7 @@
 use crate::pixels::Pixels;
 use std::f32::consts::PI;
 
-use super::{GRAVITY_PX_PER_SEC2, MAX_SPILLS, Profiles, Spill};
+use super::{GRAVITY_PX_PER_SEC2, MAX_SPILLS, Spill, WindowSnow};
 use crate::{Edge, Region, Sprite, Window, World};
 
 pub(super) const LIMIT: usize = 16;
@@ -69,7 +69,7 @@ impl Ball {
     }
 }
 
-impl Profiles {
+impl WindowSnow {
     pub(super) fn sync_balls(&mut self, world: &World) {
         for (index, ball) in self.balls.iter_mut().enumerate() {
             let Some(previous) = ball.support else {

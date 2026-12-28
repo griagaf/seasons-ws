@@ -1,4 +1,4 @@
-use super::{Ball, Profiles};
+use super::{Ball, WindowSnow};
 use crate::World;
 use crate::pixels::Pixels;
 
@@ -51,7 +51,7 @@ fn contact_fraction(gap: f32, approach: f32, speed2: f32) -> Option<f32> {
     Some(t)
 }
 
-impl Profiles {
+impl WindowSnow {
     pub(super) fn collide(&mut self, world: &World) {
         let mut visible = [false; super::LIMIT];
         let mut moved = [false; super::LIMIT];

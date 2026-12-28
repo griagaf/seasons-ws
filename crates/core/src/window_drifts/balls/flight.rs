@@ -6,11 +6,11 @@ use super::{
 use crate::pixels::Pixels;
 use crate::{
     Window, World,
-    window_drifts::{Landing, WindowDrift, first_contact},
+    window_drifts::{Landing, SnowSupport, first_contact},
 };
 
 impl Ball {
-    pub(super) fn fly(&mut self, world: &World, profiles: &mut [WindowDrift], dt: f32) -> bool {
+    pub(super) fn fly(&mut self, world: &World, profiles: &mut [SnowSupport], dt: f32) -> bool {
         let radius = self.sprite.radii[0];
         let from = [self.sprite.x, self.sprite.y + radius];
         self.sprite.y += (self.velocity[1] + (GRAVITY_PX_PER_SEC2 * 0.5) * dt) * dt;

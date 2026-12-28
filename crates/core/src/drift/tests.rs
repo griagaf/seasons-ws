@@ -1,8 +1,8 @@
-use crate::Drift;
+use crate::SnowProfile;
 
 #[test]
 fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {
-    let mut drift = Drift::new(240);
+    let mut drift = SnowProfile::new(240);
     drift.set_edge(0..240, 10);
     for x in (0..240).step_by(6).cycle().take(400) {
         assert!(drift.deposit(x as f32));
@@ -45,7 +45,7 @@ fn saturated_crest_is_continuous_varied_and_stable_under_clipping() {
 
 #[test]
 fn saturated_cells_tile_the_frame_including_the_partial_end() {
-    let mut drift = Drift::new(30);
+    let mut drift = SnowProfile::new(30);
     drift.set_edge(3..22, 25);
     for x in (3..22).cycle().take(190) {
         assert!(drift.deposit(x as f32));
@@ -63,7 +63,7 @@ fn saturated_cells_tile_the_frame_including_the_partial_end() {
 
 #[test]
 fn clipping_keeps_partial_cells_and_never_draws_under_the_cover() {
-    let mut drift = Drift::new(20);
+    let mut drift = SnowProfile::new(20);
     drift.set_edge(0..20, 10);
     for x in [0.0, 6.0, 12.0, 18.0] {
         assert!(drift.deposit(x));
@@ -81,7 +81,7 @@ fn clipping_keeps_partial_cells_and_never_draws_under_the_cover() {
 
 #[test]
 fn deposits_only_on_the_half_open_edge_and_caps_height() {
-    let mut drift = Drift::new(20);
+    let mut drift = SnowProfile::new(20);
     drift.set_edge(0..20, 10);
     for outside in [-0.1, 20.0, f32::NAN] {
         assert!(!drift.deposit(outside));
@@ -97,7 +97,7 @@ fn deposits_only_on_the_half_open_edge_and_caps_height() {
 #[test]
 fn smoothing_spreads_snow_to_neighbours_without_losing_height() {
     for x in [0.0, 6.0] {
-        let mut drift = Drift::new(18);
+        let mut drift = SnowProfile::new(18);
         drift.set_edge(0..18, 10);
         assert!(drift.deposit(x));
         let before: f32 = drift.heights().iter().sum();
@@ -114,7 +114,7 @@ fn smoothing_spreads_snow_to_neighbours_without_losing_height() {
 
 #[test]
 fn profile_follows_the_edge_and_stays_inside_both_ends() {
-    let mut drift = Drift::new(40);
+    let mut drift = SnowProfile::new(40);
     drift.set_edge(2..15, 20);
     for x in [2.0, 8.0, 14.0] {
         assert!(drift.deposit(x));
@@ -140,7 +140,7 @@ fn profile_follows_the_edge_and_stays_inside_both_ends() {
 
 #[test]
 fn clearing_or_resizing_discards_the_profile() {
-    let mut drift = Drift::new(20);
+    let mut drift = SnowProfile::new(20);
     drift.set_edge(2..18, 10);
     assert!(drift.deposit(3.0));
     drift.clear();
@@ -155,7 +155,7 @@ fn clearing_or_resizing_discards_the_profile() {
 
 #[test]
 fn hit_test_matches_the_crest_and_inverted_ceiling() {
-    let mut drift = Drift::new(40);
+    let mut drift = SnowProfile::new(40);
     for top in [0, 40] {
         drift.set_edge(10..24, top);
         drift.clear();
@@ -177,7 +177,7 @@ fn hit_test_matches_the_crest_and_inverted_ceiling() {
 
 #[test]
 fn track_only_collects_new_snow_from_fully_visible_cells_with_room() {
-    let mut drift = Drift::new(40);
+    let mut drift = SnowProfile::new(40);
     drift.set_edge(10..30, 40);
     for x in [11., 18., 23., 29.] {
         assert!(drift.deposit(x));
@@ -192,7 +192,7 @@ fn track_only_collects_new_snow_from_fully_visible_cells_with_room() {
 
 #[test]
 fn a_full_ball_leaves_the_far_end_of_a_fast_reverse_pass_untouched() {
-    let mut drift = Drift::new(40);
+    let mut drift = SnowProfile::new(40);
     drift.set_edge(10..30, 40);
     for x in [11., 18., 23., 29.] {
         assert!(drift.deposit(x));

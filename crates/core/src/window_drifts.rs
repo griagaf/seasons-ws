@@ -1,7 +1,7 @@
 use crate::pixels::Pixels;
 use std::ops::Range;
 
-use crate::{Drift, Edge, Sprite, World};
+use crate::{Edge, SnowProfile, Sprite, World};
 
 mod balls;
 
@@ -90,18 +90,19 @@ impl Spill {
     }
 }
 
-struct WindowDrift {
+/// Stored snow and the last visible spans of a single tracked window.
+struct SnowSupport {
     id: usize,
-    drift: Drift,
+    drift: SnowProfile,
     exposed: Vec<Range<i32>>,
 }
 
 fn first_contact<'a>(
-    profiles: &'a mut [WindowDrift],
+    profiles: &'a mut [SnowSupport],
     world: &'a World,
     [from, to]: [[f32; 2]; 2],
     landing: &Landing,
-) -> Option<(f32, Range<i32>, &'a mut Drift, &'a Edge)> {
+) -> Option<(f32, Range<i32>, &'a mut SnowProfile, &'a Edge)> {
     let (_, x, span, drift, edge) = profiles
         .iter_mut()
         .zip(world.edges())
@@ -122,8 +123,9 @@ mod edge_tests;
 pub(crate) mod fixture;
 
 #[derive(Default)]
-pub(super) struct Profiles {
-    profiles: Vec<WindowDrift>,
+/// Owns per-window profiles, free fragments, balls and the current grip for one layer.
+pub(super) struct WindowSnow {
+    profiles: Vec<SnowSupport>,
     spills: Vec<Spill>,
     balls: Vec<balls::Ball>,
     active: Option<usize>,
@@ -131,7 +133,7 @@ pub(super) struct Profiles {
     cancelled: bool,
 }
 
-impl Profiles {
+impl WindowSnow {
     pub fn new() -> Self {
         Self {
             profiles: Vec::new(),
@@ -149,9 +151,9 @@ impl Profiles {
             if let Some(position) = self.profiles[used..].iter().position(|p| p.id == window.id) {
                 self.profiles.swap(used, used + position);
             } else {
-                self.profiles.push(WindowDrift {
+                self.profiles.push(SnowSupport {
                     id: window.id,
-                    drift: Drift::new(world.size()[0]),
+                    drift: SnowProfile::new(world.size()[0]),
                     exposed: Vec::new(),
                 });
                 let last = self.profiles.len() - 1;
