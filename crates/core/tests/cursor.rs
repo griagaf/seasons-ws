@@ -17,10 +17,7 @@ fn sweep(fps: usize) -> f32 {
     let mut calm = Effects::new(1920, 1080);
     let mut baseline = Vec::new();
     for i in 0..fps / 3 {
-        let path = CursorPath {
-            from: target(i),
-            to: target(i + 1),
-        };
+        let path = CursorPath::new(target(i), target(i + 1)).expect("finite path");
         scene.frame(dt, Some(path), &mut out);
         calm.frame(dt, None, &mut baseline);
     }
@@ -42,10 +39,7 @@ fn sweep(fps: usize) -> f32 {
 fn resuming_does_not_dump_the_remaining_push_into_one_frame() {
     let mut scene = Effects::new(1920, 1080);
     let mut out = Vec::new();
-    let path = CursorPath {
-        from: [0.0, 540.0],
-        to: [1920.0, 540.0],
-    };
+    let path = CursorPath::new([0.0, 540.0], [1920.0, 540.0]).expect("finite path");
     scene.frame(0.016, Some(path), &mut out);
     let previous = out.clone();
     scene.frame(0.25, None, &mut out);
@@ -72,10 +66,10 @@ fn seam_keeps_both_endpoints_in_physical_pixels() {
     let path = cursor.sample(Some([60, 120]), dt).expect("crossing");
     let left = path.relative_to([-2560, -360]);
     let right = path.relative_to([0, 0]);
-    assert_eq!(left.from, [2520.0, 460.0]);
-    assert_eq!(left.to, [2620.0, 480.0]);
-    assert_eq!(right.from, [-40.0, 100.0]);
-    assert_eq!(right.to, [60.0, 120.0]);
+    assert_eq!(left.from(), [2520.0, 460.0]);
+    assert_eq!(left.to(), [2620.0, 480.0]);
+    assert_eq!(right.from(), [-40.0, 100.0]);
+    assert_eq!(right.to(), [60.0, 120.0]);
 }
 
 #[test]
@@ -85,7 +79,7 @@ fn gaps_and_missing_positions_break_the_path() {
         cursor.sample(Some([1, 2]), 0.02);
         assert_eq!(cursor.sample(Some([500, 60]), gap), None);
         let next = cursor.sample(Some([501, 60]), 0.02).expect("resumed");
-        assert_eq!(next.from, [500.0, 60.0]);
+        assert_eq!(next.from(), [500.0, 60.0]);
         assert_eq!(cursor.sample(Some([501, 60]), 0.02), None);
         assert_eq!(cursor.sample(None, 0.02), None);
         assert_eq!(cursor.sample(Some([90, 90]), 0.02), None);

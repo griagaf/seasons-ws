@@ -17,8 +17,8 @@ pub(super) fn impulse(path: Option<CursorPath>, dt: f32, previous: [f32; 2]) -> 
     }
     let Some(path) = path else { return previous };
     [
-        (path.to[0] - path.from[0]) / dt,
-        (path.to[1] - path.from[1]) / dt,
+        (path.to()[0] - path.from()[0]) / dt,
+        (path.to()[1] - path.from()[1]) / dt,
     ]
 }
 
@@ -115,10 +115,7 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn release_uses_the_final_motion_and_rejects_a_pause() {
-    let path = Some(CursorPath {
-        from: [0., 0.],
-        to: [-20., 10.],
-    });
+    let path = Some(CursorPath::new([0., 0.], [-20., 10.]).expect("finite path"));
     let last = impulse(path, 0.02, [0.; 2]);
     assert_eq!(last, [-1000., 500.]);
     assert_eq!(impulse(None, 0.02, last), last);
