@@ -76,19 +76,7 @@ pub(crate) enum RunError {
     Render(#[from] RenderError),
 }
 
-fn idle(preferences: &mut crate::preferences::Preferences) -> Result<SessionEnd, RunError> {
-    const IDLE_INTERVAL: Duration = Duration::from_millis(500);
-    loop {
-        preferences.poll(Instant::now());
-        if preferences.rebuild {
-            return Ok(SessionEnd::DisplaysChanged);
-        }
-        if let Some(end) = seasons_platform::wait(IDLE_INTERVAL)? {
-            return Ok(end);
-        }
-    }
-}
-
+mod idle;
 /// Runs the Windows message pump and draws the current display configuration.
 ///
 /// # Errors
@@ -101,7 +89,7 @@ pub fn run(
     preferences.rebuild = false;
     let mut group = ScreenGroup::new(overlays, &preferences.values);
     if group.screens.is_empty() {
-        return idle(preferences);
+        return idle::disabled(preferences);
     }
     let mut tracker = WindowTracker::new(overlays)?;
 
@@ -115,17 +103,13 @@ pub fn run(
             return Ok(end);
         }
         let now = Instant::now();
-        if let Some((spec, value)) = preferences.poll(now) {
-            for screen in &mut group.screens {
-                screen.effects.set_param(0, spec.key(), value);
-            }
-        }
+        group.controls(preferences, now);
         if preferences.rebuild {
             return Ok(SessionEnd::DisplaysChanged);
         }
         if seasons_platform::paused(preferences.values.pause_fullscreen) {
             group.suspend();
-            if let Some(end) = idle_until_resume(preferences)? {
+            if let Some(end) = idle::paused(preferences, &mut group)? {
                 return Ok(end);
             }
             for screen in &group.screens {
@@ -155,21 +139,6 @@ pub fn run(
             Err(error) => return Err(error.into()),
         };
     }
-}
-
-fn idle_until_resume(
-    preferences: &mut crate::preferences::Preferences,
-) -> Result<Option<SessionEnd>, RunError> {
-    while seasons_platform::paused(preferences.values.pause_fullscreen) {
-        preferences.poll(Instant::now());
-        if preferences.rebuild {
-            return Ok(Some(SessionEnd::DisplaysChanged));
-        }
-        if let Some(end) = seasons_platform::wait(DEVICE_RETRY)? {
-            return Ok(Some(end));
-        }
-    }
-    Ok(None)
 }
 
 fn mold_key() -> MoldKey {
@@ -229,6 +198,14 @@ fn configure(mut effects: Effects, settings: &Settings) -> Effects {
 }
 
 impl ScreenGroup<'_> {
+    fn controls(&mut self, preferences: &mut crate::preferences::Preferences, now: Instant) {
+        if let Some((spec, value)) = preferences.poll(now) {
+            for screen in &mut self.screens {
+                screen.effects.set_param(0, spec.key(), value);
+            }
+        }
+    }
+
     fn suspend(&mut self) {
         self.pointer = Pointer::default();
         for screen in &mut self.screens {
