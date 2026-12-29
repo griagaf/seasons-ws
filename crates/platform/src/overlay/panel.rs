@@ -4,6 +4,7 @@ mod font;
 pub(super) mod input;
 mod show;
 mod slider;
+mod theme;
 pub use controls::Row;
 pub(super) mod placement;
 
@@ -101,6 +102,7 @@ impl Panel {
                 let _ = UnregisterClassW(CLASS, Some(module));
             }
             let hwnd = result?;
+            theme::configure(hwnd);
             input::ROOT.set(hwnd);
             DISMISS.set(false);
             Ok(Self(hwnd, module, Vec::new(), font::Type::new(hwnd)))
