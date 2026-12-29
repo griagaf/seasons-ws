@@ -16,7 +16,7 @@ use windows::{
 const PAUSE: usize = 1;
 const RUN: usize = 2;
 const EXIT: usize = 3;
-fn anchor(hwnd: HWND) -> RECT {
+pub(super) fn anchor(hwnd: HWND) -> RECT {
     let id = NOTIFYICONIDENTIFIER {
         cbSize: u32::try_from(size_of::<NOTIFYICONIDENTIFIER>()).unwrap_or_default(),
         hWnd: hwnd,

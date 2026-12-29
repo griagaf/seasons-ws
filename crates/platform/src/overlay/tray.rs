@@ -114,6 +114,9 @@ pub(super) fn notify(hwnd: HWND, message: u32, id: usize, data: isize) {
     }
 }
 
+pub(super) fn owner() -> HWND {
+    OWNER.get()
+}
 pub(super) fn poll() {
     if REQUESTED.replace(false)
         && let Err(error) = super::menu::show(OWNER.get())
