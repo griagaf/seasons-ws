@@ -28,8 +28,10 @@ impl Panel {
         unsafe {
             InitCommonControls();
         }
-        self.child(w!("STATIC"), label, 0, [20, top, 244, 20])?;
-        self.child(w!("STATIC"), &value.to_string(), 2, [268, top, 72, 20])?;
+        let caption = self.child(w!("STATIC"), label, 0, [20, top, 244, 20])?;
+        super::paint::install(caption, 3);
+        let number = self.child(w!("STATIC"), &value.to_string(), 2, [268, top, 72, 20])?;
+        super::paint::install(number, 4);
         let style = WS_TABSTOP.0.cast_signed() | TBS_NOTICKS.cast_signed();
         let bar = self.child(TRACKBAR_CLASSW, label, style, [16, top + 20, 328, 24])?;
         // SAFETY: The live trackbar accepts integer-only range and position messages.
@@ -47,6 +49,7 @@ impl Panel {
                 Some(LPARAM(isize::try_from(grid[1]).unwrap_or_default())),
             );
         }
+        super::paint::install(bar, 5);
         self.2.push(bar);
         Ok(())
     }

@@ -3,9 +3,9 @@ use super::{HWND, LPARAM, LRESULT, WPARAM, theme::PALETTE};
 use windows::Win32::{
     Foundation::{COLORREF, RECT},
     Graphics::Gdi::{
-        BeginPaint, DC_BRUSH, DT_CENTER, DT_END_ELLIPSIS, DT_SINGLELINE, DT_VCENTER, DrawFocusRect,
-        DrawTextW, EndPaint, FillRect, GetStockObject, HBRUSH, HGDIOBJ, PAINTSTRUCT, SelectObject,
-        SetBkMode, SetDCBrushColor, SetTextColor, TRANSPARENT,
+        BeginPaint, DC_BRUSH, DT_CENTER, DT_END_ELLIPSIS, DT_RIGHT, DT_SINGLELINE, DT_VCENTER,
+        DrawFocusRect, DrawTextW, EndPaint, FillRect, GetStockObject, HBRUSH, HGDIOBJ, PAINTSTRUCT,
+        SelectObject, SetBkMode, SetDCBrushColor, SetTextColor, TRANSPARENT,
     },
     UI::{
         Input::KeyboardAndMouse::GetFocus,
@@ -51,6 +51,9 @@ fn draw(hwnd: HWND, kind: usize) {
         FillRect(dc, &raw const bounds, HBRUSH(GetStockObject(DC_BRUSH).0));
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, COLORREF(ink));
+        if kind == 5 {
+            rail(hwnd, dc, bounds);
+        }
         let font = SendMessageW(hwnd, WM_GETFONT, None, None);
         let old = SelectObject(
             dc,
@@ -62,18 +65,23 @@ fn draw(hwnd: HWND, kind: usize) {
         let count = GetWindowTextW(hwnd, &mut title);
         let mut text = bounds;
         let mut flags = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
-        if kind == 1 {
-            text.right -= bounds.bottom * 2;
-        } else {
-            flags |= DT_CENTER;
+        match kind {
+            1 => text.right -= bounds.bottom * 2,
+            3 => {}
+            4 => flags |= DT_RIGHT,
+            _ => flags |= DT_CENTER,
         }
-        decorate(hwnd, dc, bounds, kind);
-        DrawTextW(
-            dc,
-            &mut title[..usize::try_from(count).unwrap_or_default().min(255)],
-            &raw mut text,
-            flags,
-        );
+        if kind < 3 {
+            decorate(hwnd, dc, bounds, kind);
+        }
+        if kind != 5 {
+            DrawTextW(
+                dc,
+                &mut title[..usize::try_from(count).unwrap_or_default().min(255)],
+                &raw mut text,
+                flags,
+            );
+        }
         if GetFocus() == hwnd {
             let _ = DrawFocusRect(dc, &raw const bounds);
         }
@@ -81,7 +89,6 @@ fn draw(hwnd: HWND, kind: usize) {
         let _ = EndPaint(hwnd, &raw const paint);
     }
 }
-
 fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind: usize) {
     use windows::Win32::{
         Graphics::Gdi::{DC_PEN, RoundRect, SetDCPenColor},
@@ -142,5 +149,41 @@ fn contrast(bgr: u32) -> u32 {
         0
     } else {
         0x00ff_ffff
+    }
+}
+
+fn rail(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT) {
+    use windows::Win32::{
+        Graphics::Gdi::{DC_PEN, RoundRect, SetDCPenColor},
+        UI::Controls::TBM_GETTHUMBRECT,
+    };
+    let (surface, ink, accent, _, _) = PALETTE.get();
+    let mut thumb = RECT::default();
+    let mid = rect.bottom / 2;
+    let unit = (rect.bottom / 12).max(1);
+    // SAFETY: The native trackbar writes one RECT. All drawing uses the temporary paint DC.
+    unsafe {
+        SendMessageW(
+            hwnd,
+            TBM_GETTHUMBRECT,
+            None,
+            Some(LPARAM(&raw mut thumb as isize)),
+        );
+        let x = thumb.left.midpoint(thumb.right);
+        SelectObject(dc, GetStockObject(DC_BRUSH));
+        SelectObject(dc, GetStockObject(DC_PEN));
+        for (start, end, color) in [
+            (4 * unit, x, accent),
+            (x, rect.right - 4 * unit, 0x0080_8080),
+        ] {
+            SetDCBrushColor(dc, COLORREF(color));
+            SetDCPenColor(dc, COLORREF(color));
+            let _ = RoundRect(dc, start, mid - unit, end, mid + unit, 2 * unit, 2 * unit);
+        }
+        for (r, fill, edge) in [(5 * unit, surface, ink), (3 * unit, accent, accent)] {
+            SetDCBrushColor(dc, COLORREF(fill));
+            SetDCPenColor(dc, COLORREF(edge));
+            let _ = RoundRect(dc, x - r, mid - r, x + r, mid + r, 2 * r, 2 * r);
+        }
     }
 }
