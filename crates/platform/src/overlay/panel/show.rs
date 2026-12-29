@@ -1,9 +1,15 @@
 //! Tray positioning, activation and focus restoration.
 use super::{Panel, placement::Placement};
 use crate::OverlayError;
+use windows::Win32::UI::WindowsAndMessaging::{
+    AW_BLEND, AW_HIDE, AnimateWindow, SPI_GETCLIENTAREAANIMATION,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+};
 use windows::Win32::UI::{
     Input::KeyboardAndMouse::{GetFocus, SetFocus},
-    WindowsAndMessaging::{HWND_TOPMOST, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPos},
+    WindowsAndMessaging::{
+        HWND_TOPMOST, SW_SHOW, SWP_NOACTIVATE, SetForegroundWindow, SetWindowPos, ShowWindow,
+    },
 };
 
 impl Panel {
@@ -16,12 +22,15 @@ impl Panel {
         let target = self.2.get(focus.saturating_sub(1)).or(self.2.first());
         // SAFETY: The root owns all focus targets, on this thread.
         unsafe {
-            SetWindowPos(self.0, Some(HWND_TOPMOST), x, y, w, h, SWP_SHOWWINDOW).map_err(
+            SetWindowPos(self.0, Some(HWND_TOPMOST), x, y, w, h, SWP_NOACTIVATE).map_err(
                 |source| OverlayError {
                     operation: "SetWindowPos (panel)",
                     source,
                 },
             )?;
+            if !fade(self.0, false) {
+                let _ = ShowWindow(self.0, SW_SHOW);
+            }
             let _ = SetForegroundWindow(self.0);
             if let Some(hwnd) = target {
                 let _ = SetFocus(Some(*hwnd));
@@ -75,4 +84,22 @@ fn negative_monitor_with_side_taskbar() {
     let [x, y, w, h] = placement.bounds(540, 950);
     assert!((-1560..=-540).contains(&x));
     assert_eq!([y, w, h], [0, 540, 800]);
+}
+
+pub(super) fn fade(hwnd: super::HWND, hide: bool) -> bool {
+    let mut enabled = windows::core::BOOL::default();
+    if super::theme::PALETTE.get().3 {
+        return false;
+    }
+    // SAFETY: The flag is a BOOL output and the popup belongs to this thread.
+    unsafe {
+        let _ = SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some((&raw mut enabled).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS::default(),
+        );
+        let flags = if hide { AW_HIDE | AW_BLEND } else { AW_BLEND };
+        enabled.as_bool() && AnimateWindow(hwnd, 150, flags).is_ok()
+    }
 }

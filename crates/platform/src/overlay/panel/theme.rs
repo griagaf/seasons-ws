@@ -5,11 +5,13 @@ use windows::{
         Graphics::Dwm::{
             DWMSBT_TRANSIENTWINDOW, DWMWA_BORDER_COLOR, DWMWA_SYSTEMBACKDROP_TYPE,
             DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
-            DWMWINDOWATTRIBUTE, DwmGetColorizationColor, DwmSetWindowAttribute,
+            DWMWINDOWATTRIBUTE, DwmExtendFrameIntoClientArea, DwmGetColorizationColor,
+            DwmSetWindowAttribute,
         },
         System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
         UI::{
             Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
+            Controls::MARGINS,
             WindowsAndMessaging::{
                 SPI_GETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
             },
@@ -69,10 +71,40 @@ pub(super) fn configure(hwnd: HWND) {
         if dark { 0x0050_5050 } else { 0x00d6_d6d6 },
     );
     let glass = !contrast && attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW.0);
+    let margins = MARGINS {
+        cxLeftWidth: -1,
+        ..Default::default()
+    };
+    // SAFETY: DWM reads the initialized full-client extension before returning.
+    let glass = glass && unsafe { DwmExtendFrameIntoClientArea(hwnd, &raw const margins) }.is_ok();
     let (surface, ink) = if dark {
         (0x0020_2020, 0x00fa_fafa)
     } else {
         (0x00f8_f8f8, 0x0018_1818)
     };
     PALETTE.set((surface, ink, accent, contrast, glass));
+}
+
+pub(super) fn background(hwnd: HWND) {
+    use windows::Win32::{
+        Foundation::COLORREF,
+        Graphics::Gdi::{
+            BeginPaint, COLOR_WINDOW, DC_BRUSH, EndPaint, FillRect, GetStockObject,
+            GetSysColorBrush, HBRUSH, PAINTSTRUCT, SetDCBrushColor,
+        },
+    };
+    let (surface, _, _, contrast, glass) = PALETTE.get();
+    let mut paint = PAINTSTRUCT::default();
+    // SAFETY: Begin and end bracket a single WM_PAINT. Both brushes are borrowed.
+    unsafe {
+        let dc = BeginPaint(hwnd, &raw mut paint);
+        let brush = if contrast {
+            GetSysColorBrush(COLOR_WINDOW)
+        } else {
+            SetDCBrushColor(dc, COLORREF(if glass { 0 } else { surface }));
+            HBRUSH(GetStockObject(DC_BRUSH).0)
+        };
+        FillRect(dc, &raw const paint.rcPaint, brush);
+        let _ = EndPaint(hwnd, &raw const paint);
+    }
 }

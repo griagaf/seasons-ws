@@ -112,6 +112,9 @@ impl Panel {
 
 impl Drop for Panel {
     fn drop(&mut self) {
+        if self.dismissed() {
+            show::fade(self.0, true);
+        }
         input::ROOT.set(HWND::default());
         input::RECORD.set(false);
         input::KEY.take();
@@ -128,6 +131,10 @@ impl Drop for Panel {
 unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     if msg == WM_CLOSE || (msg == WM_ACTIVATE && w.0.trailing_zeros() >= 16) {
         DISMISS.set(true);
+        return LRESULT(0);
+    }
+    if msg == windows::Win32::UI::WindowsAndMessaging::WM_PAINT {
+        theme::background(hwnd);
         return LRESULT(0);
     }
     input::receive(msg, w.0, l.0);
