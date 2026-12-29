@@ -2,6 +2,8 @@
 //! Windows overlay, window tracking, input sampling and message dispatch.
 
 mod console;
+mod language;
+pub use language::russian;
 mod startup;
 pub use startup::set_autostart;
 mod overlay;
