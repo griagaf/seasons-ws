@@ -157,7 +157,7 @@ impl Preferences {
                 self.rebuild = true;
             }
             Command::All | Command::Screen(_) => {
-                self.values.screens = selection(&self.values.screens, self.count, command);
+                self.values.screens = actions::selection(&self.values.screens, self.count, command);
                 self.rebuild = true;
             }
             Command::Enabled => {
@@ -167,9 +167,7 @@ impl Preferences {
             Command::Parameter(spec, value) => {
                 let group = self.values.parameters.get_mut(&self.values.effect)?;
                 let saved = group.get_mut(spec.key())?;
-                if *saved == i64::from(value) {
-                    return None;
-                }
+                let value = actions::parameter(*saved, spec, value)?;
                 *saved = i64::from(value);
                 update = Some((spec, value));
             }
@@ -215,25 +213,4 @@ fn diagnostic(error: &impl std::fmt::Display) {
     if log::record(&message).is_err() {
         eprintln!("{message}");
     }
-}
-
-fn selection(old: &[u32], count: u32, cmd: &seasons_ui::Command) -> Vec<u32> {
-    let seasons_ui::Command::Screen(n) = cmd else {
-        return Vec::new();
-    };
-    let mut list: Vec<_> = (1..=count)
-        .filter(|i| (old.is_empty() || old.contains(i)) != (i == n))
-        .collect();
-    if list.len() == usize::try_from(count).unwrap_or_default() {
-        list.clear();
-    }
-    list
-}
-
-#[test]
-fn displays_can_return_to_all() {
-    use seasons_ui::Command;
-    assert_eq!(selection(&[], 2, &Command::Screen(2)), [1]);
-    assert_eq!(selection(&[1], 2, &Command::Screen(2)), Vec::<u32>::new());
-    assert_eq!(selection(&[2], 2, &Command::All), Vec::<u32>::new());
 }
