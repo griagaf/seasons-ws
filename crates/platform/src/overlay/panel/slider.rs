@@ -76,6 +76,9 @@ impl Panel {
         };
         // SAFETY: The preceding sibling in creation order is the numeric static control.
         unsafe {
+            // Native trackbars invalidate only their own thumb bounds during a drag.
+            // Our round thumb also covers pixels outside that rectangle.
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(*child), None, false);
             if let Ok(label) = GetWindow(*child, GW_HWNDPREV) {
                 let _ = SetWindowTextW(label, &HSTRING::from(value.to_string()));
             }

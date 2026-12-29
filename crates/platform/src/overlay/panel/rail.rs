@@ -5,7 +5,7 @@ use super::{
 };
 use windows::Win32::{
     Foundation::{COLORREF, RECT},
-    Graphics::Gdi::{DC_BRUSH, GetStockObject, SelectObject, SetDCBrushColor},
+    Graphics::Gdi::{DC_BRUSH, Ellipse, GetStockObject, SelectObject, SetDCBrushColor},
     UI::WindowsAndMessaging::SendMessageW,
 };
 pub(super) fn draw(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT) {
@@ -44,7 +44,7 @@ pub(super) fn draw(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: REC
         for (r, fill, edge) in [(5 * unit, surface, ink), (3 * unit, accent, accent)] {
             SetDCBrushColor(dc, COLORREF(fill));
             SetDCPenColor(dc, COLORREF(edge));
-            let _ = RoundRect(dc, x - r, mid - r, x + r, mid + r, 2 * r, 2 * r);
+            let _ = Ellipse(dc, x - r, mid - r, x + r, mid + r);
         }
     }
 }

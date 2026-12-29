@@ -15,7 +15,8 @@ use windows::Win32::{
         Shell::{DefSubclassProc, SetWindowSubclass},
         WindowsAndMessaging::{
             BM_SETCHECK, BM_SETSTATE, GetClientRect, GetWindowTextW, SendMessageW, WM_GETFONT,
-            WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONUP, WM_PAINT, WM_SETFOCUS, WM_SETTEXT,
+            WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_PAINT, WM_SETFOCUS,
+            WM_SETTEXT,
         },
     },
 };
@@ -71,6 +72,7 @@ unsafe extern "system" fn child(
         msg,
         WM_SETFOCUS
             | WM_KILLFOCUS
+            | WM_LBUTTONDOWN
             | WM_LBUTTONUP
             | WM_KEYUP
             | WM_SETTEXT
@@ -111,6 +113,11 @@ fn draw(hwnd: HWND, kind: Part) {
             caption(hwnd, dc, bounds, kind);
         }
         if GetFocus() == hwnd {
+            let inset = (bounds.bottom / 16).max(1);
+            bounds.left += inset;
+            bounds.top += inset;
+            bounds.right -= inset;
+            bounds.bottom -= inset;
             let _ = DrawFocusRect(dc, &raw const bounds);
         }
         SelectObject(dc, old);
@@ -154,7 +161,7 @@ fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind
         ..
     } = PALETTE.get();
     let height = rect.bottom;
-    let unit = (height / 8).max(1);
+    let unit = (height / 9).max(1);
     let right = rect.right - unit;
     let left = right - 10 * unit;
     let middle = height / 2;
@@ -163,11 +170,12 @@ fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind
         SelectObject(dc, GetStockObject(DC_BRUSH));
         SelectObject(dc, GetStockObject(DC_PEN));
         if kind != Part::Switch {
-            let edge = if kind == Part::Segment {
-                color
+            let (fill, edge) = if surface < 0x0080_8080 {
+                (0x0030_3030, 0x0048_4848)
             } else {
-                0x0088_8888
+                (0x00ff_ffff, 0x00db_dbdb)
             };
+            SetDCBrushColor(dc, COLORREF(fill));
             SetDCPenColor(dc, COLORREF(edge));
             let _ = RoundRect(dc, 0, 0, rect.right, height, unit * 3, unit * 3);
             return;
