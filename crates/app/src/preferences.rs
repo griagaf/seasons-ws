@@ -141,28 +141,40 @@ impl Preferences {
         self.show(seasons_ui::Page::Advanced);
     }
 
+    fn topology(&mut self, command: &seasons_ui::Command) -> bool {
+        use seasons_ui::Command;
+        match *command {
+            Command::Effect(ref key) if key == "snow" && key != &self.values.effect => {
+                self.values.effect.clone_from(key);
+                self.values.normalize();
+            }
+            Command::All | Command::Screen(_) => {
+                self.values.screens = actions::selection(&self.values.screens, self.count, command);
+            }
+            Command::Enabled => {
+                self.values.enabled = !self.values.enabled;
+            }
+
+            _ => return false,
+        }
+        self.rebuild = true;
+        true
+    }
+
     fn apply(
         &mut self,
         command: &seasons_ui::Command,
         now: Instant,
     ) -> Option<(seasons_core::ParamSpec, i32)> {
         use seasons_ui::Command;
-        let timer = self.pending.as_mut()?;
+
         let mut update = None;
         let reset = *command == Command::Reset;
         match *command {
-            Command::Effect(ref key) if key == "snow" && key != &self.values.effect => {
-                self.values.effect.clone_from(key);
-                self.values.normalize();
-                self.rebuild = true;
-            }
-            Command::All | Command::Screen(_) => {
-                self.values.screens = actions::selection(&self.values.screens, self.count, command);
-                self.rebuild = true;
-            }
-            Command::Enabled => {
-                self.values.enabled = !self.values.enabled;
-                self.rebuild = true;
+            Command::Effect(_) | Command::All | Command::Screen(_) | Command::Enabled => {
+                if !self.topology(command) {
+                    return None;
+                }
             }
             Command::Parameter(spec, value) => {
                 let group = self.values.parameters.get_mut(&self.values.effect)?;
@@ -187,16 +199,21 @@ impl Preferences {
             }
             _ => return None,
         }
-        timer.changed(now);
+        self.pending.as_mut()?.changed(now);
+        self.refresh(command);
+        update
+    }
+
+    fn refresh(&mut self, command: &seasons_ui::Command) {
+        use seasons_ui::Command;
         if let Command::Screen(n) = command {
             self.show(seasons_ui::Page::Displays(n - ((n - 1) % 6)));
         } else if *command == Command::All {
             self.show(seasons_ui::Page::Displays(1));
         }
-        if reset {
+        if *command == Command::Reset {
             self.show(seasons_ui::Page::Basic);
         }
-        update
     }
 
     pub(crate) fn finish(self) {
