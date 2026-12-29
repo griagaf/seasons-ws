@@ -25,8 +25,8 @@ fn language_ignores_region_and_falls_back_to_english() {
 pub mod labels {
     /// Localized text in English and Russian order.
     pub type Pair = [&'static str; 2];
-    /// Application name.
-    pub const NAME: Pair = ["Seasons", "Seasons"];
+    /// Master switch for all effects.
+    pub const NAME: Pair = ["Desktop effects", "Эффекты рабочего стола"];
     /// Manual pause.
     pub const PAUSE: Pair = ["Pause", "Пауза"];
     /// End manual pause.
@@ -38,9 +38,15 @@ pub mod labels {
     /// First installed effect.
     pub const SNOW: Pair = ["Snow", "Снег"];
     /// Expand secondary settings.
-    pub const MORE: Pair = ["Advanced   +", "Дополнительно   +"];
+    pub const MORE: Pair = ["Advanced settings  ›", "Дополнительно  ›"];
     /// Collapse secondary settings.
-    pub const LESS: Pair = ["Advanced   −", "Дополнительно   −"];
+    pub const BACK_BASIC: Pair = ["‹  Effect settings", "‹  Настройки эффекта"];
+    /// Return from display selection.
+    pub const BACK_ADVANCED: Pair = ["‹  Advanced settings", "‹  Дополнительно"];
+    /// Display selection page.
+    pub const DISPLAYS: Pair = ["Displays  ›", "Экраны  ›"];
+    /// Active effect heading.
+    pub const EFFECT: Pair = ["Effect", "Эффект"];
     /// Cursor gusts.
     pub const WIND: Pair = ["Cursor wind", "Ветер от курсора"];
     /// Molding.

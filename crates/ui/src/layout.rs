@@ -60,7 +60,6 @@ impl Flyout {
         specs: &[ParamSpec],
         page: Page,
         count: u32,
-        animate: bool,
     ) -> Result<Self, OverlayError> {
         let mut view = Self {
             window: Panel::new(page.height(specs.len(), count))?,
@@ -94,11 +93,8 @@ impl Flyout {
             )?;
             view.add(labels::EXIT, Row::Footer(true), Command::Exit)?;
         }
-        view.window.show(
-            view.top + 8,
-            if page == Page::Basic { 1 } else { 2 },
-            animate,
-        )?;
+        view.window
+            .show(view.top + 8, if page == Page::Basic { 1 } else { 2 })?;
         Ok(view)
     }
 
@@ -108,7 +104,13 @@ impl Flyout {
         effect: labels::Pair,
         specs: &[ParamSpec],
     ) -> Result<(), OverlayError> {
-        self.add(effect, Row::Segment, Command::Effect(values.effect.clone()))?;
+        let heading = format!(
+            "{} · {}",
+            labels::EFFECT[self.language],
+            effect[self.language]
+        );
+        self.window.section(&heading, self.top)?;
+        self.top += 32;
         for &spec in specs {
             let value = spec.initial();
             self.add(
@@ -123,16 +125,21 @@ impl Flyout {
 
     fn displays(&mut self, values: &Settings, first: u32, count: u32) -> Result<(), OverlayError> {
         const PAGE_SIZE: u32 = 6;
-        self.add(labels::LESS, Row::Button, Command::Show(Page::Advanced))?;
+        self.add(
+            labels::BACK_ADVANCED,
+            Row::Button,
+            Command::Show(Page::Advanced),
+        )?;
         self.add(
             labels::ALL,
-            Row::Switch(values.screens.is_empty()),
+            Row::Switch(values.enabled && values.screens.is_empty()),
             Command::All,
         )?;
 
         for number in (first..=count).take(6) {
             let label = format!("{} {number}", labels::SCREEN[self.language]);
-            let checked = values.screens.is_empty() || values.screens.contains(&number);
+            let checked =
+                values.enabled && (values.screens.is_empty() || values.screens.contains(&number));
             self.window.push(&label, Row::Switch(checked), self.top)?;
             self.rows.push(Command::Screen(number));
             self.top += 40;
@@ -149,9 +156,9 @@ impl Flyout {
     }
 
     fn advanced(&mut self, values: &Settings) -> Result<(), OverlayError> {
-        self.add(labels::LESS, Row::Button, Command::Show(Page::Basic))?;
+        self.add(labels::BACK_BASIC, Row::Button, Command::Show(Page::Basic))?;
         self.add(
-            labels::SCREEN,
+            labels::DISPLAYS,
             Row::Button,
             Command::Show(Page::Displays(1)),
         )?;
@@ -187,6 +194,21 @@ impl Flyout {
         };
         self.rows.push(command);
         Ok(())
+    }
+
+    /// Updates linked switches without replacing the focused control.
+    pub fn sync_displays(&self, values: &Settings) {
+        for (index, row) in self.rows.iter().enumerate() {
+            let checked = match row {
+                Command::Enabled => values.enabled,
+                Command::All => values.enabled && values.screens.is_empty(),
+                Command::Screen(n) => {
+                    values.enabled && (values.screens.is_empty() || values.screens.contains(n))
+                }
+                _ => continue,
+            };
+            self.window.set_checked(index + 1, checked);
+        }
     }
 
     /// Gives focus back to the current page on a subsequent launch.

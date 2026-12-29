@@ -14,8 +14,9 @@ use windows::Win32::{
         Input::KeyboardAndMouse::GetFocus,
         Shell::{DefSubclassProc, SetWindowSubclass},
         WindowsAndMessaging::{
-            BM_SETCHECK, BM_SETSTATE, GetClientRect, GetWindowTextW, SendMessageW, WM_GETFONT,
-            WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONUP, WM_PAINT, WM_SETFOCUS, WM_SETTEXT,
+            BM_SETCHECK, BM_SETSTATE, GetClientRect, GetWindowTextW, SendMessageW, UISF_HIDEFOCUS,
+            WM_ERASEBKGND, WM_GETFONT, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP,
+            WM_PAINT, WM_QUERYUISTATE, WM_SETFOCUS, WM_SETTEXT, WM_UPDATEUISTATE,
         },
     },
 };
@@ -25,7 +26,6 @@ use windows::Win32::{
 pub(super) enum Part {
     Action,
     Switch,
-    Segment,
     Caption,
     Readout,
     Rail,
@@ -48,11 +48,13 @@ unsafe extern "system" fn child(
     _id: usize,
     kind: usize,
 ) -> LRESULT {
+    if msg == WM_ERASEBKGND {
+        return LRESULT(1);
+    }
     if msg == WM_PAINT && !PALETTE.get().contrast {
         let Some(&part) = [
             Part::Action,
             Part::Switch,
-            Part::Segment,
             Part::Caption,
             Part::Readout,
             Part::Rail,
@@ -71,8 +73,10 @@ unsafe extern "system" fn child(
         msg,
         WM_SETFOCUS
             | WM_KILLFOCUS
+            | WM_LBUTTONDOWN
             | WM_LBUTTONUP
             | WM_KEYUP
+            | WM_UPDATEUISTATE
             | WM_SETTEXT
             | BM_SETCHECK
             | BM_SETSTATE
@@ -110,7 +114,18 @@ fn draw(hwnd: HWND, kind: Part) {
         if kind != Part::Rail {
             caption(hwnd, dc, bounds, kind);
         }
-        if GetFocus() == hwnd {
+        if GetFocus() == hwnd
+            && SendMessageW(hwnd, WM_QUERYUISTATE, None, None)
+                .0
+                .cast_unsigned()
+                & UISF_HIDEFOCUS as usize
+                == 0
+        {
+            let inset = (bounds.bottom / 16).max(1);
+            bounds.left += inset;
+            bounds.top += inset;
+            bounds.right -= inset;
+            bounds.bottom -= inset;
             let _ = DrawFocusRect(dc, &raw const bounds);
         }
         SelectObject(dc, old);
@@ -125,12 +140,15 @@ fn caption(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, bounds: RECT, kin
         let mut text = bounds;
         let mut flags = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
         match kind {
-            Part::Switch => text.right -= bounds.bottom * 2,
+            Part::Switch => {
+                text.left += bounds.bottom / 6;
+                text.right -= bounds.bottom * 2;
+            }
             Part::Caption => {}
             Part::Readout => flags |= DT_RIGHT,
             _ => flags |= DT_CENTER,
         }
-        if matches!(kind, Part::Switch | Part::Action | Part::Segment) {
+        if matches!(kind, Part::Switch | Part::Action) {
             decorate(hwnd, dc, bounds, kind);
         }
         DrawTextW(
@@ -145,7 +163,7 @@ fn caption(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, bounds: RECT, kin
 fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind: Part) {
     use windows::Win32::{
         Graphics::Gdi::{DC_PEN, RoundRect, SetDCPenColor},
-        UI::WindowsAndMessaging::BM_GETCHECK,
+        UI::WindowsAndMessaging::{BM_GETCHECK, BM_GETSTATE, BST_PUSHED},
     };
     let Palette {
         surface,
@@ -154,7 +172,7 @@ fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind
         ..
     } = PALETTE.get();
     let height = rect.bottom;
-    let unit = (height / 8).max(1);
+    let unit = (height / 9).max(1);
     let right = rect.right - unit;
     let left = right - 10 * unit;
     let middle = height / 2;
@@ -163,11 +181,18 @@ fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind
         SelectObject(dc, GetStockObject(DC_BRUSH));
         SelectObject(dc, GetStockObject(DC_PEN));
         if kind != Part::Switch {
-            let edge = if kind == Part::Segment {
-                color
+            let (idle, pressed, edge) = if surface < 0x0080_8080 {
+                (0x0030_3030, 0x0042_4242, 0x0048_4848)
             } else {
-                0x0088_8888
+                (0x00ff_ffff, 0x00ea_eaea, 0x00db_dbdb)
             };
+            let state = SendMessageW(hwnd, BM_GETSTATE, None, None);
+            let fill = if state.0.cast_unsigned() & BST_PUSHED as usize == 0 {
+                idle
+            } else {
+                pressed
+            };
+            SetDCBrushColor(dc, COLORREF(fill));
             SetDCPenColor(dc, COLORREF(edge));
             let _ = RoundRect(dc, 0, 0, rect.right, height, unit * 3, unit * 3);
             return;

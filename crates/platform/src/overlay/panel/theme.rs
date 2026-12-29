@@ -3,15 +3,12 @@ use super::HWND;
 use windows::{
     Win32::{
         Graphics::Dwm::{
-            DWMSBT_TRANSIENTWINDOW, DWMWA_BORDER_COLOR, DWMWA_SYSTEMBACKDROP_TYPE,
-            DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
-            DWMWINDOWATTRIBUTE, DwmExtendFrameIntoClientArea, DwmGetColorizationColor,
-            DwmSetWindowAttribute,
+            DWMWA_BORDER_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
+            DWMWCP_ROUND, DWMWINDOWATTRIBUTE, DwmGetColorizationColor, DwmSetWindowAttribute,
         },
         System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
         UI::{
             Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
-            Controls::MARGINS,
             WindowsAndMessaging::{
                 SPI_GETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
             },
@@ -31,7 +28,6 @@ pub(super) struct Palette {
     pub(super) ink: u32,
     pub(super) accent: u32,
     pub(super) contrast: bool,
-    pub(super) glass: bool,
 }
 
 thread_local! {
@@ -81,13 +77,6 @@ pub(super) fn configure(hwnd: HWND) {
         DWMWA_BORDER_COLOR,
         if dark { 0x0050_5050 } else { 0x00d6_d6d6 },
     );
-    let glass = !contrast && attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW.0);
-    let margins = MARGINS {
-        cxLeftWidth: -1,
-        ..Default::default()
-    };
-    // SAFETY: DWM reads the initialized full-client extension before returning.
-    let glass = glass && unsafe { DwmExtendFrameIntoClientArea(hwnd, &raw const margins) }.is_ok();
     let (surface, ink) = if dark {
         (0x0020_2020, 0x00fa_fafa)
     } else {
@@ -99,7 +88,6 @@ pub(super) fn configure(hwnd: HWND) {
         ink,
         accent,
         contrast,
-        glass,
     });
 }
 
@@ -112,10 +100,7 @@ pub(super) fn background(hwnd: HWND) {
         },
     };
     let Palette {
-        surface,
-        contrast,
-        glass,
-        ..
+        surface, contrast, ..
     } = PALETTE.get();
     let mut paint = PAINTSTRUCT::default();
     // SAFETY: Begin and end bracket a single WM_PAINT. Both brushes are borrowed.
@@ -124,7 +109,7 @@ pub(super) fn background(hwnd: HWND) {
         let brush = if contrast {
             GetSysColorBrush(COLOR_WINDOW)
         } else {
-            SetDCBrushColor(dc, COLORREF(if glass { 0 } else { surface }));
+            SetDCBrushColor(dc, COLORREF(surface));
             HBRUSH(GetStockObject(DC_BRUSH).0)
         };
         FillRect(dc, &raw const paint.rcPaint, brush);

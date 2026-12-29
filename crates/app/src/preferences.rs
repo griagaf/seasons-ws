@@ -122,14 +122,13 @@ impl Preferences {
     }
 
     fn show(&mut self, page: seasons_ui::Page) {
-        let animate = self.panel.take().is_none();
+        drop(self.panel.take());
         self.panel = seasons_ui::Flyout::open(
             &self.values,
             seasons_platform::labels::SNOW,
             seasons_core::Snow::PARAMS,
             page,
             self.count,
-            animate,
         )
         .map_err(|error| diagnostic(&error))
         .ok();
@@ -160,12 +159,8 @@ impl Preferences {
     fn topology(&mut self, command: &seasons_ui::Command) -> bool {
         use seasons_ui::Command;
         match *command {
-            Command::Effect(ref key) if key == "snow" && key != &self.values.effect => {
-                self.values.effect.clone_from(key);
-                self.values.normalize();
-            }
             Command::All | Command::Screen(_) => {
-                self.values.screens = actions::selection(&self.values.screens, self.count, command);
+                actions::select_displays(&mut self.values, self.count, command);
             }
             Command::Enabled => {
                 self.values.enabled = !self.values.enabled;
@@ -187,7 +182,7 @@ impl Preferences {
         let mut update = None;
         let reset = *command == Command::Reset;
         match *command {
-            Command::Effect(_) | Command::All | Command::Screen(_) | Command::Enabled => {
+            Command::All | Command::Screen(_) | Command::Enabled => {
                 if !self.topology(command) {
                     return None;
                 }
@@ -218,10 +213,12 @@ impl Preferences {
 
     fn refresh(&mut self, command: &seasons_ui::Command) {
         use seasons_ui::Command;
-        if let Command::Screen(n) = command {
-            self.show(seasons_ui::Page::Displays(n - ((n - 1) % 6)));
-        } else if *command == Command::All {
-            self.show(seasons_ui::Page::Displays(1));
+        if matches!(
+            command,
+            Command::Enabled | Command::All | Command::Screen(_)
+        ) && let Some(view) = &self.panel
+        {
+            view.sync_displays(&self.values);
         }
         if *command == Command::Reset {
             self.show(seasons_ui::Page::Basic);
