@@ -114,3 +114,24 @@ fn repeated_display_notifications_request_one_rebuild() {
     assert_eq!(pending_change(), Some(SessionEnd::DisplaysChanged));
     assert_eq!(pending_change(), None);
 }
+
+#[test]
+fn manual_pause_survives_automatic_resume_and_toggles_back() {
+    use windows::Win32::Foundation::WPARAM;
+    let key = MSG {
+        message: WM_HOTKEY,
+        wParam: WPARAM(super::hotkeys::PAUSE_ID as usize),
+        ..Default::default()
+    };
+    assert!(!is_exit(&key));
+    dispatch(&key);
+    assert!(super::paused(false));
+    super::power::notify(
+        windows::Win32::UI::WindowsAndMessaging::WM_WTSSESSION_CHANGE,
+        WPARAM(windows::Win32::UI::WindowsAndMessaging::WTS_SESSION_UNLOCK as usize),
+        super::LPARAM(0),
+    );
+    assert!(super::paused(false));
+    dispatch(&key);
+    assert!(!super::paused(false));
+}

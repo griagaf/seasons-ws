@@ -129,3 +129,12 @@ impl Drop for Tray {
         }
     }
 }
+
+#[test]
+fn icon_can_be_recreated_and_released() -> windows::core::Result<()> {
+    for _ in 0..3 {
+        let icon = snowflake()?;
+        assert!(!icon.is_invalid());
+    }
+    Ok(())
+}

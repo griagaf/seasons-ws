@@ -71,3 +71,22 @@ impl Drop for Hotkey {
         let _ = unsafe { UnregisterHotKey(None, self.0) };
     }
 }
+
+#[test]
+fn shortcuts_preserve_virtual_keys_and_suppress_repeat() {
+    assert_eq!(
+        shortcut("Ctrl+F1"),
+        Some((MOD_CONTROL | MOD_NOREPEAT, u32::from(VK_F1.0)))
+    );
+    assert_eq!(
+        shortcut("Alt+Shift+F24"),
+        Some((MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, u32::from(VK_F1.0) + 23))
+    );
+    assert_eq!(
+        shortcut("Win+0"),
+        Some((MOD_WIN | MOD_NOREPEAT, u32::from(b'0')))
+    );
+    for invalid in ["", "A", "Cmd+F3", "Ctrl+F0", "Shift+F25"] {
+        assert_eq!(shortcut(invalid), None, "{invalid}");
+    }
+}
