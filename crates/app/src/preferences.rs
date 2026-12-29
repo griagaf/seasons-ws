@@ -70,19 +70,12 @@ impl Preferences {
     }
 
     fn panel_input(&mut self, now: Instant) -> Option<(seasons_core::ParamSpec, i32)> {
-        use seasons_ui::{Command, Flyout};
-        if let Some(toggle) = seasons_platform::panel_request()
-            && (self.panel.take().is_none() || !toggle)
-        {
-            match Flyout::open(
-                &self.values,
-                seasons_platform::labels::SNOW,
-                seasons_core::Snow::PARAMS,
-                seasons_ui::Page::Basic,
-            ) {
-                Ok(view) => self.panel = Some(view),
-                Err(error) => diagnostic(&error),
+        use seasons_ui::Command;
+        if let Some(toggle) = seasons_platform::panel_request() {
+            if self.panel.take().is_none() || !toggle {
+                self.show(seasons_ui::Page::Basic);
             }
+            return None;
         }
         let view = self.panel.as_ref()?;
         if view.dismissed() {
@@ -95,20 +88,39 @@ impl Preferences {
             return None;
         }
         if let Command::Show(page) = command {
-            self.panel = None;
-            self.panel = Flyout::open(
-                &self.values,
-                seasons_platform::labels::SNOW,
-                seasons_core::Snow::PARAMS,
-                page,
-            )
-            .map_err(|error| diagnostic(&error))
-            .ok();
+            self.show(page);
             return None;
         }
+        self.apply(command, now)
+    }
+
+    fn show(&mut self, page: seasons_ui::Page) {
+        self.panel = None;
+        self.panel = seasons_ui::Flyout::open(
+            &self.values,
+            seasons_platform::labels::SNOW,
+            seasons_core::Snow::PARAMS,
+            page,
+        )
+        .map_err(|error| diagnostic(&error))
+        .ok();
+    }
+
+    fn apply(
+        &mut self,
+        command: seasons_ui::Command,
+        now: Instant,
+    ) -> Option<(seasons_core::ParamSpec, i32)> {
+        use seasons_ui::Command;
         let timer = self.pending.as_mut()?;
         let mut update = None;
+        let reset = command == Command::Reset;
         match command {
+            Command::Effect(key) if key == "snow" && key != self.values.effect => {
+                self.values.effect = key;
+                self.values.normalize();
+                self.rebuild = true;
+            }
             Command::Enabled => {
                 self.values.enabled = !self.values.enabled;
                 self.rebuild = true;
@@ -125,6 +137,25 @@ impl Preferences {
             Command::Wind => self.values.cursor_wind = !self.values.cursor_wind,
             Command::Snowballs => self.values.snowballs = !self.values.snowballs,
             Command::Fullscreen => self.values.pause_fullscreen = !self.values.pause_fullscreen,
+            Command::Reset => {
+                let mut defaults = Settings::default();
+                defaults.normalize();
+                if self.values.autostart
+                    && let Err(error) = seasons_platform::set_autostart(false)
+                {
+                    diagnostic(&error);
+                    return None;
+                }
+                if !self.values.pause_hotkey.is_empty()
+                    && let Err(error) = seasons_platform::replace_pause("")
+                {
+                    diagnostic(&error);
+                    return None;
+                }
+                defaults.emergency_exit = self.values.emergency_exit;
+                self.values = defaults;
+                self.rebuild = true;
+            }
             Command::Startup => {
                 let enabled = !self.values.autostart;
                 if let Err(error) = seasons_platform::set_autostart(enabled) {
@@ -136,6 +167,9 @@ impl Preferences {
             _ => return None,
         }
         timer.changed(now);
+        if reset {
+            self.show(seasons_ui::Page::Basic);
+        }
         update
     }
 
