@@ -48,7 +48,7 @@ pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
                 return Ok(Some(SessionEnd::Exit));
             }
             dispatch(&message);
-            if start.elapsed() >= timeout {
+            if start.elapsed() >= timeout || super::panel::input::pending() {
                 return Ok(pending_change());
             }
             continue;
@@ -94,6 +94,9 @@ pub(super) fn toggle() {
 }
 
 fn dispatch(message: &MSG) {
+    if super::panel::input::translate(message) {
+        return;
+    }
     if message.hwnd.is_invalid()
         && message.message == WM_HOTKEY
         && matches!(

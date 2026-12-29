@@ -1,4 +1,5 @@
 //! Native tray flyout on the message pump thread.
+pub(super) mod input;
 pub(super) mod placement;
 
 use std::cell::Cell;
@@ -24,6 +25,18 @@ thread_local! {
 pub struct Panel(HWND, windows::Win32::Foundation::HINSTANCE);
 
 impl Panel {
+    /// True after deactivation, Escape or a system close request.
+    #[must_use]
+    pub fn dismissed(&self) -> bool {
+        DISMISS.get()
+    }
+
+    /// Takes the clicked control ID on the tray thread.
+    #[must_use]
+    pub fn click(&self) -> Option<usize> {
+        input::INPUT.take()
+    }
+
     /// Allocates a hidden popup beside the notification icon.
     /// # Errors
     /// Returns the native class registration or window creation failure.
@@ -67,6 +80,7 @@ impl Panel {
                 let _ = UnregisterClassW(CLASS, Some(module));
             }
             let hwnd = result?;
+            input::ROOT.set(hwnd);
             DISMISS.set(false);
             Ok(Self(hwnd, module))
         }
@@ -75,6 +89,9 @@ impl Panel {
 
 impl Drop for Panel {
     fn drop(&mut self) {
+        input::ROOT.set(HWND::default());
+        input::INPUT.take();
+        input::SLIDE.take();
         // SAFETY: Only this owner destroys the window, before releasing the class.
         unsafe {
             let _ = DestroyWindow(self.0);
@@ -88,6 +105,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         DISMISS.set(true);
         return LRESULT(0);
     }
+    input::receive(msg, w.0, l.0);
     // SAFETY: Unhandled messages retain the original dispatch arguments.
     unsafe { DefWindowProcW(hwnd, msg, w, l) }
 }
