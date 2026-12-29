@@ -39,6 +39,7 @@ mod pause;
 mod power;
 mod tray;
 pub use pause::paused;
+pub use tray::panel_request;
 
 const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 const EXIT_HOTKEY_ID: i32 = 1;

@@ -42,6 +42,9 @@ pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
     let mut message = MSG::default();
     loop {
         super::tray::poll();
+        if super::tray::pending() {
+            return Ok(pending_change());
+        }
         // SAFETY: message is writable, and no HWND or message range limits the queue.
         if unsafe { PeekMessageW(&raw mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
             if is_exit(&message) {

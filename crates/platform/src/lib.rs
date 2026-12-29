@@ -14,7 +14,7 @@ mod window_visibility;
 
 pub use overlay::{
     Instance, MoldKey, Overlay, OverlayError, Panel, Placement, Row, SessionEnd, cursor_position,
-    mold_key, paused, replace_pause, startup_request, wait, with_overlays,
+    mold_key, panel_request, paused, replace_pause, startup_request, wait, with_overlays,
 };
 pub use window_snapshot::WindowBounds;
 pub use window_tracker::WindowTracker;

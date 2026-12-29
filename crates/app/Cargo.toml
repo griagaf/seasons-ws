@@ -6,6 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+seasons-ui = { path = "../ui" }
 seasons-settings = { path = "../settings" }
 thiserror = "2"
 seasons-core = { path = "../core" }

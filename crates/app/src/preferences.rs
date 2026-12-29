@@ -9,6 +9,7 @@ use crate::log;
 pub(crate) struct Preferences {
     pub(crate) values: Settings,
     pending: Option<PendingSave>,
+    panel: Option<seasons_ui::Flyout>,
 }
 
 impl Preferences {
@@ -18,6 +19,7 @@ impl Preferences {
         let fallback = Self {
             values: defaults,
             pending: None,
+            panel: None,
         };
         let dir = match log::directory("APPDATA") {
             Ok(dir) => dir,
@@ -50,10 +52,12 @@ impl Preferences {
         Self {
             values,
             pending: Some(timer),
+            panel: None,
         }
     }
 
     pub(crate) fn poll(&mut self, now: Instant) {
+        self.panel_input();
         if let Some(enabled) = seasons_platform::startup_request() {
             self.startup(enabled, now);
         }
@@ -61,6 +65,26 @@ impl Preferences {
             && let Err(error) = timer.poll(now, &self.values)
         {
             diagnostic(&error);
+        }
+    }
+
+    fn panel_input(&mut self) {
+        use seasons_ui::{Command, Flyout};
+        if let Some(toggle) = seasons_platform::panel_request()
+            && (self.panel.take().is_none() || !toggle)
+        {
+            match Flyout::open(
+                &self.values,
+                seasons_platform::labels::SNOW,
+                seasons_core::Snow::PARAMS,
+            ) {
+                Ok(view) => self.panel = Some(view),
+                Err(error) => diagnostic(&error),
+            }
+        }
+        let Some(view) = &self.panel else { return };
+        if view.dismissed() || matches!(view.poll(), Some(Command::Exit)) {
+            self.panel = None;
         }
     }
 
