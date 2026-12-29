@@ -21,7 +21,6 @@ const NAME: windows::core::PCWSTR = w!("Seasons");
 /// Returns path, command length or registry errors.
 pub fn set_autostart(enabled: bool) -> io::Result<()> {
     update(enabled)?;
-    crate::overlay::startup(enabled);
     Ok(())
 }
 

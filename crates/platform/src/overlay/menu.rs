@@ -6,16 +6,15 @@ use windows::{
         UI::{
             Shell::{NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect},
             WindowsAndMessaging::{
-                AppendMenuW, CreatePopupMenu, MF_CHECKED, MF_STRING, MF_UNCHECKED, PostMessageW,
-                SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON, TPMPARAMS, TrackPopupMenuEx,
-                WM_NULL,
+                AppendMenuW, CreatePopupMenu, MF_STRING, PostMessageW, SetForegroundWindow,
+                TPM_RETURNCMD, TPM_RIGHTBUTTON, TPMPARAMS, TrackPopupMenuEx, WM_NULL,
             },
         },
     },
     core::{HSTRING, Owned},
 };
 const PAUSE: usize = 1;
-const RUN: usize = 2;
+const SETTINGS: usize = 2;
 const EXIT: usize = 3;
 pub(super) fn anchor(hwnd: HWND) -> RECT {
     let id = NOTIFYICONIDENTIFIER {
@@ -36,21 +35,6 @@ pub(super) fn anchor(hwnd: HWND) -> RECT {
         bottom: y,
     }
 }
-thread_local! {
-    static STARTUP:std::cell::Cell<bool>=const{std::cell::Cell::new(false)};
-    static CHANGE:std::cell::Cell<Option<bool>>=const{std::cell::Cell::new(None)};
-}
-
-/// Takes the pending startup selection on the overlay thread.
-#[must_use]
-pub fn startup_request() -> Option<bool> {
-    CHANGE.take()
-}
-
-pub(crate) fn startup(enabled: bool) {
-    STARTUP.set(enabled);
-}
-
 pub(super) fn show(hwnd: HWND) -> windows::core::Result<()> {
     let rect = anchor(hwnd);
     let params = TPMPARAMS {
@@ -68,16 +52,11 @@ pub(super) fn show(hwnd: HWND) -> windows::core::Result<()> {
     // SAFETY: The owner, menu and exclusion rectangle outlive the synchronous popup.
     unsafe {
         AppendMenuW(*menu, MF_STRING, PAUSE, &HSTRING::from(label[language]))?;
-        let check = if STARTUP.get() {
-            MF_CHECKED
-        } else {
-            MF_UNCHECKED
-        };
         AppendMenuW(
             *menu,
-            MF_STRING | check,
-            RUN,
-            &HSTRING::from(labels::START[language]),
+            MF_STRING,
+            SETTINGS,
+            &HSTRING::from(labels::SETTINGS[language]),
         )?;
         AppendMenuW(
             *menu,
@@ -97,7 +76,7 @@ pub(super) fn show(hwnd: HWND) -> windows::core::Result<()> {
         let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
         match usize::try_from(choice.0).ok() {
             Some(PAUSE) => super::messages::toggle(),
-            Some(RUN) => CHANGE.set(Some(!STARTUP.get())),
+            Some(SETTINGS) => super::tray::request_panel(),
             Some(EXIT) => windows::Win32::UI::WindowsAndMessaging::PostQuitMessage(0),
             _ => {}
         }

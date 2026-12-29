@@ -57,10 +57,7 @@ impl Preferences {
     }
 
     pub(crate) fn poll(&mut self, now: Instant) {
-        self.panel_input();
-        if let Some(enabled) = seasons_platform::startup_request() {
-            self.startup(enabled, now);
-        }
+        self.panel_input(now);
         if let Some(timer) = &mut self.pending
             && let Err(error) = timer.poll(now, &self.values)
         {
@@ -68,7 +65,7 @@ impl Preferences {
         }
     }
 
-    fn panel_input(&mut self) {
+    fn panel_input(&mut self, now: Instant) {
         use seasons_ui::{Command, Flyout};
         if let Some(toggle) = seasons_platform::panel_request()
             && (self.panel.take().is_none() || !toggle)
@@ -83,22 +80,27 @@ impl Preferences {
             }
         }
         let Some(view) = &self.panel else { return };
-        if view.dismissed() || matches!(view.poll(), Some(Command::Exit)) {
+        if view.dismissed() {
             self.panel = None;
-        }
-    }
-
-    fn startup(&mut self, enabled: bool, now: Instant) {
-        let Some(timer) = &mut self.pending else {
-            seasons_platform::show_error("Seasons: настройки недоступны для записи.");
-            return;
-        };
-        if let Err(error) = seasons_platform::set_autostart(enabled) {
-            seasons_platform::show_error(&error.to_string());
             return;
         }
-        self.values.autostart = enabled;
-        timer.changed(now);
+        let Some(command) = view.poll() else { return };
+        if command == Command::Exit {
+            seasons_platform::quit();
+            return;
+        }
+        if let Some(timer) = &mut self.pending
+            && command == Command::Startup
+        {
+            let enabled = !self.values.autostart;
+            match seasons_platform::set_autostart(enabled) {
+                Ok(()) => {
+                    self.values.autostart = enabled;
+                    timer.changed(now);
+                }
+                Err(error) => diagnostic(&error),
+            }
+        }
     }
 
     pub(crate) fn finish(self) {

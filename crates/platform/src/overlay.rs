@@ -30,8 +30,13 @@ mod instance;
 pub use instance::Instance;
 mod menu;
 mod panel;
-pub(crate) use menu::startup;
-pub use menu::startup_request;
+/// Requests orderly shutdown from the tray thread.
+pub fn quit() {
+    // SAFETY: Posts a value-only exit message to this thread.
+    unsafe {
+        PostQuitMessage(0);
+    }
+}
 pub use panel::{Panel, Row, placement::Placement};
 mod messages;
 mod monitors;
