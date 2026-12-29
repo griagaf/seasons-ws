@@ -1,6 +1,7 @@
 //! Native tray flyout on the message pump thread.
 mod controls;
 pub(super) mod input;
+mod show;
 mod slider;
 pub use controls::Row;
 pub(super) mod placement;

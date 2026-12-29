@@ -7,8 +7,8 @@ use windows::Win32::{
 
 /// Tray anchor and nearest work area in physical desktop pixels.
 pub struct Placement {
-    anchor: RECT,
-    work: RECT,
+    pub(super) anchor: RECT,
+    pub(super) work: RECT,
 }
 
 impl Placement {
