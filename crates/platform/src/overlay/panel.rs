@@ -1,5 +1,7 @@
 //! Native tray flyout on the message pump thread.
+mod controls;
 pub(super) mod input;
+pub use controls::Row;
 pub(super) mod placement;
 
 use std::cell::Cell;
@@ -22,7 +24,7 @@ thread_local! {
 }
 
 /// Owns the popup and all child controls on the tray thread.
-pub struct Panel(HWND, windows::Win32::Foundation::HINSTANCE);
+pub struct Panel(HWND, windows::Win32::Foundation::HINSTANCE, Vec<HWND>);
 
 impl Panel {
     /// True after deactivation, Escape or a system close request.
@@ -82,7 +84,7 @@ impl Panel {
             let hwnd = result?;
             input::ROOT.set(hwnd);
             DISMISS.set(false);
-            Ok(Self(hwnd, module))
+            Ok(Self(hwnd, module, Vec::new()))
         }
     }
 }
