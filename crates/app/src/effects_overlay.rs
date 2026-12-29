@@ -76,15 +76,10 @@ pub(crate) enum RunError {
     Render(#[from] RenderError),
 }
 
-fn idle(preferences: &mut crate::preferences::Preferences) -> Result<SessionEnd, RunError> {
-    const IDLE_INTERVAL: Duration = Duration::from_millis(500);
-    loop {
-        preferences.poll(Instant::now());
-        if let Some(end) = seasons_platform::wait(IDLE_INTERVAL)? {
-            return Ok(end);
-        }
-    }
-}
+mod configure;
+mod idle;
+mod key;
+use key::mold_key;
 
 /// Runs the Windows message pump and draws the current display configuration.
 ///
@@ -94,12 +89,20 @@ pub fn run(
     overlays: &[Overlay<'_>],
     preferences: &mut crate::preferences::Preferences,
 ) -> Result<SessionEnd, RunError> {
-    let mut group = ScreenGroup::new(overlays, &preferences.values);
+    preferences.displays(u32::try_from(overlays.len()).unwrap_or_default());
+    preferences.rebuild = false;
+    let group = ScreenGroup::new(overlays, &preferences.values);
     if group.screens.is_empty() {
-        return idle(preferences);
+        return idle::disabled(preferences);
     }
-    let mut tracker = WindowTracker::new(overlays)?;
+    animate(group, WindowTracker::new(overlays)?, preferences)
+}
 
+fn animate(
+    mut group: ScreenGroup<'_>,
+    mut tracker: WindowTracker,
+    preferences: &mut crate::preferences::Preferences,
+) -> Result<SessionEnd, RunError> {
     let mut last_frame = Instant::now();
     let mut next_frame = last_frame;
     let mut elapsed = Duration::ZERO;
@@ -110,14 +113,13 @@ pub fn run(
             return Ok(end);
         }
         let now = Instant::now();
-        preferences.poll(now);
+        group.controls(preferences, now);
+        if preferences.rebuild {
+            return Ok(SessionEnd::DisplaysChanged);
+        }
         if seasons_platform::paused(preferences.values.pause_fullscreen) {
-            group.suspend();
-            if let Some(end) = idle_until_resume(preferences)? {
+            if let Some(end) = group.pause(preferences)? {
                 return Ok(end);
-            }
-            for screen in &group.screens {
-                screen.overlay.set_visible(true);
             }
             last_frame = Instant::now();
             next_frame = last_frame;
@@ -129,39 +131,22 @@ pub fn run(
 
         let step = now.duration_since(last_frame).min(FRAME_INTERVAL * 6);
         elapsed += step;
-        if let Some(snapshot) = tracker.refresh()? {
-            for screen in &mut group.screens {
-                screen.sync(snapshot, elapsed);
-            }
-        }
-        let dt = step.as_secs_f32();
-        let frame = group.present(dt, &preferences.values);
+        group.sync(&mut tracker, elapsed)?;
+        let frame = group.present(step.as_secs_f32(), &preferences.values);
         last_frame = now;
-        next_frame = match frame {
-            Ok(()) => (next_frame + FRAME_INTERVAL).max(now),
-            Err(error) if is_device_lost(&error) => Instant::now() + DEVICE_RETRY,
-            Err(error) => return Err(error.into()),
-        };
+        next_frame = schedule(frame, next_frame, now)?;
     }
 }
 
-fn idle_until_resume(
-    preferences: &mut crate::preferences::Preferences,
-) -> Result<Option<SessionEnd>, RunError> {
-    while seasons_platform::paused(preferences.values.pause_fullscreen) {
-        preferences.poll(Instant::now());
-        if let Some(end) = seasons_platform::wait(DEVICE_RETRY)? {
-            return Ok(Some(end));
-        }
-    }
-    Ok(None)
-}
-
-fn mold_key() -> MoldKey {
-    match seasons_platform::mold_key() {
-        seasons_platform::MoldKey::Released => MoldKey::Released,
-        seasons_platform::MoldKey::Held => MoldKey::Held,
-        seasons_platform::MoldKey::Cancelled => MoldKey::Cancelled,
+fn schedule(
+    frame: Result<(), RenderError>,
+    target: Instant,
+    now: Instant,
+) -> Result<Instant, RunError> {
+    match frame {
+        Ok(()) => Ok((target + FRAME_INTERVAL).max(now)),
+        Err(error) if is_device_lost(&error) => Ok(Instant::now() + DEVICE_RETRY),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -175,45 +160,38 @@ struct ScreenGroup<'a> {
     screens: Vec<Screen<'a>>,
     pointer: Pointer,
 }
-fn selected(settings: &Settings, index: usize) -> bool {
-    settings.enabled
-        && (settings.screens.is_empty()
-            || u32::try_from(index + 1).is_ok_and(|number| settings.screens.contains(&number)))
-}
-
-impl<'a> ScreenGroup<'a> {
-    fn new(overlays: &'a [Overlay<'a>], settings: &Settings) -> Self {
-        let active: Vec<_> = overlays
-            .iter()
-            .enumerate()
-            .filter(|(index, _)| selected(settings, *index))
-            .map(|(_, overlay)| overlay)
-            .collect();
-        let scenes = seasons_core::desktop_scenes(active.iter().map(|overlay| overlay.size()));
-        let screens = active
-            .into_iter()
-            .zip(scenes)
-            .map(|(overlay, effects)| Screen::new(overlay, configure(effects, settings)))
-            .collect();
-        Self {
-            screens,
-            pointer: Pointer::default(),
-        }
-    }
-}
-
-fn configure(mut effects: Effects, settings: &Settings) -> Effects {
-    if let Some(values) = settings.parameters.get(&settings.effect) {
-        for (key, &value) in values {
-            if let Ok(value) = i32::try_from(value) {
-                effects.set_param(0, key, value);
+impl ScreenGroup<'_> {
+    fn controls(&mut self, preferences: &mut crate::preferences::Preferences, now: Instant) {
+        if let Some((spec, value)) = preferences.poll(now) {
+            for screen in &mut self.screens {
+                screen.effects.set_param(0, spec.key(), value);
             }
         }
     }
-    effects
-}
 
-impl ScreenGroup<'_> {
+    fn sync(&mut self, tracker: &mut WindowTracker, elapsed: Duration) -> Result<(), RunError> {
+        if let Some(snapshot) = tracker.refresh()? {
+            for screen in &mut self.screens {
+                screen.sync(snapshot, elapsed);
+            }
+        }
+        Ok(())
+    }
+
+    fn pause(
+        &mut self,
+        preferences: &mut crate::preferences::Preferences,
+    ) -> Result<Option<SessionEnd>, RunError> {
+        self.suspend();
+        if let Some(end) = idle::paused(preferences, self)? {
+            return Ok(Some(end));
+        }
+        for screen in &self.screens {
+            screen.overlay.set_visible(true);
+        }
+        Ok(None)
+    }
+
     fn suspend(&mut self) {
         self.pointer = Pointer::default();
         for screen in &mut self.screens {
@@ -264,19 +242,4 @@ impl ScreenGroup<'_> {
             self.pointer.contact(index, screen.effects.mold(local));
         }
     }
-}
-
-#[test]
-fn desktop_uses_only_selected_screens_and_configured_controls()
--> Result<(), seasons_settings::Error> {
-    let mut settings = Settings::parse("version=1\nscreens=[2]\n[parameters.snow]\ncount=149")?;
-    settings.normalize();
-    assert!(!selected(&settings, 0));
-    assert!(selected(&settings, 1));
-    let mut scene = configure(seasons_core::default_scene(800, 600), &settings);
-    scene.frame(0., None);
-    assert_eq!(scene.sprites().len(), 150);
-    settings.enabled = false;
-    assert!(!selected(&settings, 1));
-    Ok(())
 }

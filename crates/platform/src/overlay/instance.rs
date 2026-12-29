@@ -6,7 +6,8 @@ use windows::{
         Foundation::{E_FAIL, ERROR_ALREADY_EXISTS, GetLastError, HANDLE},
         System::Threading::CreateMutexW,
         UI::WindowsAndMessaging::{
-            CreateWindowExW, FindWindowW, PostMessageW, WM_APP, WS_EX_TOOLWINDOW, WS_POPUP,
+            AllowSetForegroundWindow, CreateWindowExW, FindWindowW, GetWindowThreadProcessId,
+            PostMessageW, WM_APP, WS_EX_TOOLWINDOW, WS_POPUP,
         },
     },
     core::{Owned, w},
@@ -47,6 +48,14 @@ fn signal() -> windows::core::Result<()> {
     for _ in 0..60 {
         // SAFETY: Both filters are static. Only a value message crosses processes.
         if let Ok(hwnd) = unsafe { FindWindowW(WINDOW_CLASS, TITLE) } {
+            let mut process = 0;
+            // SAFETY: The PID output is local and we only grant activation to the live host.
+            unsafe {
+                GetWindowThreadProcessId(hwnd, Some(&raw mut process));
+                if process != 0 {
+                    let _ = AllowSetForegroundWindow(process);
+                }
+            }
             // SAFETY: The borrowed window receives no pointers or owned handles.
             return unsafe { PostMessageW(Some(hwnd), OPEN, super::WPARAM(0), super::LPARAM(0)) };
         }

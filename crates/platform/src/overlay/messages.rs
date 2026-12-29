@@ -42,13 +42,16 @@ pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
     let mut message = MSG::default();
     loop {
         super::tray::poll();
+        if super::tray::pending() {
+            return Ok(pending_change());
+        }
         // SAFETY: message is writable, and no HWND or message range limits the queue.
         if unsafe { PeekMessageW(&raw mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
             if is_exit(&message) {
                 return Ok(Some(SessionEnd::Exit));
             }
             dispatch(&message);
-            if start.elapsed() >= timeout {
+            if start.elapsed() >= timeout || super::panel::input::pending() {
                 return Ok(pending_change());
             }
             continue;
@@ -94,9 +97,15 @@ pub(super) fn toggle() {
 }
 
 fn dispatch(message: &MSG) {
+    if super::panel::input::translate(message) {
+        return;
+    }
     if message.hwnd.is_invalid()
         && message.message == WM_HOTKEY
-        && message.wParam.0 == super::hotkeys::PAUSE_ID as usize
+        && matches!(
+            i32::try_from(message.wParam.0),
+            Ok(super::hotkeys::PAUSE_ID | super::hotkeys::OTHER_ID)
+        )
     {
         toggle();
         return;

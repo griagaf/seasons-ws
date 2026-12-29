@@ -25,17 +25,26 @@ use windows::{
 };
 
 mod hotkeys;
+pub use hotkeys::replace_pause;
 mod instance;
 pub use instance::Instance;
 mod menu;
-pub(crate) use menu::startup;
-pub use menu::startup_request;
+mod panel;
+/// Requests orderly shutdown from the tray thread.
+pub fn quit() {
+    // SAFETY: Posts a value-only exit message to this thread.
+    unsafe {
+        PostQuitMessage(0);
+    }
+}
+pub use panel::{Panel, Row};
 mod messages;
 mod monitors;
 mod pause;
 mod power;
 mod tray;
 pub use pause::paused;
+pub use tray::panel_request;
 
 const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 const EXIT_HOTKEY_ID: i32 = 1;
@@ -174,10 +183,7 @@ pub fn with_overlays<E: From<OverlayError>>(
     let _exit = (cfg!(debug_assertions) || emergency_exit)
         .then(hotkeys::Hotkey::exit)
         .transpose()?;
-    let _pause = hotkeys::Hotkey::pause(pause_hotkey).unwrap_or_else(|error| {
-        crate::show_error(&error.to_string());
-        None
-    });
+    let _pause = hotkeys::Registration::start(pause_hotkey);
     loop {
         let Ok(bounds) = monitors::enumerate() else {
             // A topology transition can briefly leave the desktop without a display.

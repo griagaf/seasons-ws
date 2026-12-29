@@ -10,7 +10,7 @@ use windows::{
             },
             WindowsAndMessaging::{
                 CreateIcon, HICON, KillTimer, RegisterWindowMessageW, SetTimer, WM_APP,
-                WM_LBUTTONUP, WM_RBUTTONUP, WM_TIMER,
+                WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONUP, WM_TIMER,
             },
         },
     },
@@ -20,6 +20,8 @@ use windows::{
 const CLICK: u32 = WM_APP + 2;
 const RETRY: usize = 1;
 thread_local! {
+    static ICON_PRESS:Cell<Option<bool>>=const{Cell::new(None)};
+    static OPEN_PANEL: Cell<Option<bool>> = const {Cell::new(None)};
     static REQUESTED: Cell<bool> = const { Cell::new(false) };
     static OWNER: Cell<HWND> = Cell::default();
     static RESTART: Cell<u32> = const { Cell::new(0) };
@@ -99,12 +101,20 @@ pub(super) fn notify(hwnd: HWND, message: u32, id: usize, data: isize) {
     if hwnd != OWNER.get() {
         return;
     }
-    if message == super::instance::OPEN
-        || message == CLICK
-            && id == 1
-            && matches!(u32::try_from(data).ok(), Some(WM_LBUTTONUP | WM_RBUTTONUP))
-    {
-        REQUESTED.set(true);
+    if message == super::instance::OPEN {
+        request_panel();
+    }
+    if message == CLICK && id == 1 {
+        match u32::try_from(data).ok() {
+            Some(WM_LBUTTONDOWN) => ICON_PRESS.set(Some(super::panel::input::visible())),
+            Some(WM_LBUTTONUP) => {
+                if ICON_PRESS.take() != Some(true) || super::panel::input::visible() {
+                    OPEN_PANEL.set(Some(true));
+                }
+            }
+            Some(WM_RBUTTONUP) => REQUESTED.set(true),
+            _ => {}
+        }
     }
     if message == WM_TIMER {
         super::power::retry(hwnd, id);
@@ -114,6 +124,22 @@ pub(super) fn notify(hwnd: HWND, message: u32, id: usize, data: isize) {
     }
 }
 
+pub(super) fn owner() -> HWND {
+    OWNER.get()
+}
+/// Returns Some(true) to toggle by mouse or Some(false) for an explicit open.
+#[must_use]
+pub fn panel_request() -> Option<bool> {
+    OPEN_PANEL.take()
+}
+
+pub(super) fn request_panel() {
+    OPEN_PANEL.set(Some(false));
+}
+
+pub(super) fn pending() -> bool {
+    OPEN_PANEL.get().is_some()
+}
 pub(super) fn poll() {
     if REQUESTED.replace(false)
         && let Err(error) = super::menu::show(OWNER.get())

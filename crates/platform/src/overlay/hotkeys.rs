@@ -6,7 +6,45 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 pub(super) struct Hotkey(i32);
 
+thread_local! {
+    static PAUSE: std::cell::Cell<Option<Hotkey>> = const { std::cell::Cell::new(None) };
+}
+
+/// Replaces the thread pause shortcut while retaining the old binding on conflict.
+///
+/// # Errors
+/// Returns the registration failure if another application owns this shortcut.
+pub fn replace_pause(value: &str) -> Result<(), OverlayError> {
+    let id = PAUSE.with(|slot| {
+        let old = slot.take();
+        let alternate = matches!(old, Some(Hotkey(PAUSE_ID)));
+        slot.set(old);
+        if alternate { OTHER_ID } else { PAUSE_ID }
+    });
+    let candidate = Hotkey::pause(value, id)?;
+    PAUSE.set(candidate);
+    Ok(())
+}
+
+pub(super) struct Registration;
+
+impl Registration {
+    pub(super) fn start(value: &str) -> Self {
+        if let Err(error) = replace_pause(value) {
+            crate::show_error(&error.to_string());
+        }
+        Self
+    }
+}
+
+impl Drop for Registration {
+    fn drop(&mut self) {
+        PAUSE.set(None);
+    }
+}
+
 pub(super) const PAUSE_ID: i32 = 2;
+pub(super) const OTHER_ID: i32 = 3;
 
 fn shortcut(value: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
     let mut parts = value.rsplit('+');
@@ -35,16 +73,16 @@ fn shortcut(value: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
 }
 
 impl Hotkey {
-    pub(super) fn pause(value: &str) -> Result<Option<Self>, OverlayError> {
+    pub(super) fn pause(value: &str, id: i32) -> Result<Option<Self>, OverlayError> {
         let Some((flags, key)) = shortcut(value) else {
             return Ok(None);
         };
         // SAFETY: Registration and teardown run on the message pump thread.
-        unsafe { RegisterHotKey(None, PAUSE_ID, flags, key) }.map_err(|source| OverlayError {
+        unsafe { RegisterHotKey(None, id, flags, key) }.map_err(|source| OverlayError {
             operation: "RegisterHotKey (pause)",
             source,
         })?;
-        Ok(Some(Self(PAUSE_ID)))
+        Ok(Some(Self(id)))
     }
 
     pub(super) fn exit() -> Result<Self, OverlayError> {

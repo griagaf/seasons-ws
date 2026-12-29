@@ -50,6 +50,7 @@ dependencies = [
  "seasons-platform",
  "seasons-render",
  "seasons-settings",
+ "seasons-ui",
  "thiserror",
 ]
 
@@ -81,6 +82,15 @@ dependencies = [
  "serde",
  "thiserror",
  "toml",
+]
+
+[[package]]
+name = "seasons-ui"
+version = "0.1.0"
+dependencies = [
+ "seasons-core",
+ "seasons-platform",
+ "seasons-settings",
 ]
 
 [[package]]
