@@ -32,7 +32,7 @@ mod menu;
 mod panel;
 pub(crate) use menu::startup;
 pub use menu::startup_request;
-pub use panel::placement::Placement;
+pub use panel::{Panel, placement::Placement};
 mod messages;
 mod monitors;
 mod pause;

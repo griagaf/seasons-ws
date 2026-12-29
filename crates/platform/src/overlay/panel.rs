@@ -1,2 +1,93 @@
 //! Native tray flyout on the message pump thread.
 pub(super) mod placement;
+
+use std::cell::Cell;
+use windows::{
+    Win32::{
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        System::LibraryLoader::GetModuleHandleW,
+        UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, DestroyWindow, IDC_ARROW, LoadCursorW, RegisterClassW,
+            UnregisterClassW, WM_ACTIVATE, WM_CLOSE, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_TOOLWINDOW,
+            WS_EX_TOPMOST, WS_POPUP,
+        },
+    },
+    core::{Error, w},
+};
+
+const CLASS: windows::core::PCWSTR = w!("Seasons.Panel");
+thread_local! {
+    static DISMISS: Cell<bool> = const {Cell::new(false)};
+}
+
+/// Owns the popup and all child controls on the tray thread.
+pub struct Panel(HWND, windows::Win32::Foundation::HINSTANCE);
+
+impl Panel {
+    /// Allocates a hidden popup beside the notification icon.
+    /// # Errors
+    /// Returns the native class registration or window creation failure.
+    pub fn new() -> Result<Self, super::OverlayError> {
+        Self::create().map_err(|source| super::OverlayError {
+            operation: "CreateWindowExW (panel)",
+            source,
+        })
+    }
+
+    fn create() -> windows::core::Result<Self> {
+        let [x, y, width, height] = placement::Placement::current().bounds(360, 400);
+        // SAFETY: Class and window belong to the calling thread and use static names.
+        unsafe {
+            let module = GetModuleHandleW(None)?.into();
+            let class = WNDCLASSW {
+                lpfnWndProc: Some(procedure),
+                hInstance: module,
+                lpszClassName: CLASS,
+                hCursor: LoadCursorW(None, IDC_ARROW)?,
+                ..Default::default()
+            };
+            if RegisterClassW(&raw const class) == 0 {
+                return Err(Error::from_thread());
+            }
+            let result = CreateWindowExW(
+                WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                CLASS,
+                w!("Seasons"),
+                WS_POPUP | WS_CLIPCHILDREN,
+                x,
+                y,
+                width,
+                height,
+                None,
+                None,
+                Some(module),
+                None,
+            );
+            if result.is_err() {
+                let _ = UnregisterClassW(CLASS, Some(module));
+            }
+            let hwnd = result?;
+            DISMISS.set(false);
+            Ok(Self(hwnd, module))
+        }
+    }
+}
+
+impl Drop for Panel {
+    fn drop(&mut self) {
+        // SAFETY: Only this owner destroys the window, before releasing the class.
+        unsafe {
+            let _ = DestroyWindow(self.0);
+            let _ = UnregisterClassW(CLASS, Some(self.1));
+        }
+    }
+}
+
+unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if msg == WM_CLOSE || (msg == WM_ACTIVATE && w.0.trailing_zeros() >= 16) {
+        DISMISS.set(true);
+        return LRESULT(0);
+    }
+    // SAFETY: Unhandled messages retain the original dispatch arguments.
+    unsafe { DefWindowProcW(hwnd, msg, w, l) }
+}
