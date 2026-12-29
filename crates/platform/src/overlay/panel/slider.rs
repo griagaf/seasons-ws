@@ -59,6 +59,9 @@ impl Panel {
     pub fn slide(&self) -> Option<(usize, u16)> {
         const TBM_GETPOS: u32 = windows::Win32::UI::WindowsAndMessaging::WM_USER;
         let source = input::SLIDE.take();
+        if source == 0 {
+            return None;
+        }
         let index = self.2.iter().position(|h| h.0.addr() == source)?;
         // SAFETY: The handle belongs to a live child and the query uses no pointers.
         let pos = unsafe { SendMessageW(self.2[index], TBM_GETPOS, None, None) };
@@ -67,7 +70,7 @@ impl Panel {
 
     /// Updates the adjacent readout without interrupting mouse capture.
     pub fn value(&self, id: usize, value: i32) {
-        let Some(child) = self.2.get(id.saturating_sub(1)) else {
+        let Some(child) = id.checked_sub(1).and_then(|index| self.2.get(index)) else {
             return;
         };
         // SAFETY: The preceding sibling in creation order is the numeric static control.

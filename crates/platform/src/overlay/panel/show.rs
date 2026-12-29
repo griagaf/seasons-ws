@@ -53,6 +53,7 @@ impl Panel {
 
 #[test]
 fn hidden_dialog_releases_class_and_children() -> Result<(), OverlayError> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetDlgItem, SendMessageW, WM_KEYDOWN};
     for _ in 0..3 {
         let mut window = Panel::new(400)?;
         window.push("Test", super::Row::Switch(true), 16)?;
@@ -68,6 +69,18 @@ fn hidden_dialog_releases_class_and_children() -> Result<(), OverlayError> {
         }
         assert_eq!(window.click(), Some(1));
         assert_eq!(window.click(), None);
+        assert_eq!(window.slide(), None);
+        // SAFETY: The second child ID names the slider. The keystroke has no pointer arguments.
+        unsafe {
+            let slider = GetDlgItem(Some(window.0), 2).map_err(|source| OverlayError {
+                operation: "GetDlgItem",
+                source,
+            })?;
+            assert_eq!(slider, window.2[1]);
+            SendMessageW(slider, WM_KEYDOWN, Some(super::WPARAM(0x27)), None);
+        }
+        assert_eq!(window.slide(), Some((2, 5)));
+        window.value(2, 25);
         assert_eq!(window.slide(), None);
         assert!(!window.dismissed());
     }

@@ -18,7 +18,7 @@ thread_local! {
 
 pub(super) fn receive(message: u32, id: usize, data: isize) {
     match message {
-        WM_COMMAND if id < 65536 && data != 0 => INPUT.set(Some(id)),
+        WM_COMMAND if (1..=usize::from(u16::MAX)).contains(&id) && data != 0 => INPUT.set(Some(id)),
         WM_HSCROLL => SLIDE.set(data.cast_unsigned()),
         WM_DPICHANGED | windows::Win32::UI::WindowsAndMessaging::WM_DISPLAYCHANGE => {
             DISMISS.set(true);
