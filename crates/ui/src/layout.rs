@@ -60,7 +60,6 @@ impl Flyout {
         specs: &[ParamSpec],
         page: Page,
         count: u32,
-        animate: bool,
     ) -> Result<Self, OverlayError> {
         let mut view = Self {
             window: Panel::new(page.height(specs.len(), count))?,
@@ -94,11 +93,8 @@ impl Flyout {
             )?;
             view.add(labels::EXIT, Row::Footer(true), Command::Exit)?;
         }
-        view.window.show(
-            view.top + 8,
-            if page == Page::Basic { 1 } else { 2 },
-            animate,
-        )?;
+        view.window
+            .show(view.top + 8, if page == Page::Basic { 1 } else { 2 })?;
         Ok(view)
     }
 

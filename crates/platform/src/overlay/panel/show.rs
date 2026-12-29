@@ -1,10 +1,6 @@
 //! Tray positioning, activation and focus restoration.
 use super::{Panel, placement::Placement};
 use crate::OverlayError;
-use windows::Win32::UI::WindowsAndMessaging::{
-    AW_BLEND, AW_HIDE, AnimateWindow, SPI_GETCLIENTAREAANIMATION,
-    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
-};
 use windows::Win32::UI::{
     Input::KeyboardAndMouse::{GetFocus, SetFocus},
     WindowsAndMessaging::{
@@ -17,7 +13,7 @@ impl Panel {
     ///
     /// # Errors
     /// Returns an error when the desktop rejects the requested placement.
-    pub fn show(&self, height: i32, focus: usize, animate: bool) -> Result<(), OverlayError> {
+    pub fn show(&self, height: i32, focus: usize) -> Result<(), OverlayError> {
         let [x, y, w, h] = Placement::current().bounds(self.pixels(360), self.pixels(height));
         // SAFETY: The root owns all focus targets, on this thread.
         unsafe {
@@ -27,9 +23,7 @@ impl Panel {
                     source,
                 },
             )?;
-            if !animate || !fade(self.0, false) {
-                let _ = ShowWindow(self.0, SW_SHOW);
-            }
+            let _ = ShowWindow(self.0, SW_SHOW);
         }
         self.activate(focus);
         Ok(())
@@ -119,22 +113,4 @@ fn negative_monitor_with_side_taskbar() {
     let [x, y, w, h] = placement.bounds(540, 950);
     assert!((-1560..=-540).contains(&x));
     assert_eq!([y, w, h], [0, 540, 800]);
-}
-
-pub(super) fn fade(hwnd: super::HWND, hide: bool) -> bool {
-    let mut enabled = windows::core::BOOL::default();
-    if super::theme::PALETTE.get().contrast {
-        return false;
-    }
-    // SAFETY: The flag is a BOOL output and the popup belongs to this thread.
-    unsafe {
-        let _ = SystemParametersInfoW(
-            SPI_GETCLIENTAREAANIMATION,
-            0,
-            Some((&raw mut enabled).cast()),
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS::default(),
-        );
-        let flags = if hide { AW_HIDE | AW_BLEND } else { AW_BLEND };
-        enabled.as_bool() && AnimateWindow(hwnd, 150, flags).is_ok()
-    }
 }

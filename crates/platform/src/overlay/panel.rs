@@ -40,7 +40,7 @@ pub struct Panel(
 );
 
 impl Panel {
-    /// Requests the same animated dismissal as Escape on toggle.
+    /// Requests dismissal on toggle.
     pub fn close(&self) {
         DISMISS.set(true);
     }
@@ -124,9 +124,6 @@ impl Panel {
 
 impl Drop for Panel {
     fn drop(&mut self) {
-        if self.dismissed() {
-            show::fade(self.0, true);
-        }
         input::ROOT.set(HWND::default());
         input::RECORD.set(false);
         input::KEY.take();

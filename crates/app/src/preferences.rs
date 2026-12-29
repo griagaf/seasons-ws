@@ -122,14 +122,13 @@ impl Preferences {
     }
 
     fn show(&mut self, page: seasons_ui::Page) {
-        let animate = self.panel.take().is_none();
+        drop(self.panel.take());
         self.panel = seasons_ui::Flyout::open(
             &self.values,
             seasons_platform::labels::SNOW,
             seasons_core::Snow::PARAMS,
             page,
             self.count,
-            animate,
         )
         .map_err(|error| diagnostic(&error))
         .ok();
