@@ -22,6 +22,8 @@ pub enum Row {
     Button,
     /// Two-state checkbox.
     Switch(bool),
+    /// Steps from zero through the inclusive maximum, with the displayed value.
+    Slider(u16, u16, i32),
 }
 
 impl Panel {
@@ -40,8 +42,16 @@ impl Panel {
         let style = match row {
             Row::Button => 0,
             Row::Switch(_) => BS_AUTOCHECKBOX,
+            Row::Slider(max, position, value) => {
+                return self.slider(label, top, [max, position], value);
+            }
         };
-        let hwnd = self.child(w!("BUTTON"), label, style, [20, top, 320, 32])?;
+        let hwnd = self.child(
+            w!("BUTTON"),
+            label,
+            style | WS_TABSTOP.0.cast_signed(),
+            [20, top, 320, 32],
+        )?;
         if matches!(row, Row::Switch(true)) {
             // SAFETY: This child is a live checkbox. The state is BST_CHECKED.
             unsafe {
@@ -52,7 +62,7 @@ impl Panel {
         Ok(())
     }
 
-    fn child(
+    pub(super) fn child(
         &self,
         class: PCWSTR,
         label: &str,
@@ -68,7 +78,7 @@ impl Panel {
                 WINDOW_EX_STYLE::default(),
                 class,
                 &text,
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(style.cast_unsigned()),
+                WS_CHILD | WS_VISIBLE | WINDOW_STYLE(style.cast_unsigned()),
                 x,
                 y,
                 width,
