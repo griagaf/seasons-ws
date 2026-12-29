@@ -12,7 +12,7 @@ pub(crate) struct Preferences {
     pending: Option<PendingSave>,
     panel: Option<seasons_ui::Flyout>,
     pub(crate) rebuild: bool,
-    pub(crate) count: u32,
+    count: u32,
 }
 
 impl Preferences {
@@ -63,6 +63,13 @@ impl Preferences {
         }
     }
 
+    pub(crate) fn displays(&mut self, count: u32) {
+        if self.count != count {
+            self.panel = None;
+            self.count = count;
+        }
+    }
+
     pub(crate) fn poll(&mut self, now: Instant) -> Option<(seasons_core::ParamSpec, i32)> {
         let event = self.panel_input(now);
         if let Some(timer) = &mut self.pending
@@ -79,10 +86,13 @@ impl Preferences {
     fn panel_input(&mut self, now: Instant) -> Option<(seasons_core::ParamSpec, i32)> {
         use seasons_ui::Command;
         if let Some(toggle) = seasons_platform::panel_request() {
-            if toggle && let Some(view) = self.panel.take() {
-                view.close();
-            } else {
-                self.show(seasons_ui::Page::Basic);
+            match self.panel.as_ref() {
+                Some(view) if toggle => {
+                    view.close();
+                    self.panel = None;
+                }
+                Some(view) if !view.dismissed() => view.activate(),
+                _ => self.show(seasons_ui::Page::Basic),
             }
             return None;
         }

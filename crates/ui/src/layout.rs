@@ -189,6 +189,11 @@ impl Flyout {
         Ok(())
     }
 
+    /// Gives focus back to the current page on a subsequent launch.
+    pub fn activate(&self) {
+        self.window.activate(self.window.focus().unwrap_or(1));
+    }
+
     /// Marks an icon toggle as an explicit dismissal.
     pub fn close(&self) {
         self.window.close();

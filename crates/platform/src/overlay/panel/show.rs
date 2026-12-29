@@ -19,7 +19,6 @@ impl Panel {
     /// Returns an error when the desktop rejects the requested placement.
     pub fn show(&self, height: i32, focus: usize, animate: bool) -> Result<(), OverlayError> {
         let [x, y, w, h] = Placement::current().bounds(self.pixels(360), self.pixels(height));
-        let target = self.2.get(focus.saturating_sub(1)).or(self.2.first());
         // SAFETY: The root owns all focus targets, on this thread.
         unsafe {
             SetWindowPos(self.0, Some(HWND_TOPMOST), x, y, w, h, SWP_NOACTIVATE).map_err(
@@ -31,12 +30,21 @@ impl Panel {
             if !animate || !fade(self.0, false) {
                 let _ = ShowWindow(self.0, SW_SHOW);
             }
+        }
+        self.activate(focus);
+        Ok(())
+    }
+
+    /// Activates the existing window and restores the requested tab stop.
+    pub fn activate(&self, focus: usize) {
+        let target = self.2.get(focus.saturating_sub(1)).or(self.2.first());
+        // SAFETY: Each target belongs to this live popup on the calling thread.
+        unsafe {
             let _ = SetForegroundWindow(self.0);
             if let Some(hwnd) = target {
                 let _ = SetFocus(Some(*hwnd));
             }
         }
-        Ok(())
     }
 
     /// Returns the one-based row with keyboard focus.
