@@ -20,8 +20,6 @@ pub enum Row {
     Button,
     /// One half of the two-action footer, right side when true.
     Footer(bool),
-    /// A selected effect segment.
-    Segment,
     /// Two-state checkbox.
     Switch(bool),
     /// Steps from zero through the inclusive maximum, with the displayed value.
@@ -33,13 +31,21 @@ impl Panel {
         units.saturating_mul(self.4).div_euclid(96)
     }
 
+    /// Adds the current effect heading outside the keyboard tab order.
+    /// # Errors
+    /// Returns the native static control creation error.
+    pub fn section(&self, label: &str, top: i32) -> Result<(), OverlayError> {
+        let heading = self.child(w!("STATIC"), label, 0, [20, top, 320, 24])?;
+        super::paint::install(heading, Part::Caption);
+        Ok(())
+    }
+
     /// Appends a named row in creation order.
     /// # Errors
     /// Returns the native child creation error.
     pub fn push(&mut self, label: &str, row: Row, top: i32) -> Result<(), OverlayError> {
         let style = match row {
             Row::Button | Row::Footer(_) => 0,
-            Row::Segment => windows::Win32::UI::WindowsAndMessaging::BS_RADIOBUTTON,
             Row::Switch(_) => BS_AUTOCHECKBOX,
             Row::Slider(max, position, value) => {
                 return self.slider(label, top, [max, position], value);
@@ -56,7 +62,7 @@ impl Panel {
             style | WS_TABSTOP.0.cast_signed(),
             area,
         )?;
-        if matches!(row, Row::Switch(true) | Row::Segment) {
+        if matches!(row, Row::Switch(true)) {
             // SAFETY: This child is a live checkbox. The state is BST_CHECKED.
             unsafe {
                 SendMessageW(hwnd, BM_SETCHECK, Some(WPARAM(1)), None);
@@ -66,7 +72,6 @@ impl Panel {
             hwnd,
             match row {
                 Row::Switch(_) => Part::Switch,
-                Row::Segment => Part::Segment,
                 _ => Part::Action,
             },
         );

@@ -19,8 +19,6 @@ pub enum Command {
     Show(Page),
     /// Toggle animation.
     Enabled,
-    /// Select a registered effect by key.
-    Effect(String),
     /// Change one effect parameter in display units.
     Parameter(ParamSpec, i32),
     /// Toggle cursor interaction.

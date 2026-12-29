@@ -26,7 +26,6 @@ use windows::Win32::{
 pub(super) enum Part {
     Action,
     Switch,
-    Segment,
     Caption,
     Readout,
     Rail,
@@ -53,7 +52,6 @@ unsafe extern "system" fn child(
         let Some(&part) = [
             Part::Action,
             Part::Switch,
-            Part::Segment,
             Part::Caption,
             Part::Readout,
             Part::Rail,
@@ -132,12 +130,15 @@ fn caption(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, bounds: RECT, kin
         let mut text = bounds;
         let mut flags = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
         match kind {
-            Part::Switch => text.right -= bounds.bottom * 2,
+            Part::Switch => {
+                text.left += bounds.bottom / 6;
+                text.right -= bounds.bottom * 2;
+            }
             Part::Caption => {}
             Part::Readout => flags |= DT_RIGHT,
             _ => flags |= DT_CENTER,
         }
-        if matches!(kind, Part::Switch | Part::Action | Part::Segment) {
+        if matches!(kind, Part::Switch | Part::Action) {
             decorate(hwnd, dc, bounds, kind);
         }
         DrawTextW(

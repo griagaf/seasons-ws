@@ -159,10 +159,6 @@ impl Preferences {
     fn topology(&mut self, command: &seasons_ui::Command) -> bool {
         use seasons_ui::Command;
         match *command {
-            Command::Effect(ref key) if key == "snow" && key != &self.values.effect => {
-                self.values.effect.clone_from(key);
-                self.values.normalize();
-            }
             Command::All | Command::Screen(_) => {
                 actions::select_displays(&mut self.values, self.count, command);
             }
@@ -186,7 +182,7 @@ impl Preferences {
         let mut update = None;
         let reset = *command == Command::Reset;
         match *command {
-            Command::Effect(_) | Command::All | Command::Screen(_) | Command::Enabled => {
+            Command::All | Command::Screen(_) | Command::Enabled => {
                 if !self.topology(command) {
                     return None;
                 }
