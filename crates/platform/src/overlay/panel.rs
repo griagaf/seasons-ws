@@ -35,6 +35,17 @@ impl Panel {
         DISMISS.get()
     }
 
+    /// Listen for one modified letter, digit or function key in this flyout.
+    pub fn record(&self) {
+        input::RECORD.set(true);
+    }
+
+    /// Takes a completed chord without installing a hook.
+    #[must_use]
+    pub fn shortcut(&self) -> Option<String> {
+        input::KEY.take()
+    }
+
     /// Takes the clicked control ID on the tray thread.
     #[must_use]
     pub fn click(&self) -> Option<usize> {
@@ -94,6 +105,8 @@ impl Panel {
 impl Drop for Panel {
     fn drop(&mut self) {
         input::ROOT.set(HWND::default());
+        input::RECORD.set(false);
+        input::KEY.take();
         input::INPUT.take();
         input::SLIDE.take();
         // SAFETY: Only this owner destroys the window, before releasing the class.

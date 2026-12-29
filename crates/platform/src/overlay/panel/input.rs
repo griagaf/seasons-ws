@@ -4,10 +4,13 @@ use windows::Win32::UI::{
     Input::KeyboardAndMouse::{VK_ESCAPE, VK_RETURN},
     WindowsAndMessaging::{
         IsChild, IsDialogMessageW, MSG, WM_COMMAND, WM_DPICHANGED, WM_HSCROLL, WM_KEYDOWN,
+        WM_SYSKEYDOWN,
     },
 };
 
 thread_local! {
+    pub(super) static RECORD:Cell<bool>=const{Cell::new(false)};
+    pub(super) static KEY:Cell<Option<String>>=const{Cell::new(None)};
     pub(super) static ROOT: Cell<HWND> = Cell::default();
     pub(super) static INPUT: Cell<Option<usize>> = const { Cell::new(None) };
     pub(super) static SLIDE: Cell<usize> = Cell::default();
@@ -30,9 +33,16 @@ pub(in crate::overlay) fn translate(message: &MSG) -> bool {
     {
         return false;
     }
-    if message.message == WM_KEYDOWN {
+    if matches!(message.message, WM_KEYDOWN | WM_SYSKEYDOWN) {
         if message.wParam.0 == usize::from(VK_ESCAPE.0) {
             DISMISS.set(true);
+            return true;
+        }
+        if RECORD.get()
+            && let Some(chord) = chord(message.wParam.0)
+        {
+            KEY.set(Some(chord));
+            RECORD.set(false);
             return true;
         }
         if message.wParam.0 == usize::from(VK_RETURN.0) {
@@ -44,5 +54,41 @@ pub(in crate::overlay) fn translate(message: &MSG) -> bool {
 }
 
 pub(in crate::overlay) fn pending() -> bool {
-    !ROOT.get().is_invalid() && (DISMISS.get() || INPUT.get().is_some() || SLIDE.get() != 0)
+    !ROOT.get().is_invalid()
+        && (DISMISS.get()
+            || INPUT.get().is_some()
+            || SLIDE.get() != 0
+            || KEY.with(|key| {
+                let v = key.take();
+                let pending = v.is_some();
+                key.set(v);
+                pending
+            }))
+}
+
+fn chord(code: usize) -> Option<String> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyState, VK_CONTROL, VK_F1, VK_F24, VK_MENU, VK_SHIFT,
+    };
+    let vk = u16::try_from(code).ok()?;
+    let letter = u8::try_from(vk).ok().filter(u8::is_ascii_alphanumeric);
+    let key = if let Some(ch) = letter {
+        char::from(ch).to_string()
+    } else if (VK_F1.0..=VK_F24.0).contains(&vk) {
+        format!("F{}", vk - VK_F1.0 + 1)
+    } else {
+        return None;
+    };
+    let mut parts = Vec::new();
+    for (modifier, label) in [(VK_CONTROL, "Ctrl"), (VK_MENU, "Alt"), (VK_SHIFT, "Shift")] {
+        // SAFETY: Samples a fixed virtual modifier in this window's message queue.
+        if unsafe { GetKeyState(i32::from(modifier.0)) } < 0 {
+            parts.push(label);
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    parts.push(&key);
+    Some(parts.join("+"))
 }
