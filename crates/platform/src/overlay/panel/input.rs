@@ -12,13 +12,15 @@ thread_local! {
     pub(super) static RECORD:Cell<bool>=const{Cell::new(false)};
     pub(super) static KEY:Cell<Option<String>>=const{Cell::new(None)};
     pub(super) static ROOT: Cell<HWND> = Cell::default();
-    pub(super) static INPUT: Cell<Option<usize>> = const { Cell::new(None) };
+    pub(super) static INPUT: Cell<Option<(usize,usize)>> = const { Cell::new(None) };
     pub(super) static SLIDE: Cell<usize> = Cell::default();
 }
 
 pub(super) fn receive(message: u32, id: usize, data: isize) {
     match message {
-        WM_COMMAND if (1..=usize::from(u16::MAX)).contains(&id) && data != 0 => INPUT.set(Some(id)),
+        WM_COMMAND if (1..=usize::from(u16::MAX)).contains(&id) && data != 0 => {
+            INPUT.set(Some((id, data.cast_unsigned())));
+        }
         WM_HSCROLL => SLIDE.set(data.cast_unsigned()),
         WM_DPICHANGED | windows::Win32::UI::WindowsAndMessaging::WM_DISPLAYCHANGE => {
             DISMISS.set(true);

@@ -6,7 +6,7 @@ use windows::Win32::{
 };
 
 /// Tray anchor and nearest work area in physical desktop pixels.
-pub struct Placement {
+pub(super) struct Placement {
     pub(super) anchor: RECT,
     pub(super) work: RECT,
 }
@@ -14,7 +14,7 @@ pub struct Placement {
 impl Placement {
     /// Queries Explorer on each opening to follow taskbar moves and restarts.
     #[must_use]
-    pub fn current() -> Self {
+    pub(super) fn current() -> Self {
         let anchor = super::super::menu::anchor(super::super::tray::owner());
         let mut info = MONITORINFO {
             cbSize: u32::try_from(size_of::<MONITORINFO>()).unwrap_or_default(),
@@ -33,7 +33,7 @@ impl Placement {
 
     /// Physical left, top, width and height clipped to the work area.
     #[must_use]
-    pub fn bounds(&self, width: i32, height: i32) -> [i32; 4] {
+    pub(super) fn bounds(&self, width: i32, height: i32) -> [i32; 4] {
         let r = self.anchor;
         let point = POINT {
             x: r.left.midpoint(r.right),

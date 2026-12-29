@@ -42,11 +42,7 @@ pub(super) fn show(hwnd: HWND) -> windows::core::Result<()> {
         rcExclude: rect,
     };
     let language = usize::from(crate::russian());
-    let label = if super::manually_paused() {
-        labels::RESUME
-    } else {
-        labels::PAUSE
-    };
+    let label = [labels::PAUSE, labels::RESUME][usize::from(super::manually_paused())];
     // SAFETY: The popup is newly created, holds only copied strings and is never attached.
     let menu = unsafe { Owned::new(CreatePopupMenu()?) };
     // SAFETY: The owner, menu and exclusion rectangle outlive the synchronous popup.
@@ -68,12 +64,16 @@ pub(super) fn show(hwnd: HWND) -> windows::core::Result<()> {
             Some(&raw const params),
         );
         let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
-        match usize::try_from(choice.0).ok() {
-            Some(PAUSE) => super::messages::toggle(),
-            Some(SETTINGS) => super::tray::request_panel(),
-            Some(EXIT) => windows::Win32::UI::WindowsAndMessaging::PostQuitMessage(0),
-            _ => {}
-        }
+        select(usize::try_from(choice.0).ok());
         Ok(())
+    }
+}
+
+fn select(choice: Option<usize>) {
+    match choice {
+        Some(PAUSE) => super::messages::toggle(),
+        Some(SETTINGS) => super::tray::request_panel(),
+        Some(EXIT) => super::quit(),
+        _ => {}
     }
 }

@@ -37,7 +37,7 @@ pub fn quit() {
         PostQuitMessage(0);
     }
 }
-pub use panel::{Panel, Row, placement::Placement};
+pub use panel::{Panel, Row};
 mod messages;
 mod monitors;
 mod pause;

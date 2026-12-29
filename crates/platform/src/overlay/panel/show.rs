@@ -68,6 +68,8 @@ fn hidden_dialog_releases_class_and_children() -> Result<(), OverlayError> {
             );
         }
         assert_eq!(window.click(), Some(1));
+        super::input::receive(windows::Win32::UI::WindowsAndMessaging::WM_COMMAND, 1, 1);
+        assert_eq!(window.click(), None);
         assert_eq!(window.click(), None);
         assert_eq!(window.slide(), None);
         // SAFETY: The second child ID names the slider. The keystroke has no pointer arguments.

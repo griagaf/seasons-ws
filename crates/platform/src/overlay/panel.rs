@@ -8,7 +8,7 @@ mod show;
 mod slider;
 mod theme;
 pub use controls::Row;
-pub(super) mod placement;
+mod placement;
 
 use std::cell::Cell;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -65,7 +65,9 @@ impl Panel {
     /// Takes the clicked control ID on the tray thread.
     #[must_use]
     pub fn click(&self) -> Option<usize> {
-        input::INPUT.take()
+        let (id, source) = input::INPUT.take()?;
+        let child = self.2.get(id.checked_sub(1)?)?;
+        (child.0.addr() == source).then_some(id)
     }
 
     /// Allocates a hidden popup beside the notification icon.
