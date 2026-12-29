@@ -96,7 +96,10 @@ pub(super) fn toggle() {
 fn dispatch(message: &MSG) {
     if message.hwnd.is_invalid()
         && message.message == WM_HOTKEY
-        && message.wParam.0 == super::hotkeys::PAUSE_ID as usize
+        && matches!(
+            i32::try_from(message.wParam.0),
+            Ok(super::hotkeys::PAUSE_ID | super::hotkeys::OTHER_ID)
+        )
     {
         toggle();
         return;

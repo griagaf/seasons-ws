@@ -25,6 +25,7 @@ use windows::{
 };
 
 mod hotkeys;
+pub use hotkeys::replace_pause;
 mod instance;
 pub use instance::Instance;
 mod menu;
@@ -174,10 +175,7 @@ pub fn with_overlays<E: From<OverlayError>>(
     let _exit = (cfg!(debug_assertions) || emergency_exit)
         .then(hotkeys::Hotkey::exit)
         .transpose()?;
-    let _pause = hotkeys::Hotkey::pause(pause_hotkey).unwrap_or_else(|error| {
-        crate::show_error(&error.to_string());
-        None
-    });
+    let _pause = hotkeys::Registration::start(pause_hotkey);
     loop {
         let Ok(bounds) = monitors::enumerate() else {
             // A topology transition can briefly leave the desktop without a display.
