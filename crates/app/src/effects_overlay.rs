@@ -81,7 +81,6 @@ mod idle;
 mod key;
 use key::mold_key;
 
-use configure::configure;
 /// Runs the Windows message pump and draws the current display configuration.
 ///
 /// # Errors
@@ -135,11 +134,19 @@ fn animate(
         group.sync(&mut tracker, elapsed)?;
         let frame = group.present(step.as_secs_f32(), &preferences.values);
         last_frame = now;
-        next_frame = match frame {
-            Ok(()) => (next_frame + FRAME_INTERVAL).max(now),
-            Err(error) if is_device_lost(&error) => Instant::now() + DEVICE_RETRY,
-            Err(error) => return Err(error.into()),
-        };
+        next_frame = schedule(frame, next_frame, now)?;
+    }
+}
+
+fn schedule(
+    frame: Result<(), RenderError>,
+    target: Instant,
+    now: Instant,
+) -> Result<Instant, RunError> {
+    match frame {
+        Ok(()) => Ok((target + FRAME_INTERVAL).max(now)),
+        Err(error) if is_device_lost(&error) => Ok(Instant::now() + DEVICE_RETRY),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -153,33 +160,6 @@ struct ScreenGroup<'a> {
     screens: Vec<Screen<'a>>,
     pointer: Pointer,
 }
-fn selected(settings: &Settings, index: usize) -> bool {
-    settings.enabled
-        && (settings.screens.is_empty()
-            || u32::try_from(index + 1).is_ok_and(|number| settings.screens.contains(&number)))
-}
-
-impl<'a> ScreenGroup<'a> {
-    fn new(overlays: &'a [Overlay<'a>], settings: &Settings) -> Self {
-        let active: Vec<_> = overlays
-            .iter()
-            .enumerate()
-            .filter(|(index, _)| selected(settings, *index))
-            .map(|(_, overlay)| overlay)
-            .collect();
-        let scenes = seasons_core::desktop_scenes(active.iter().map(|overlay| overlay.size()));
-        let screens = active
-            .into_iter()
-            .zip(scenes)
-            .map(|(overlay, effects)| Screen::new(overlay, configure(effects, settings)))
-            .collect();
-        Self {
-            screens,
-            pointer: Pointer::default(),
-        }
-    }
-}
-
 impl ScreenGroup<'_> {
     fn controls(&mut self, preferences: &mut crate::preferences::Preferences, now: Instant) {
         if let Some((spec, value)) = preferences.poll(now) {

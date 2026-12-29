@@ -69,6 +69,9 @@ impl Preferences {
             && let Err(error) = timer.poll(now, &self.values)
         {
             diagnostic(&error);
+            if self.panel.is_some() {
+                self.show(seasons_ui::Page::Failed);
+            }
         }
         event
     }
