@@ -39,6 +39,11 @@ pub struct Panel(
 );
 
 impl Panel {
+    /// Requests the same animated dismissal as Escape on toggle.
+    pub fn close(&self) {
+        DISMISS.set(true);
+    }
+
     /// True after deactivation, Escape or a system close request.
     #[must_use]
     pub fn dismissed(&self) -> bool {

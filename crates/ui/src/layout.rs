@@ -60,6 +60,7 @@ impl Flyout {
         specs: &[ParamSpec],
         page: Page,
         count: u32,
+        animate: bool,
     ) -> Result<Self, OverlayError> {
         let mut view = Self {
             window: Panel::new(page.height(specs.len(), count))?,
@@ -89,8 +90,11 @@ impl Flyout {
             view.add(labels::RESET, Row::Button, Command::Show(Page::Confirm))?;
             view.add(labels::EXIT, Row::Button, Command::Exit)?;
         }
-        view.window
-            .show(view.top + 8, if page == Page::Basic { 1 } else { 2 })?;
+        view.window.show(
+            view.top + 8,
+            if page == Page::Basic { 1 } else { 2 },
+            animate,
+        )?;
         Ok(view)
     }
 
@@ -179,6 +183,11 @@ impl Flyout {
         };
         self.rows.push(command);
         Ok(())
+    }
+
+    /// Marks an icon toggle as an explicit dismissal.
+    pub fn close(&self) {
+        self.window.close();
     }
 
     /// True if the host should drop this flyout.

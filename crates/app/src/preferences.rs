@@ -79,7 +79,9 @@ impl Preferences {
     fn panel_input(&mut self, now: Instant) -> Option<(seasons_core::ParamSpec, i32)> {
         use seasons_ui::Command;
         if let Some(toggle) = seasons_platform::panel_request() {
-            if self.panel.take().is_none() || !toggle {
+            if toggle && let Some(view) = self.panel.take() {
+                view.close();
+            } else {
                 self.show(seasons_ui::Page::Basic);
             }
             return None;
@@ -110,13 +112,14 @@ impl Preferences {
     }
 
     fn show(&mut self, page: seasons_ui::Page) {
-        self.panel = None;
+        let animate = self.panel.take().is_none();
         self.panel = seasons_ui::Flyout::open(
             &self.values,
             seasons_platform::labels::SNOW,
             seasons_core::Snow::PARAMS,
             page,
             self.count,
+            animate,
         )
         .map_err(|error| diagnostic(&error))
         .ok();

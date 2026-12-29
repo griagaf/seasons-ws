@@ -13,7 +13,10 @@ use windows::Win32::{
     UI::{
         Input::KeyboardAndMouse::GetFocus,
         Shell::{DefSubclassProc, SetWindowSubclass},
-        WindowsAndMessaging::{GetClientRect, GetWindowTextW, SendMessageW, WM_GETFONT, WM_PAINT},
+        WindowsAndMessaging::{
+            BM_SETCHECK, BM_SETSTATE, GetClientRect, GetWindowTextW, SendMessageW, WM_GETFONT,
+            WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONUP, WM_PAINT, WM_SETFOCUS, WM_SETTEXT,
+        },
     },
 };
 
@@ -62,7 +65,24 @@ unsafe extern "system" fn child(
         return LRESULT(0);
     }
     // SAFETY: Original arguments are forwarded on the subclass thread.
-    unsafe { DefSubclassProc(hwnd, msg, w, l) }
+    let result = unsafe { DefSubclassProc(hwnd, msg, w, l) };
+
+    if matches!(
+        msg,
+        WM_SETFOCUS
+            | WM_KILLFOCUS
+            | WM_LBUTTONUP
+            | WM_KEYUP
+            | WM_SETTEXT
+            | BM_SETCHECK
+            | BM_SETSTATE
+    ) {
+        // SAFETY: Repaint is scheduled without a borrowed update rectangle.
+        unsafe {
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, false);
+        }
+    }
+    result
 }
 
 fn draw(hwnd: HWND, kind: Part) {

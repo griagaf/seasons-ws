@@ -17,7 +17,7 @@ impl Panel {
     ///
     /// # Errors
     /// Returns an error when the desktop rejects the requested placement.
-    pub fn show(&self, height: i32, focus: usize) -> Result<(), OverlayError> {
+    pub fn show(&self, height: i32, focus: usize, animate: bool) -> Result<(), OverlayError> {
         let [x, y, w, h] = Placement::current().bounds(self.pixels(360), self.pixels(height));
         let target = self.2.get(focus.saturating_sub(1)).or(self.2.first());
         // SAFETY: The root owns all focus targets, on this thread.
@@ -28,7 +28,7 @@ impl Panel {
                     source,
                 },
             )?;
-            if !fade(self.0, false) {
+            if !animate || !fade(self.0, false) {
                 let _ = ShowWindow(self.0, SW_SHOW);
             }
             let _ = SetForegroundWindow(self.0);
