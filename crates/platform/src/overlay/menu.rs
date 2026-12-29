@@ -51,19 +51,13 @@ pub(super) fn show(hwnd: HWND) -> windows::core::Result<()> {
     let menu = unsafe { Owned::new(CreatePopupMenu()?) };
     // SAFETY: The owner, menu and exclusion rectangle outlive the synchronous popup.
     unsafe {
-        AppendMenuW(*menu, MF_STRING, PAUSE, &HSTRING::from(label[language]))?;
-        AppendMenuW(
-            *menu,
-            MF_STRING,
-            SETTINGS,
-            &HSTRING::from(labels::SETTINGS[language]),
-        )?;
-        AppendMenuW(
-            *menu,
-            MF_STRING,
-            EXIT,
-            &HSTRING::from(labels::EXIT[language]),
-        )?;
+        for (id, caption) in [
+            (PAUSE, label),
+            (SETTINGS, labels::SETTINGS),
+            (EXIT, labels::EXIT),
+        ] {
+            AppendMenuW(*menu, MF_STRING, id, &HSTRING::from(caption[language]))?;
+        }
         let _ = SetForegroundWindow(hwnd);
         let choice = TrackPopupMenuEx(
             *menu,

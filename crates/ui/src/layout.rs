@@ -24,10 +24,10 @@ pub enum Page {
 impl Page {
     fn height(self, params: usize, count: u32) -> i32 {
         let rows = match self {
-            Self::Basic => 5,
-            Self::Advanced => 10,
+            Self::Basic => 4,
+            Self::Advanced => 9,
             Self::Displays(_) => {
-                5 + i32::try_from(count.min(6)).unwrap_or_default() + i32::from(count > 6)
+                4 + i32::try_from(count.min(6)).unwrap_or_default() + i32::from(count > 6)
             }
             Self::Failed => 2,
             Self::Confirm | Self::Recording => 3,
@@ -87,8 +87,12 @@ impl Flyout {
             }
         }
         if !matches!(page, Page::Confirm | Page::Recording | Page::Failed) {
-            view.add(labels::RESET, Row::Button, Command::Show(Page::Confirm))?;
-            view.add(labels::EXIT, Row::Button, Command::Exit)?;
+            view.add(
+                labels::RESET,
+                Row::Footer(false),
+                Command::Show(Page::Confirm),
+            )?;
+            view.add(labels::EXIT, Row::Footer(true), Command::Exit)?;
         }
         view.window.show(
             view.top + 8,
@@ -176,10 +180,10 @@ impl Flyout {
     }
     fn add(&mut self, label: labels::Pair, row: Row, command: Command) -> Result<(), OverlayError> {
         self.window.push(label[self.language], row, self.top)?;
-        self.top += if matches!(row, Row::Slider(..)) {
-            52
-        } else {
-            40
+        self.top += match row {
+            Row::Slider(..) => 52,
+            Row::Footer(false) => 0,
+            _ => 40,
         };
         self.rows.push(command);
         Ok(())

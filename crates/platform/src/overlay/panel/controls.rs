@@ -18,6 +18,8 @@ use windows::{
 pub enum Row {
     /// Momentary action.
     Button,
+    /// One half of the two-action footer, right side when true.
+    Footer(bool),
     /// A selected effect segment.
     Segment,
     /// Two-state checkbox.
@@ -36,18 +38,23 @@ impl Panel {
     /// Returns the native child creation error.
     pub fn push(&mut self, label: &str, row: Row, top: i32) -> Result<(), OverlayError> {
         let style = match row {
-            Row::Button => 0,
+            Row::Button | Row::Footer(_) => 0,
             Row::Segment => windows::Win32::UI::WindowsAndMessaging::BS_RADIOBUTTON,
             Row::Switch(_) => BS_AUTOCHECKBOX,
             Row::Slider(max, position, value) => {
                 return self.slider(label, top, [max, position], value);
             }
         };
+        let area = match row {
+            Row::Footer(false) => [20, top, 156, 32],
+            Row::Footer(true) => [184, top, 156, 32],
+            _ => [20, top, 320, 32],
+        };
         let hwnd = self.child(
             w!("BUTTON"),
             label,
             style | WS_TABSTOP.0.cast_signed(),
-            [20, top, 320, 32],
+            area,
         )?;
         if matches!(row, Row::Switch(true) | Row::Segment) {
             // SAFETY: This child is a live checkbox. The state is BST_CHECKED.

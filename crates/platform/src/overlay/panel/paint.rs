@@ -150,7 +150,7 @@ fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind
     let Palette {
         surface,
         ink,
-        accent,
+        accent: color,
         ..
     } = PALETTE.get();
     let height = rect.bottom;
@@ -158,7 +158,6 @@ fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind
     let right = rect.right - unit;
     let left = right - 10 * unit;
     let middle = height / 2;
-    let color = accent;
     // SAFETY: All GDI objects are stock objects selected into this temporary paint DC.
     unsafe {
         SelectObject(dc, GetStockObject(DC_BRUSH));

@@ -60,7 +60,10 @@ pub mod labels {
     /// Clear a binding.
     pub const CLEAR: Pair = ["Clear shortcut", "Убрать сочетание"];
     /// Wait for a new chord.
-    pub const RECORD: Pair = ["Press a shortcut…", "Нажмите сочетание…"];
+    pub const RECORD: Pair = [
+        "Press a shortcut, e.g. Ctrl+F9",
+        "Нажмите сочетание, например Ctrl+F9",
+    ];
     /// Reset action.
     pub const RESET: Pair = ["Reset", "Сбросить"];
     /// Confirm within the flyout.
