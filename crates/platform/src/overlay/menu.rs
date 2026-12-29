@@ -1,21 +1,8 @@
-//! Native, per-monitor popup anchored to the notification area.
-use crate::labels;
-use windows::{
-    Win32::{
-        Foundation::{HWND, LPARAM, RECT, WPARAM},
-        UI::{
-            Shell::{NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect},
-            WindowsAndMessaging::{
-                AppendMenuW, CreatePopupMenu, MF_STRING, PostMessageW, SetForegroundWindow,
-                TPM_RETURNCMD, TPM_RIGHTBUTTON, TPMPARAMS, TrackPopupMenuEx, WM_NULL,
-            },
-        },
-    },
-    core::{HSTRING, Owned},
+//! Notification icon bounds for flyout placement.
+use windows::Win32::{
+    Foundation::{HWND, RECT},
+    UI::Shell::{NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect},
 };
-const PAUSE: usize = 1;
-const SETTINGS: usize = 2;
-const EXIT: usize = 3;
 pub(super) fn anchor(hwnd: HWND) -> RECT {
     let id = NOTIFYICONIDENTIFIER {
         cbSize: u32::try_from(size_of::<NOTIFYICONIDENTIFIER>()).unwrap_or_default(),
@@ -33,47 +20,5 @@ pub(super) fn anchor(hwnd: HWND) -> RECT {
         top: y,
         right: x,
         bottom: y,
-    }
-}
-pub(super) fn show(hwnd: HWND) -> windows::core::Result<()> {
-    let rect = anchor(hwnd);
-    let params = TPMPARAMS {
-        cbSize: u32::try_from(size_of::<TPMPARAMS>()).unwrap_or_default(),
-        rcExclude: rect,
-    };
-    let language = usize::from(crate::russian());
-    let label = [labels::PAUSE, labels::RESUME][usize::from(super::manually_paused())];
-    // SAFETY: The popup is newly created, holds only copied strings and is never attached.
-    let menu = unsafe { Owned::new(CreatePopupMenu()?) };
-    // SAFETY: The owner, menu and exclusion rectangle outlive the synchronous popup.
-    unsafe {
-        for (id, caption) in [
-            (PAUSE, label),
-            (SETTINGS, labels::SETTINGS),
-            (EXIT, labels::EXIT),
-        ] {
-            AppendMenuW(*menu, MF_STRING, id, &HSTRING::from(caption[language]))?;
-        }
-        let _ = SetForegroundWindow(hwnd);
-        let choice = TrackPopupMenuEx(
-            *menu,
-            (TPM_RETURNCMD | TPM_RIGHTBUTTON).0,
-            rect.left.midpoint(rect.right),
-            rect.top.midpoint(rect.bottom),
-            hwnd,
-            Some(&raw const params),
-        );
-        let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
-        select(usize::try_from(choice.0).ok());
-        Ok(())
-    }
-}
-
-fn select(choice: Option<usize>) {
-    match choice {
-        Some(PAUSE) => super::messages::toggle(),
-        Some(SETTINGS) => super::tray::request_panel(),
-        Some(EXIT) => super::quit(),
-        _ => {}
     }
 }

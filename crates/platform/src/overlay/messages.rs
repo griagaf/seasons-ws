@@ -41,7 +41,6 @@ pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
     let start = Instant::now();
     let mut message = MSG::default();
     loop {
-        super::tray::poll();
         if super::tray::pending() {
             return Ok(pending_change());
         }
