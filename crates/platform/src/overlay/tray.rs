@@ -52,10 +52,10 @@ fn snowflake() -> windows::core::Result<Owned<HICON>> {
         0x0000, 0x0180, 0x0990, 0x05a0, 0x23c4, 0x318c, 0x1db8, 0x07e0, 0x07e0, 0x1db8, 0x318c,
         0x23c4, 0x05a0, 0x0990, 0x0180, 0x0000,
     ];
-    let mut mask = [u8::MAX; 32];
-    for (row, out) in rows.windows(3).zip(mask.chunks_exact_mut(2).skip(1)) {
+    let mut mask = [[u8::MAX; 2]; 16];
+    for (row, out) in rows.array_windows::<3>().zip(mask.iter_mut().skip(1)) {
         let filled = row.iter().fold(0, |bits, unit| bits | unit);
-        out.copy_from_slice(&(!(filled | filled << 1 | filled >> 1)).to_be_bytes());
+        *out = (!(filled | filled << 1 | filled >> 1)).to_be_bytes();
     }
     let pixels = rows.map(u16::to_be_bytes);
     // SAFETY: Two aligned scan bytes per row for each of the two monochrome 16x16 planes.
@@ -66,7 +66,7 @@ fn snowflake() -> windows::core::Result<Owned<HICON>> {
             16,
             1,
             1,
-            mask.as_ptr(),
+            mask.as_flattened().as_ptr(),
             pixels.as_flattened().as_ptr(),
         )
     }?;
