@@ -17,11 +17,22 @@ use windows::Win32::{
     },
 };
 
-pub(super) fn install(hwnd: HWND, kind: usize) {
+#[repr(usize)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Part {
+    Action,
+    Switch,
+    Segment,
+    Caption,
+    Readout,
+    Rail,
+}
+
+pub(super) fn install(hwnd: HWND, kind: Part) {
     if !PALETTE.get().contrast {
         // SAFETY: The callback is static, data is scalar and native teardown removes the subclass.
         unsafe {
-            let _ = SetWindowSubclass(hwnd, Some(child), 1, kind);
+            let _ = SetWindowSubclass(hwnd, Some(child), 1, kind as usize);
         }
     }
 }
@@ -35,14 +46,26 @@ unsafe extern "system" fn child(
     kind: usize,
 ) -> LRESULT {
     if msg == WM_PAINT && !PALETTE.get().contrast {
-        draw(hwnd, kind);
+        let Some(&part) = [
+            Part::Action,
+            Part::Switch,
+            Part::Segment,
+            Part::Caption,
+            Part::Readout,
+            Part::Rail,
+        ]
+        .get(kind) else {
+            // SAFETY: An unknown subclass tag leaves the original message untouched.
+            return unsafe { DefSubclassProc(hwnd, msg, w, l) };
+        };
+        draw(hwnd, part);
         return LRESULT(0);
     }
     // SAFETY: Original arguments are forwarded on the subclass thread.
     unsafe { DefSubclassProc(hwnd, msg, w, l) }
 }
 
-fn draw(hwnd: HWND, kind: usize) {
+fn draw(hwnd: HWND, kind: Part) {
     let mut paint = PAINTSTRUCT::default();
     let mut bounds = RECT::default();
     let Palette { surface, ink, .. } = PALETTE.get();
@@ -54,7 +77,7 @@ fn draw(hwnd: HWND, kind: usize) {
         FillRect(dc, &raw const bounds, HBRUSH(GetStockObject(DC_BRUSH).0));
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, COLORREF(ink));
-        if kind == 5 {
+        if kind == Part::Rail {
             rail(hwnd, dc, bounds);
         }
         let font = SendMessageW(hwnd, WM_GETFONT, None, None);
@@ -64,7 +87,7 @@ fn draw(hwnd: HWND, kind: usize) {
                 font.0.cast_unsigned(),
             )),
         );
-        if kind != 5 {
+        if kind != Part::Rail {
             caption(hwnd, dc, bounds, kind);
         }
         if GetFocus() == hwnd {
@@ -74,7 +97,7 @@ fn draw(hwnd: HWND, kind: usize) {
         let _ = EndPaint(hwnd, &raw const paint);
     }
 }
-fn caption(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, bounds: RECT, kind: usize) {
+fn caption(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, bounds: RECT, kind: Part) {
     // SAFETY: Caption reads use a bounded UTF-16 buffer. Dispatch owns the paint DC.
     unsafe {
         let mut title = [0u16; 256];
@@ -82,26 +105,24 @@ fn caption(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, bounds: RECT, kin
         let mut text = bounds;
         let mut flags = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
         match kind {
-            1 => text.right -= bounds.bottom * 2,
-            3 => {}
-            4 => flags |= DT_RIGHT,
+            Part::Switch => text.right -= bounds.bottom * 2,
+            Part::Caption => {}
+            Part::Readout => flags |= DT_RIGHT,
             _ => flags |= DT_CENTER,
         }
-        if kind < 3 {
+        if matches!(kind, Part::Switch | Part::Action | Part::Segment) {
             decorate(hwnd, dc, bounds, kind);
         }
-        {
-            DrawTextW(
-                dc,
-                &mut title[..usize::try_from(count).unwrap_or_default().min(255)],
-                &raw mut text,
-                flags,
-            );
-        }
+        DrawTextW(
+            dc,
+            &mut title[..usize::try_from(count).unwrap_or_default().min(255)],
+            &raw mut text,
+            flags,
+        );
     }
 }
 
-fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind: usize) {
+fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind: Part) {
     use windows::Win32::{
         Graphics::Gdi::{DC_PEN, RoundRect, SetDCPenColor},
         UI::WindowsAndMessaging::BM_GETCHECK,
@@ -122,8 +143,12 @@ fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind
     unsafe {
         SelectObject(dc, GetStockObject(DC_BRUSH));
         SelectObject(dc, GetStockObject(DC_PEN));
-        if kind != 1 {
-            let edge = if kind == 2 { color } else { 0x0088_8888 };
+        if kind != Part::Switch {
+            let edge = if kind == Part::Segment {
+                color
+            } else {
+                0x0088_8888
+            };
             SetDCPenColor(dc, COLORREF(edge));
             let _ = RoundRect(dc, 0, 0, rect.right, height, unit * 3, unit * 3);
             return;

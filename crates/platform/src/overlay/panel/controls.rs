@@ -1,4 +1,5 @@
 //! Child creation in logical pixels and native tab order.
+use super::paint::Part;
 use super::{HWND, Panel};
 use crate::OverlayError;
 use windows::{
@@ -57,9 +58,9 @@ impl Panel {
         super::paint::install(
             hwnd,
             match row {
-                Row::Switch(_) => 1,
-                Row::Segment => 2,
-                _ => 0,
+                Row::Switch(_) => Part::Switch,
+                Row::Segment => Part::Segment,
+                _ => Part::Action,
             },
         );
         self.2.push(hwnd);
