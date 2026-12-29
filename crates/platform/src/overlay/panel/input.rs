@@ -46,7 +46,7 @@ pub(in crate::overlay) fn translate(message: &MSG) -> bool {
             return true;
         }
         if message.wParam.0 == usize::from(VK_RETURN.0) {
-            return false;
+            return activate(message.hwnd);
         }
     }
     // SAFETY: The live popup and message belong to this message pump.
@@ -91,4 +91,22 @@ fn chord(code: usize) -> Option<String> {
     }
     parts.push(&key);
     Some(parts.join("+"))
+}
+
+fn activate(child: HWND) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{BM_CLICK, GetClassNameW, SendMessageW};
+    let mut name = [0u16; 16];
+    // SAFETY: The destination is bounded and activation carries no pointers.
+    unsafe {
+        let count = GetClassNameW(child, &mut name);
+        if count == 6 && String::from_utf16_lossy(&name[..6]).eq_ignore_ascii_case("button") {
+            SendMessageW(child, BM_CLICK, None, None);
+            return true;
+        }
+    }
+    false
+}
+
+pub(in crate::overlay) fn visible() -> bool {
+    !ROOT.get().is_invalid()
 }
