@@ -4,12 +4,9 @@ use crate::OverlayError;
 use windows::{
     Win32::{
         Foundation::WPARAM,
-        UI::{
-            HiDpi::GetDpiForWindow,
-            WindowsAndMessaging::{
-                BM_SETCHECK, BS_AUTOCHECKBOX, CreateWindowExW, HMENU, SendMessageW,
-                WINDOW_EX_STYLE, WINDOW_STYLE, WS_CHILD, WS_TABSTOP, WS_VISIBLE,
-            },
+        UI::WindowsAndMessaging::{
+            BM_SETCHECK, BS_AUTOCHECKBOX, CreateWindowExW, HMENU, SendMessageW, WINDOW_EX_STYLE,
+            WINDOW_STYLE, WS_CHILD, WS_TABSTOP, WS_VISIBLE,
         },
     },
     core::{HSTRING, PCWSTR, w},
@@ -30,11 +27,7 @@ pub enum Row {
 
 impl Panel {
     pub(super) fn pixels(&self, units: i32) -> i32 {
-        // SAFETY: The panel is alive on its creating thread.
-        let dpi = unsafe { GetDpiForWindow(self.0) };
-        units
-            .saturating_mul(i32::try_from(dpi).unwrap_or(96))
-            .div_euclid(96)
+        units.saturating_mul(self.4).div_euclid(96)
     }
 
     /// Appends a named row in creation order.

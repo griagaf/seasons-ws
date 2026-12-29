@@ -7,10 +7,7 @@ use windows::{
             CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, CreateFontW, DEFAULT_CHARSET, DeleteObject,
             HFONT, OUT_DEFAULT_PRECIS,
         },
-        UI::{
-            HiDpi::GetDpiForWindow,
-            WindowsAndMessaging::{SendMessageW, WM_SETFONT},
-        },
+        UI::WindowsAndMessaging::{SendMessageW, WM_SETFONT},
     },
     core::w,
 };
@@ -18,9 +15,7 @@ use windows::{
 pub(super) struct Type([HFONT; 2]);
 
 impl Type {
-    pub(super) fn new(parent: HWND) -> Self {
-        // SAFETY: Parent is live and creation uses the monitor's effective DPI.
-        let dpi = i32::try_from(unsafe { GetDpiForWindow(parent) }).unwrap_or(96);
+    pub(super) fn new(dpi: i32) -> Self {
         Self([(14, 400), (20, 600)].map(|(size, weight)| {
             // SAFETY: The face name is static and the returned font belongs to the panel.
             unsafe {

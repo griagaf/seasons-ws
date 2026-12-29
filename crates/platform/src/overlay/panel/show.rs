@@ -54,7 +54,7 @@ impl Panel {
 #[test]
 fn hidden_dialog_releases_class_and_children() -> Result<(), OverlayError> {
     for _ in 0..3 {
-        let mut window = Panel::new()?;
+        let mut window = Panel::new(400)?;
         window.push("Test", super::Row::Switch(true), 16)?;
         window.push("Test", super::Row::Slider(10, 4, 20), 52)?;
         assert_eq!(window.click(), None);
@@ -81,6 +81,8 @@ fn negative_monitor_with_side_taskbar() {
             bottom: 800,
         },
     };
+    assert_eq!(placement.scale(192, 500), 153);
+    assert_eq!(placement.scale(120, 500), 120);
     let [x, y, w, h] = placement.bounds(540, 950);
     assert!((-1560..=-540).contains(&x));
     assert_eq!([y, w, h], [0, 540, 800]);

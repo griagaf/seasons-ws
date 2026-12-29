@@ -10,6 +10,7 @@ pub use controls::Row;
 pub(super) mod placement;
 
 use std::cell::Cell;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, WPARAM},
@@ -34,6 +35,7 @@ pub struct Panel(
     windows::Win32::Foundation::HINSTANCE,
     Vec<HWND>,
     font::Type,
+    i32,
 );
 
 impl Panel {
@@ -63,14 +65,14 @@ impl Panel {
     /// Allocates a hidden popup beside the notification icon.
     /// # Errors
     /// Returns the native class registration or window creation failure.
-    pub fn new() -> Result<Self, super::OverlayError> {
-        Self::create().map_err(|source| super::OverlayError {
+    pub fn new(height_units: i32) -> Result<Self, super::OverlayError> {
+        Self::create(height_units).map_err(|source| super::OverlayError {
             operation: "CreateWindowExW (panel)",
             source,
         })
     }
 
-    fn create() -> windows::core::Result<Self> {
+    fn create(height_units: i32) -> windows::core::Result<Self> {
         let [x, y, width, height] = placement::Placement::current().bounds(360, 400);
         // SAFETY: Class and window belong to the calling thread and use static names.
         unsafe {
@@ -106,7 +108,8 @@ impl Panel {
             theme::configure(hwnd);
             input::ROOT.set(hwnd);
             DISMISS.set(false);
-            Ok(Self(hwnd, module, Vec::new(), font::Type::new(hwnd)))
+            let dpi = placement::Placement::current().scale(GetDpiForWindow(hwnd), height_units);
+            Ok(Self(hwnd, module, Vec::new(), font::Type::new(dpi), dpi))
         }
     }
 }

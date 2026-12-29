@@ -21,6 +21,26 @@ pub enum Page {
     Displays(u32),
 }
 
+impl Page {
+    fn height(self, params: usize, count: u32) -> i32 {
+        let rows = match self {
+            Self::Basic => 5,
+            Self::Advanced => 10,
+            Self::Displays(_) => {
+                5 + i32::try_from(count.min(6)).unwrap_or_default() + i32::from(count > 6)
+            }
+            Self::Failed => 2,
+            Self::Confirm | Self::Recording => 3,
+        };
+        let sliders = if self == Self::Basic {
+            i32::try_from(params).unwrap_or_default()
+        } else {
+            0
+        };
+        24 + 40 * rows + 52 * sliders
+    }
+}
+
 /// Popup built from the host's current preferences and effect metadata.
 pub struct Flyout {
     window: Panel,
@@ -42,7 +62,7 @@ impl Flyout {
         count: u32,
     ) -> Result<Self, OverlayError> {
         let mut view = Self {
-            window: Panel::new()?,
+            window: Panel::new(page.height(specs.len(), count))?,
             rows: Vec::new(),
             top: 16,
             language: usize::from(seasons_platform::russian()),

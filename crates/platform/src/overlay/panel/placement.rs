@@ -64,3 +64,17 @@ impl Placement {
         ]
     }
 }
+
+impl Placement {
+    pub(super) fn scale(&self, dpi: u32, logical_height: i32) -> i32 {
+        let width = self.work.right.saturating_sub(self.work.left);
+        let height = self.work.bottom.saturating_sub(self.work.top);
+        let max_width = width.saturating_mul(96) / 360;
+        let max_height = height.saturating_mul(96) / logical_height.max(1);
+        i32::try_from(dpi)
+            .unwrap_or(96)
+            .min(max_width)
+            .min(max_height)
+            .max(1)
+    }
+}
