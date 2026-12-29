@@ -84,6 +84,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "seasons-ui"
+version = "0.1.0"
+dependencies = [
+ "seasons-core",
+ "seasons-platform",
+ "seasons-settings",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
