@@ -164,7 +164,7 @@ impl Preferences {
                 self.values.normalize();
             }
             Command::All | Command::Screen(_) => {
-                self.values.screens = actions::selection(&self.values.screens, self.count, command);
+                actions::select_displays(&mut self.values, self.count, command);
             }
             Command::Enabled => {
                 self.values.enabled = !self.values.enabled;
@@ -217,10 +217,12 @@ impl Preferences {
 
     fn refresh(&mut self, command: &seasons_ui::Command) {
         use seasons_ui::Command;
-        if let Command::Screen(n) = command {
-            self.show(seasons_ui::Page::Displays(n - ((n - 1) % 6)));
-        } else if *command == Command::All {
-            self.show(seasons_ui::Page::Displays(1));
+        if matches!(
+            command,
+            Command::Enabled | Command::All | Command::Screen(_)
+        ) && let Some(view) = &self.panel
+        {
+            view.sync_displays(&self.values);
         }
         if *command == Command::Reset {
             self.show(seasons_ui::Page::Basic);

@@ -29,25 +29,40 @@ pub(super) fn system(old: &Settings, reset: bool) -> std::io::Result<Settings> {
     Ok(defaults)
 }
 
-pub(super) fn selection(old: &[u32], count: u32, cmd: &seasons_ui::Command) -> Vec<u32> {
-    let seasons_ui::Command::Screen(n) = cmd else {
-        return Vec::new();
+pub(super) fn select_displays(values: &mut Settings, count: u32, cmd: &seasons_ui::Command) {
+    let seasons_ui::Command::Screen(number) = cmd else {
+        values.enabled = !values.enabled || !values.screens.is_empty();
+        values.screens.clear();
+        return;
     };
-    let mut list: Vec<_> = (1..=count)
-        .filter(|i| (old.is_empty() || old.contains(i)) != (i == n))
+    let selected: Vec<_> = (1..=count)
+        .filter(|i| {
+            let on = values.enabled && (values.screens.is_empty() || values.screens.contains(i));
+            on != (i == number)
+        })
         .collect();
-    if list.len() == usize::try_from(count).unwrap_or_default() {
-        list.clear();
+    values.enabled = !selected.is_empty();
+    values.screens = selected;
+    if values.screens.len() == usize::try_from(count).unwrap_or_default() {
+        values.screens.clear();
     }
-    list
 }
 
 #[test]
-fn displays_can_return_to_all() {
-    use seasons_ui::Command;
-    assert_eq!(selection(&[], 2, &Command::Screen(2)), [1]);
-    assert_eq!(selection(&[1], 2, &Command::Screen(2)), Vec::<u32>::new());
-    assert_eq!(selection(&[2], 2, &Command::All), Vec::<u32>::new());
+fn displays_can_toggle_through_none_one_and_all() {
+    use seasons_ui::Command::{All, Screen};
+    let mut values = Settings::default();
+    for (command, enabled, screens) in [
+        (Screen(2), true, vec![1]),
+        (Screen(1), false, vec![]),
+        (Screen(2), true, vec![2]),
+        (All, true, vec![]),
+        (All, false, vec![]),
+        (All, true, vec![]),
+    ] {
+        select_displays(&mut values, 2, &command);
+        assert_eq!((values.enabled, &values.screens), (enabled, &screens));
+    }
 }
 
 pub(super) fn parameter(saved: i64, spec: seasons_core::ParamSpec, value: i32) -> Option<i32> {

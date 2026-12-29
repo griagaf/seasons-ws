@@ -74,6 +74,16 @@ impl Panel {
         Ok(())
     }
 
+    /// Synchronizes the state of a one-based switch row.
+    pub fn set_checked(&self, id: usize, checked: bool) {
+        if let Some(hwnd) = id.checked_sub(1).and_then(|i| self.2.get(i)) {
+            // SAFETY: The control belongs to this panel and the message carries a scalar state.
+            unsafe {
+                SendMessageW(*hwnd, BM_SETCHECK, Some(WPARAM(usize::from(checked))), None);
+            }
+        }
+    }
+
     pub(super) fn child(
         &self,
         class: PCWSTR,

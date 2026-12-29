@@ -122,13 +122,14 @@ impl Flyout {
         self.add(labels::LESS, Row::Button, Command::Show(Page::Advanced))?;
         self.add(
             labels::ALL,
-            Row::Switch(values.screens.is_empty()),
+            Row::Switch(values.enabled && values.screens.is_empty()),
             Command::All,
         )?;
 
         for number in (first..=count).take(6) {
             let label = format!("{} {number}", labels::SCREEN[self.language]);
-            let checked = values.screens.is_empty() || values.screens.contains(&number);
+            let checked =
+                values.enabled && (values.screens.is_empty() || values.screens.contains(&number));
             self.window.push(&label, Row::Switch(checked), self.top)?;
             self.rows.push(Command::Screen(number));
             self.top += 40;
@@ -183,6 +184,21 @@ impl Flyout {
         };
         self.rows.push(command);
         Ok(())
+    }
+
+    /// Updates linked switches without replacing the focused control.
+    pub fn sync_displays(&self, values: &Settings) {
+        for (index, row) in self.rows.iter().enumerate() {
+            let checked = match row {
+                Command::Enabled => values.enabled,
+                Command::All => values.enabled && values.screens.is_empty(),
+                Command::Screen(n) => {
+                    values.enabled && (values.screens.is_empty() || values.screens.contains(n))
+                }
+                _ => continue,
+            };
+            self.window.set_checked(index + 1, checked);
+        }
     }
 
     /// Gives focus back to the current page on a subsequent launch.
