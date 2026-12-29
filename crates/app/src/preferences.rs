@@ -78,6 +78,7 @@ impl Preferences {
                 &self.values,
                 seasons_platform::labels::SNOW,
                 seasons_core::Snow::PARAMS,
+                seasons_ui::Page::Basic,
             ) {
                 Ok(view) => self.panel = Some(view),
                 Err(error) => diagnostic(&error),
@@ -91,6 +92,18 @@ impl Preferences {
         let command = view.poll()?;
         if command == Command::Exit {
             seasons_platform::quit();
+            return None;
+        }
+        if let Command::Show(page) = command {
+            self.panel = None;
+            self.panel = Flyout::open(
+                &self.values,
+                seasons_platform::labels::SNOW,
+                seasons_core::Snow::PARAMS,
+                page,
+            )
+            .map_err(|error| diagnostic(&error))
+            .ok();
             return None;
         }
         let timer = self.pending.as_mut()?;
@@ -109,6 +122,9 @@ impl Preferences {
                 *saved = i64::from(value);
                 update = Some((spec, value));
             }
+            Command::Wind => self.values.cursor_wind = !self.values.cursor_wind,
+            Command::Snowballs => self.values.snowballs = !self.values.snowballs,
+            Command::Fullscreen => self.values.pause_fullscreen = !self.values.pause_fullscreen,
             Command::Startup => {
                 let enabled = !self.values.autostart;
                 if let Err(error) = seasons_platform::set_autostart(enabled) {

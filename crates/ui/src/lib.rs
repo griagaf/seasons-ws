@@ -8,13 +8,15 @@
 //! assert_eq!(command, seasons_ui::Command::Reset);
 //! ```
 mod layout;
-pub use layout::Flyout;
+pub use layout::{Flyout, Page};
 use seasons_core::ParamSpec;
 use seasons_platform::Row;
 
 /// User intent, applied by the host after native dispatch returns.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
+    /// Navigate without changing settings.
+    Show(Page),
     /// Toggle animation.
     Enabled,
     /// Select a registered effect by key.

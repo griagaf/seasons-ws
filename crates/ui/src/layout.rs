@@ -3,6 +3,18 @@ use super::{Command, ParamSpec, Row, parameter};
 use seasons_platform::{OverlayError, Panel, labels};
 use seasons_settings::Settings;
 
+/// Expanded groups replace the parameter rows to fit a compact work area.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Page {
+    /// Effect controls.
+    #[default]
+    Basic,
+    /// Interaction and Windows preferences.
+    Advanced,
+    /// Require a second action before applying a reset.
+    Confirm,
+}
+
 /// Popup built from the host's current preferences and effect metadata.
 pub struct Flyout {
     window: Panel,
@@ -20,6 +32,7 @@ impl Flyout {
         values: &Settings,
         effect: labels::Pair,
         specs: &[ParamSpec],
+        page: Page,
     ) -> Result<Self, OverlayError> {
         let mut view = Self {
             window: Panel::new()?,
@@ -28,20 +41,58 @@ impl Flyout {
             language: usize::from(seasons_platform::russian()),
         };
         view.add(labels::NAME, Row::Switch(values.enabled), Command::Enabled)?;
-        view.add(effect, Row::Button, Command::Effect(values.effect.clone()))?;
+        match page {
+            Page::Basic => view.basic(values, effect, specs)?,
+            Page::Advanced => view.advanced(values)?,
+            Page::Confirm => {
+                view.add(labels::CANCEL, Row::Button, Command::Show(Page::Basic))?;
+                view.add(labels::CONFIRM, Row::Button, Command::Reset)?;
+            }
+        }
+        if page != Page::Confirm {
+            view.add(labels::RESET, Row::Button, Command::Show(Page::Confirm))?;
+            view.add(labels::EXIT, Row::Button, Command::Exit)?;
+        }
+        view.window
+            .show(view.top + 8, if page == Page::Basic { 1 } else { 2 })?;
+        Ok(view)
+    }
+
+    fn basic(
+        &mut self,
+        values: &Settings,
+        effect: labels::Pair,
+        specs: &[ParamSpec],
+    ) -> Result<(), OverlayError> {
+        self.add(effect, Row::Button, Command::Effect(values.effect.clone()))?;
         for &spec in specs {
             let value = spec.initial();
-            view.add(
+            self.add(
                 spec.titles(),
                 parameter(values, spec),
                 Command::Parameter(spec, value),
             )?;
         }
-        view.add(labels::EXIT, Row::Button, Command::Exit)?;
-        view.window.show(view.top + 8, 1)?;
-        Ok(view)
+
+        self.add(labels::MORE, Row::Button, Command::Show(Page::Advanced))
     }
 
+    fn advanced(&mut self, values: &Settings) -> Result<(), OverlayError> {
+        self.add(labels::LESS, Row::Button, Command::Show(Page::Basic))?;
+        for (caption, value, action) in [
+            (labels::WIND, values.cursor_wind, Command::Wind),
+            (labels::BALLS, values.snowballs, Command::Snowballs),
+            (
+                labels::FULLSCREEN,
+                values.pause_fullscreen,
+                Command::Fullscreen,
+            ),
+            (labels::START, values.autostart, Command::Startup),
+        ] {
+            self.add(caption, Row::Switch(value), action)?;
+        }
+        Ok(())
+    }
     fn add(&mut self, label: labels::Pair, row: Row, command: Command) -> Result<(), OverlayError> {
         self.window.push(label[self.language], row, self.top)?;
         self.top += if matches!(row, Row::Slider(..)) {
