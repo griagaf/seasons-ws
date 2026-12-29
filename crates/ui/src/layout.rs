@@ -13,6 +13,8 @@ pub enum Page {
     Advanced,
     /// Require a second action before applying a reset.
     Confirm,
+    /// First display number on the current page.
+    Displays(u32),
 }
 
 /// Popup built from the host's current preferences and effect metadata.
@@ -33,6 +35,7 @@ impl Flyout {
         effect: labels::Pair,
         specs: &[ParamSpec],
         page: Page,
+        count: u32,
     ) -> Result<Self, OverlayError> {
         let mut view = Self {
             window: Panel::new()?,
@@ -43,6 +46,7 @@ impl Flyout {
         view.add(labels::NAME, Row::Switch(values.enabled), Command::Enabled)?;
         match page {
             Page::Basic => view.basic(values, effect, specs)?,
+            Page::Displays(first) => view.displays(values, first, count)?,
             Page::Advanced => view.advanced(values)?,
             Page::Confirm => {
                 view.add(labels::CANCEL, Row::Button, Command::Show(Page::Basic))?;
@@ -77,8 +81,40 @@ impl Flyout {
         self.add(labels::MORE, Row::Button, Command::Show(Page::Advanced))
     }
 
+    fn displays(&mut self, values: &Settings, first: u32, count: u32) -> Result<(), OverlayError> {
+        const PAGE_SIZE: u32 = 6;
+        self.add(labels::LESS, Row::Button, Command::Show(Page::Advanced))?;
+        self.add(
+            labels::ALL,
+            Row::Switch(values.screens.is_empty()),
+            Command::All,
+        )?;
+
+        for number in (first..=count).take(6) {
+            let label = format!("{} {number}", labels::SCREEN[self.language]);
+            let checked = values.screens.is_empty() || values.screens.contains(&number);
+            self.window.push(&label, Row::Switch(checked), self.top)?;
+            self.rows.push(Command::Screen(number));
+            self.top += 40;
+        }
+        if count > PAGE_SIZE {
+            let next = first.saturating_add(PAGE_SIZE);
+            self.add(
+                labels::NEXT,
+                Row::Button,
+                Command::Show(Page::Displays(if next > count { 1 } else { next })),
+            )?;
+        }
+        Ok(())
+    }
+
     fn advanced(&mut self, values: &Settings) -> Result<(), OverlayError> {
         self.add(labels::LESS, Row::Button, Command::Show(Page::Basic))?;
+        self.add(
+            labels::SCREEN,
+            Row::Button,
+            Command::Show(Page::Displays(1)),
+        )?;
         for (caption, value, action) in [
             (labels::WIND, values.cursor_wind, Command::Wind),
             (labels::BALLS, values.snowballs, Command::Snowballs),

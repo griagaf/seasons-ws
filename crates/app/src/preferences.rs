@@ -11,6 +11,7 @@ pub(crate) struct Preferences {
     pending: Option<PendingSave>,
     panel: Option<seasons_ui::Flyout>,
     pub(crate) rebuild: bool,
+    pub(crate) count: u32,
 }
 
 impl Preferences {
@@ -22,6 +23,7 @@ impl Preferences {
             pending: None,
             panel: None,
             rebuild: false,
+            count: 0,
         };
         let dir = match log::directory("APPDATA") {
             Ok(dir) => dir,
@@ -56,6 +58,7 @@ impl Preferences {
             pending: Some(timer),
             panel: None,
             rebuild: false,
+            count: 0,
         }
     }
 
@@ -91,7 +94,7 @@ impl Preferences {
             self.show(page);
             return None;
         }
-        self.apply(command, now)
+        self.apply(&command, now)
     }
 
     fn show(&mut self, page: seasons_ui::Page) {
@@ -101,6 +104,7 @@ impl Preferences {
             seasons_platform::labels::SNOW,
             seasons_core::Snow::PARAMS,
             page,
+            self.count,
         )
         .map_err(|error| diagnostic(&error))
         .ok();
@@ -108,17 +112,21 @@ impl Preferences {
 
     fn apply(
         &mut self,
-        command: seasons_ui::Command,
+        command: &seasons_ui::Command,
         now: Instant,
     ) -> Option<(seasons_core::ParamSpec, i32)> {
         use seasons_ui::Command;
         let timer = self.pending.as_mut()?;
         let mut update = None;
-        let reset = command == Command::Reset;
-        match command {
-            Command::Effect(key) if key == "snow" && key != self.values.effect => {
-                self.values.effect = key;
+        let reset = *command == Command::Reset;
+        match *command {
+            Command::Effect(ref key) if key == "snow" && key != &self.values.effect => {
+                self.values.effect.clone_from(key);
                 self.values.normalize();
+                self.rebuild = true;
+            }
+            Command::All | Command::Screen(_) => {
+                self.values.screens = selection(&self.values.screens, self.count, command);
                 self.rebuild = true;
             }
             Command::Enabled => {
@@ -167,6 +175,11 @@ impl Preferences {
             _ => return None,
         }
         timer.changed(now);
+        if let Command::Screen(n) = command {
+            self.show(seasons_ui::Page::Displays(n - ((n - 1) % 6)));
+        } else if *command == Command::All {
+            self.show(seasons_ui::Page::Displays(1));
+        }
         if reset {
             self.show(seasons_ui::Page::Basic);
         }
@@ -187,4 +200,25 @@ fn diagnostic(error: &impl std::fmt::Display) {
     if log::record(&message).is_err() {
         eprintln!("{message}");
     }
+}
+
+fn selection(old: &[u32], count: u32, cmd: &seasons_ui::Command) -> Vec<u32> {
+    let seasons_ui::Command::Screen(n) = cmd else {
+        return Vec::new();
+    };
+    let mut list: Vec<_> = (1..=count)
+        .filter(|i| (old.is_empty() || old.contains(i)) != (i == n))
+        .collect();
+    if list.len() == usize::try_from(count).unwrap_or_default() {
+        list.clear();
+    }
+    list
+}
+
+#[test]
+fn displays_can_return_to_all() {
+    use seasons_ui::Command;
+    assert_eq!(selection(&[], 2, &Command::Screen(2)), [1]);
+    assert_eq!(selection(&[1], 2, &Command::Screen(2)), Vec::<u32>::new());
+    assert_eq!(selection(&[2], 2, &Command::All), Vec::<u32>::new());
 }

@@ -97,6 +97,7 @@ pub fn run(
     overlays: &[Overlay<'_>],
     preferences: &mut crate::preferences::Preferences,
 ) -> Result<SessionEnd, RunError> {
+    preferences.count = u32::try_from(overlays.len()).unwrap_or_default();
     preferences.rebuild = false;
     let mut group = ScreenGroup::new(overlays, &preferences.values);
     if group.screens.is_empty() {
