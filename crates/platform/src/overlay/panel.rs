@@ -141,6 +141,14 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         theme::background(hwnd);
         return LRESULT(0);
     }
+    if matches!(
+        msg,
+        windows::Win32::UI::WindowsAndMessaging::WM_SETTINGCHANGE
+            | windows::Win32::UI::WindowsAndMessaging::WM_THEMECHANGED
+            | windows::Win32::UI::WindowsAndMessaging::WM_SYSCOLORCHANGE
+    ) {
+        DISMISS.set(true);
+    }
     input::receive(msg, w.0, l.0);
     // SAFETY: Unhandled messages retain the original dispatch arguments.
     unsafe { DefWindowProcW(hwnd, msg, w, l) }

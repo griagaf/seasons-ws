@@ -100,7 +100,7 @@ fn negative_monitor_with_side_taskbar() {
 
 pub(super) fn fade(hwnd: super::HWND, hide: bool) -> bool {
     let mut enabled = windows::core::BOOL::default();
-    if super::theme::PALETTE.get().3 {
+    if super::theme::PALETTE.get().contrast {
         return false;
     }
     // SAFETY: The flag is a BOOL output and the popup belongs to this thread.

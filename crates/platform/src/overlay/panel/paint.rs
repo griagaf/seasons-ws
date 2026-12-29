@@ -1,5 +1,8 @@
 //! Override paint only. Native controls keep focus, capture and accessible roles.
-use super::{HWND, LPARAM, LRESULT, WPARAM, theme::PALETTE};
+use super::{
+    HWND, LPARAM, LRESULT, WPARAM,
+    theme::{PALETTE, Palette},
+};
 use windows::Win32::{
     Foundation::{COLORREF, RECT},
     Graphics::Gdi::{
@@ -15,7 +18,7 @@ use windows::Win32::{
 };
 
 pub(super) fn install(hwnd: HWND, kind: usize) {
-    if !PALETTE.get().3 {
+    if !PALETTE.get().contrast {
         // SAFETY: The callback is static, data is scalar and native teardown removes the subclass.
         unsafe {
             let _ = SetWindowSubclass(hwnd, Some(child), 1, kind);
@@ -31,7 +34,7 @@ unsafe extern "system" fn child(
     _id: usize,
     kind: usize,
 ) -> LRESULT {
-    if msg == WM_PAINT {
+    if msg == WM_PAINT && !PALETTE.get().contrast {
         draw(hwnd, kind);
         return LRESULT(0);
     }
@@ -42,7 +45,7 @@ unsafe extern "system" fn child(
 fn draw(hwnd: HWND, kind: usize) {
     let mut paint = PAINTSTRUCT::default();
     let mut bounds = RECT::default();
-    let (surface, ink, _, _, _) = PALETTE.get();
+    let Palette { surface, ink, .. } = PALETTE.get();
     // SAFETY: Paint DC and window belong to this dispatch. Stock objects are borrowed.
     unsafe {
         let dc = BeginPaint(hwnd, &raw mut paint);
@@ -94,13 +97,18 @@ fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind
         Graphics::Gdi::{DC_PEN, RoundRect, SetDCPenColor},
         UI::WindowsAndMessaging::BM_GETCHECK,
     };
-    let (surface, ink, accent, _, _) = PALETTE.get();
+    let Palette {
+        surface,
+        ink,
+        accent,
+        ..
+    } = PALETTE.get();
     let height = rect.bottom;
     let unit = (height / 8).max(1);
     let right = rect.right - unit;
     let left = right - 10 * unit;
     let middle = height / 2;
-    let color = if accent == 0 { 0x00d4_7800 } else { accent };
+    let color = accent;
     // SAFETY: All GDI objects are stock objects selected into this temporary paint DC.
     unsafe {
         SelectObject(dc, GetStockObject(DC_BRUSH));
@@ -157,7 +165,12 @@ fn rail(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT) {
         Graphics::Gdi::{DC_PEN, RoundRect, SetDCPenColor},
         UI::Controls::TBM_GETTHUMBRECT,
     };
-    let (surface, ink, accent, _, _) = PALETTE.get();
+    let Palette {
+        surface,
+        ink,
+        accent,
+        ..
+    } = PALETTE.get();
     let mut thumb = RECT::default();
     let mid = rect.bottom / 2;
     let unit = (rect.bottom / 12).max(1);

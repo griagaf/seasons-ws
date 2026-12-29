@@ -25,7 +25,18 @@ fn attribute(hwnd: HWND, key: DWMWINDOWATTRIBUTE, value: i32) -> bool {
     unsafe { DwmSetWindowAttribute(hwnd, key, (&raw const value).cast(), 4).is_ok() }
 }
 
-thread_local! {pub(super) static PALETTE:super::Cell<(u32,u32,u32,bool,bool)>=super::Cell::default();}
+#[derive(Clone, Copy, Default)]
+pub(super) struct Palette {
+    pub(super) surface: u32,
+    pub(super) ink: u32,
+    pub(super) accent: u32,
+    pub(super) contrast: bool,
+    pub(super) glass: bool,
+}
+
+thread_local! {
+    pub(super) static PALETTE: super::Cell<Palette> = super::Cell::default();
+}
 
 fn preferences() -> (bool, bool, u32) {
     let mut accessibility = HIGHCONTRASTW {
@@ -82,7 +93,14 @@ pub(super) fn configure(hwnd: HWND) {
     } else {
         (0x00f8_f8f8, 0x0018_1818)
     };
-    PALETTE.set((surface, ink, accent, contrast, glass));
+    let accent = if accent == 0 { 0x00d4_7800 } else { accent };
+    PALETTE.set(Palette {
+        surface,
+        ink,
+        accent,
+        contrast,
+        glass,
+    });
 }
 
 pub(super) fn background(hwnd: HWND) {
@@ -93,7 +111,12 @@ pub(super) fn background(hwnd: HWND) {
             GetSysColorBrush, HBRUSH, PAINTSTRUCT, SetDCBrushColor,
         },
     };
-    let (surface, _, _, contrast, glass) = PALETTE.get();
+    let Palette {
+        surface,
+        contrast,
+        glass,
+        ..
+    } = PALETTE.get();
     let mut paint = PAINTSTRUCT::default();
     // SAFETY: Begin and end bracket a single WM_PAINT. Both brushes are borrowed.
     unsafe {

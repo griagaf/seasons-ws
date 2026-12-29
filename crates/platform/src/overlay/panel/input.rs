@@ -20,7 +20,9 @@ pub(super) fn receive(message: u32, id: usize, data: isize) {
     match message {
         WM_COMMAND if id < 65536 && data != 0 => INPUT.set(Some(id)),
         WM_HSCROLL => SLIDE.set(data.cast_unsigned()),
-        WM_DPICHANGED => DISMISS.set(true),
+        WM_DPICHANGED | windows::Win32::UI::WindowsAndMessaging::WM_DISPLAYCHANGE => {
+            DISMISS.set(true);
+        }
         _ => {}
     }
 }
