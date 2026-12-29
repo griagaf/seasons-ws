@@ -3,6 +3,7 @@ mod controls;
 mod font;
 pub(super) mod input;
 mod paint;
+mod rail;
 mod show;
 mod slider;
 mod theme;
