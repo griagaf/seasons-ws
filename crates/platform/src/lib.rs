@@ -3,7 +3,7 @@
 
 mod console;
 mod language;
-pub use language::russian;
+pub use language::{labels, russian};
 mod startup;
 pub use startup::set_autostart;
 mod overlay;

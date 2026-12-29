@@ -1,4 +1,5 @@
 //! Native, per-monitor popup anchored to the notification area.
+use crate::labels;
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, RECT, WPARAM},
@@ -11,7 +12,7 @@ use windows::{
             },
         },
     },
-    core::{Owned, w},
+    core::{HSTRING, Owned},
 };
 const PAUSE: usize = 1;
 const RUN: usize = 2;
@@ -56,23 +57,34 @@ pub(super) fn show(hwnd: HWND) -> windows::core::Result<()> {
         cbSize: u32::try_from(size_of::<TPMPARAMS>()).unwrap_or_default(),
         rcExclude: rect,
     };
+    let language = usize::from(crate::russian());
     let label = if super::manually_paused() {
-        w!("Продолжить")
+        labels::RESUME
     } else {
-        w!("Пауза")
+        labels::PAUSE
     };
     // SAFETY: The popup is newly created, holds only copied strings and is never attached.
     let menu = unsafe { Owned::new(CreatePopupMenu()?) };
     // SAFETY: The owner, menu and exclusion rectangle outlive the synchronous popup.
     unsafe {
-        AppendMenuW(*menu, MF_STRING, PAUSE, label)?;
+        AppendMenuW(*menu, MF_STRING, PAUSE, &HSTRING::from(label[language]))?;
         let check = if STARTUP.get() {
             MF_CHECKED
         } else {
             MF_UNCHECKED
         };
-        AppendMenuW(*menu, MF_STRING | check, RUN, w!("Автозапуск"))?;
-        AppendMenuW(*menu, MF_STRING, EXIT, w!("Выход"))?;
+        AppendMenuW(
+            *menu,
+            MF_STRING | check,
+            RUN,
+            &HSTRING::from(labels::START[language]),
+        )?;
+        AppendMenuW(
+            *menu,
+            MF_STRING,
+            EXIT,
+            &HSTRING::from(labels::EXIT[language]),
+        )?;
         let _ = SetForegroundWindow(hwnd);
         let choice = TrackPopupMenuEx(
             *menu,

@@ -20,3 +20,55 @@ fn language_ignores_region_and_falls_back_to_english() {
     assert!(!primary_is_russian(0x0409));
     assert!(!primary_is_russian(0));
 }
+
+/// Shared tray and flyout captions in English and Russian.
+pub mod labels {
+    /// Localized text in English and Russian order.
+    pub type Pair = [&'static str; 2];
+    /// Application name.
+    pub const NAME: Pair = ["Seasons", "Seasons"];
+    /// Manual pause.
+    pub const PAUSE: Pair = ["Pause", "Пауза"];
+    /// End manual pause.
+    pub const RESUME: Pair = ["Resume", "Продолжить"];
+    /// Show flyout.
+    pub const SETTINGS: Pair = ["Settings", "Настройки"];
+    /// Quit application.
+    pub const EXIT: Pair = ["Exit", "Выход"];
+    /// First installed effect.
+    pub const SNOW: Pair = ["Snow", "Снег"];
+    /// Expand secondary settings.
+    pub const MORE: Pair = ["Advanced   +", "Дополнительно   +"];
+    /// Collapse secondary settings.
+    pub const LESS: Pair = ["Advanced   −", "Дополнительно   −"];
+    /// Cursor gusts.
+    pub const WIND: Pair = ["Cursor wind", "Ветер от курсора"];
+    /// Molding.
+    pub const BALLS: Pair = ["Snowballs", "Снежки"];
+    /// All connected screens.
+    pub const ALL: Pair = ["All displays", "Все экраны"];
+    /// One numbered display.
+    pub const SCREEN: Pair = ["Display", "Экран"];
+    /// Full-screen applications.
+    pub const FULLSCREEN: Pair = ["Pause in full screen", "Пауза на полном экране"];
+    /// Run at logon.
+    pub const START: Pair = ["Start at sign-in", "Автозапуск"];
+    /// Pause binding.
+    pub const KEY: Pair = ["Pause shortcut", "Клавиша паузы"];
+    /// No binding.
+    pub const NONE: Pair = ["None", "Нет"];
+    /// Clear a binding.
+    pub const CLEAR: Pair = ["Clear shortcut", "Убрать сочетание"];
+    /// Wait for a new chord.
+    pub const RECORD: Pair = ["Press a shortcut…", "Нажмите сочетание…"];
+    /// Reset action.
+    pub const RESET: Pair = ["Reset", "Сбросить"];
+    /// Confirm within the flyout.
+    pub const CONFIRM: Pair = ["Restore defaults?", "Вернуть исходные настройки?"];
+    /// Decline reset.
+    pub const CANCEL: Pair = ["Cancel", "Отмена"];
+    /// Failed system operation.
+    pub const FAILURE: Pair = ["Could not change setting", "Не удалось изменить настройку"];
+    /// Continue to the following display.
+    pub const NEXT: Pair = ["Next display", "Следующий экран"];
+}
