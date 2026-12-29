@@ -57,6 +57,16 @@ fn hidden_dialog_releases_class_and_children() -> Result<(), OverlayError> {
         let mut window = Panel::new(400)?;
         window.push("Test", super::Row::Switch(true), 16)?;
         window.push("Test", super::Row::Slider(10, 4, 20), 52)?;
+        // SAFETY: The first live child is a checkbox and BM_CLICK needs no input pointers.
+        unsafe {
+            windows::Win32::UI::WindowsAndMessaging::SendMessageW(
+                window.2[0],
+                windows::Win32::UI::WindowsAndMessaging::BM_CLICK,
+                None,
+                None,
+            );
+        }
+        assert_eq!(window.click(), Some(1));
         assert_eq!(window.click(), None);
         assert_eq!(window.slide(), None);
         assert!(!window.dismissed());

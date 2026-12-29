@@ -36,7 +36,7 @@ impl Panel {
     pub fn push(&mut self, label: &str, row: Row, top: i32) -> Result<(), OverlayError> {
         let style = match row {
             Row::Button => 0,
-            Row::Segment => windows::Win32::UI::WindowsAndMessaging::BS_AUTORADIOBUTTON,
+            Row::Segment => windows::Win32::UI::WindowsAndMessaging::BS_RADIOBUTTON,
             Row::Switch(_) => BS_AUTOCHECKBOX,
             Row::Slider(max, position, value) => {
                 return self.slider(label, top, [max, position], value);
@@ -75,7 +75,11 @@ impl Panel {
     ) -> Result<HWND, OverlayError> {
         let [x, y, width, height] = bounds.map(|unit| self.pixels(unit));
         let text = HSTRING::from(label);
-        let id = self.2.len() + 1;
+        let id = if style.cast_unsigned() & WS_TABSTOP.0 == 0 {
+            0
+        } else {
+            self.2.len() + 1
+        };
         // SAFETY: Parent owns the child. The system copies the temporary title on creation.
         let control = unsafe {
             CreateWindowExW(

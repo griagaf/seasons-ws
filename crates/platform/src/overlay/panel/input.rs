@@ -26,6 +26,7 @@ pub(super) fn receive(message: u32, id: usize, data: isize) {
 }
 
 pub(in crate::overlay) fn translate(message: &MSG) -> bool {
+    const PRIOR_DOWN: isize = 1 << 30;
     let root = ROOT.get();
     if root.is_invalid()
         // SAFETY: IsChild only compares opaque handles.
@@ -34,6 +35,9 @@ pub(in crate::overlay) fn translate(message: &MSG) -> bool {
         return false;
     }
     if matches!(message.message, WM_KEYDOWN | WM_SYSKEYDOWN) {
+        if message.lParam.0 & PRIOR_DOWN != 0 && message.wParam.0 == usize::from(VK_RETURN.0) {
+            return true;
+        }
         if message.wParam.0 == usize::from(VK_ESCAPE.0) {
             DISMISS.set(true);
             return true;
@@ -67,17 +71,24 @@ pub(in crate::overlay) fn pending() -> bool {
 }
 
 fn chord(code: usize) -> Option<String> {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetKeyState, VK_CONTROL, VK_F1, VK_F24, VK_MENU, VK_SHIFT,
-    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_F1, VK_F24};
     let vk = u16::try_from(code).ok()?;
-    let letter = u8::try_from(vk).ok().filter(u8::is_ascii_alphanumeric);
+    let letter = u8::try_from(vk)
+        .ok()
+        .filter(|v| v.is_ascii_uppercase() || v.is_ascii_digit());
     let key = if let Some(ch) = letter {
         char::from(ch).to_string()
     } else if (VK_F1.0..=VK_F24.0).contains(&vk) {
         format!("F{}", vk - VK_F1.0 + 1)
     } else {
         return None;
+    };
+    modifiers(&key)
+}
+
+fn modifiers(key: &str) -> Option<String> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
     };
     let mut parts = Vec::new();
     for (modifier, label) in [(VK_CONTROL, "Ctrl"), (VK_MENU, "Alt"), (VK_SHIFT, "Shift")] {
@@ -86,10 +97,14 @@ fn chord(code: usize) -> Option<String> {
             parts.push(label);
         }
     }
+    // SAFETY: Both keys are fixed virtual modifiers in the current thread queue.
+    if unsafe { GetKeyState(i32::from(VK_LWIN.0)) | GetKeyState(i32::from(VK_RWIN.0)) } < 0 {
+        parts.push("Win");
+    }
     if parts.is_empty() {
         return None;
     }
-    parts.push(&key);
+    parts.push(key);
     Some(parts.join("+"))
 }
 
