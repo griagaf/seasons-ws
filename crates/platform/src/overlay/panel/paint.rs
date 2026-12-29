@@ -64,6 +64,19 @@ fn draw(hwnd: HWND, kind: usize) {
                 font.0.cast_unsigned(),
             )),
         );
+        if kind != 5 {
+            caption(hwnd, dc, bounds, kind);
+        }
+        if GetFocus() == hwnd {
+            let _ = DrawFocusRect(dc, &raw const bounds);
+        }
+        SelectObject(dc, old);
+        let _ = EndPaint(hwnd, &raw const paint);
+    }
+}
+fn caption(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, bounds: RECT, kind: usize) {
+    // SAFETY: Caption reads use a bounded UTF-16 buffer. Dispatch owns the paint DC.
+    unsafe {
         let mut title = [0u16; 256];
         let count = GetWindowTextW(hwnd, &mut title);
         let mut text = bounds;
@@ -77,7 +90,7 @@ fn draw(hwnd: HWND, kind: usize) {
         if kind < 3 {
             decorate(hwnd, dc, bounds, kind);
         }
-        if kind != 5 {
+        {
             DrawTextW(
                 dc,
                 &mut title[..usize::try_from(count).unwrap_or_default().min(255)],
@@ -85,13 +98,9 @@ fn draw(hwnd: HWND, kind: usize) {
                 flags,
             );
         }
-        if GetFocus() == hwnd {
-            let _ = DrawFocusRect(dc, &raw const bounds);
-        }
-        SelectObject(dc, old);
-        let _ = EndPaint(hwnd, &raw const paint);
     }
 }
+
 fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind: usize) {
     use windows::Win32::{
         Graphics::Gdi::{DC_PEN, RoundRect, SetDCPenColor},
@@ -122,6 +131,18 @@ fn decorate(hwnd: HWND, dc: windows::Win32::Graphics::Gdi::HDC, rect: RECT, kind
         let on = SendMessageW(hwnd, BM_GETCHECK, None, None).0 == 1;
         SetDCBrushColor(dc, COLORREF(if on { color } else { surface }));
         SetDCPenColor(dc, COLORREF(if on { color } else { ink }));
+        thumb(dc, [left, right, middle, unit], on);
+    }
+}
+
+fn thumb(dc: windows::Win32::Graphics::Gdi::HDC, geometry: [i32; 4], on: bool) {
+    use windows::Win32::Graphics::Gdi::{RoundRect, SetDCPenColor};
+    let [left, right, middle, unit] = geometry;
+    let Palette {
+        accent: color, ink, ..
+    } = PALETTE.get();
+    // SAFETY: The parent paint operation has selected both stock objects.
+    unsafe {
         let _ = RoundRect(
             dc,
             left,
