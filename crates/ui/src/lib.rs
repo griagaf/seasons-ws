@@ -7,6 +7,8 @@
 //! let command = seasons_ui::Command::Reset;
 //! assert_eq!(command, seasons_ui::Command::Reset);
 //! ```
+mod layout;
+pub use layout::Flyout;
 use seasons_core::ParamSpec;
 use seasons_platform::Row;
 
