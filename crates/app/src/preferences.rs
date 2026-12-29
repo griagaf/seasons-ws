@@ -5,6 +5,7 @@ use std::time::Instant;
 use seasons_settings::{self as settings, Loaded, PendingSave, Settings};
 
 use crate::log;
+mod actions;
 
 pub(crate) struct Preferences {
     pub(crate) values: Settings,
@@ -175,35 +176,16 @@ impl Preferences {
             Command::Wind => self.values.cursor_wind = !self.values.cursor_wind,
             Command::Snowballs => self.values.snowballs = !self.values.snowballs,
             Command::Fullscreen => self.values.pause_fullscreen = !self.values.pause_fullscreen,
-            Command::Reset => {
-                let mut defaults = Settings::default();
-                defaults.normalize();
-                if self.values.autostart
-                    && let Err(error) = seasons_platform::set_autostart(false)
-                {
-                    diagnostic(&error);
-                    self.show(seasons_ui::Page::Failed);
-                    return None;
+            Command::Reset | Command::Startup => {
+                match actions::system(&self.values, reset) {
+                    Ok(settings) => self.values = settings,
+                    Err(error) => {
+                        diagnostic(&error);
+                        self.show(seasons_ui::Page::Failed);
+                        return None;
+                    }
                 }
-                if !self.values.pause_hotkey.is_empty()
-                    && let Err(error) = seasons_platform::replace_pause("")
-                {
-                    diagnostic(&error);
-                    self.show(seasons_ui::Page::Failed);
-                    return None;
-                }
-                defaults.emergency_exit = self.values.emergency_exit;
-                self.values = defaults;
-                self.rebuild = true;
-            }
-            Command::Startup => {
-                let enabled = !self.values.autostart;
-                if let Err(error) = seasons_platform::set_autostart(enabled) {
-                    diagnostic(&error);
-                    self.show(seasons_ui::Page::Failed);
-                    return None;
-                }
-                self.values.autostart = enabled;
+                self.rebuild |= reset;
             }
             _ => return None,
         }
