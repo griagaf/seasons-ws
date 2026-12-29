@@ -80,6 +80,9 @@ fn idle(preferences: &mut crate::preferences::Preferences) -> Result<SessionEnd,
     const IDLE_INTERVAL: Duration = Duration::from_millis(500);
     loop {
         preferences.poll(Instant::now());
+        if preferences.rebuild {
+            return Ok(SessionEnd::DisplaysChanged);
+        }
         if let Some(end) = seasons_platform::wait(IDLE_INTERVAL)? {
             return Ok(end);
         }
@@ -94,6 +97,7 @@ pub fn run(
     overlays: &[Overlay<'_>],
     preferences: &mut crate::preferences::Preferences,
 ) -> Result<SessionEnd, RunError> {
+    preferences.rebuild = false;
     let mut group = ScreenGroup::new(overlays, &preferences.values);
     if group.screens.is_empty() {
         return idle(preferences);
@@ -110,7 +114,14 @@ pub fn run(
             return Ok(end);
         }
         let now = Instant::now();
-        preferences.poll(now);
+        if let Some((spec, value)) = preferences.poll(now) {
+            for screen in &mut group.screens {
+                screen.effects.set_param(0, spec.key(), value);
+            }
+        }
+        if preferences.rebuild {
+            return Ok(SessionEnd::DisplaysChanged);
+        }
         if seasons_platform::paused(preferences.values.pause_fullscreen) {
             group.suspend();
             if let Some(end) = idle_until_resume(preferences)? {
@@ -150,6 +161,9 @@ fn idle_until_resume(
 ) -> Result<Option<SessionEnd>, RunError> {
     while seasons_platform::paused(preferences.values.pause_fullscreen) {
         preferences.poll(Instant::now());
+        if preferences.rebuild {
+            return Ok(Some(SessionEnd::DisplaysChanged));
+        }
         if let Some(end) = seasons_platform::wait(DEVICE_RETRY)? {
             return Ok(Some(end));
         }

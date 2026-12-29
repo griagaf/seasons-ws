@@ -10,6 +10,7 @@ pub(crate) struct Preferences {
     pub(crate) values: Settings,
     pending: Option<PendingSave>,
     panel: Option<seasons_ui::Flyout>,
+    pub(crate) rebuild: bool,
 }
 
 impl Preferences {
@@ -20,6 +21,7 @@ impl Preferences {
             values: defaults,
             pending: None,
             panel: None,
+            rebuild: false,
         };
         let dir = match log::directory("APPDATA") {
             Ok(dir) => dir,
@@ -53,19 +55,21 @@ impl Preferences {
             values,
             pending: Some(timer),
             panel: None,
+            rebuild: false,
         }
     }
 
-    pub(crate) fn poll(&mut self, now: Instant) {
-        self.panel_input(now);
+    pub(crate) fn poll(&mut self, now: Instant) -> Option<(seasons_core::ParamSpec, i32)> {
+        let event = self.panel_input(now);
         if let Some(timer) = &mut self.pending
             && let Err(error) = timer.poll(now, &self.values)
         {
             diagnostic(&error);
         }
+        event
     }
 
-    fn panel_input(&mut self, now: Instant) {
+    fn panel_input(&mut self, now: Instant) -> Option<(seasons_core::ParamSpec, i32)> {
         use seasons_ui::{Command, Flyout};
         if let Some(toggle) = seasons_platform::panel_request()
             && (self.panel.take().is_none() || !toggle)
@@ -79,28 +83,44 @@ impl Preferences {
                 Err(error) => diagnostic(&error),
             }
         }
-        let Some(view) = &self.panel else { return };
+        let view = self.panel.as_ref()?;
         if view.dismissed() {
             self.panel = None;
-            return;
+            return None;
         }
-        let Some(command) = view.poll() else { return };
+        let command = view.poll()?;
         if command == Command::Exit {
             seasons_platform::quit();
-            return;
+            return None;
         }
-        if let Some(timer) = &mut self.pending
-            && command == Command::Startup
-        {
-            let enabled = !self.values.autostart;
-            match seasons_platform::set_autostart(enabled) {
-                Ok(()) => {
-                    self.values.autostart = enabled;
-                    timer.changed(now);
-                }
-                Err(error) => diagnostic(&error),
+        let timer = self.pending.as_mut()?;
+        let mut update = None;
+        match command {
+            Command::Enabled => {
+                self.values.enabled = !self.values.enabled;
+                self.rebuild = true;
             }
+            Command::Parameter(spec, value) => {
+                let group = self.values.parameters.get_mut(&self.values.effect)?;
+                let saved = group.get_mut(spec.key())?;
+                if *saved == i64::from(value) {
+                    return None;
+                }
+                *saved = i64::from(value);
+                update = Some((spec, value));
+            }
+            Command::Startup => {
+                let enabled = !self.values.autostart;
+                if let Err(error) = seasons_platform::set_autostart(enabled) {
+                    diagnostic(&error);
+                    return None;
+                }
+                self.values.autostart = enabled;
+            }
+            _ => return None,
         }
+        timer.changed(now);
+        update
     }
 
     pub(crate) fn finish(self) {
