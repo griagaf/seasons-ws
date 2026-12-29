@@ -8,7 +8,7 @@ use windows::Win32::{
     Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromWindow},
     UI::{
         Shell::{
-            QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
+            QUERY_USER_NOTIFICATION_STATE, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
             SHQueryUserNotificationState,
         },
         WindowsAndMessaging::GetForegroundWindow,
@@ -16,7 +16,7 @@ use windows::Win32::{
 };
 
 thread_local! {
-    static CACHE:Cell<Option<(Instant,bool)>>=const{Cell::new(None)};
+    static CACHE: Cell<Option<(Instant, bool)>> = const { Cell::new(None) };
 }
 
 /// Combines a sticky user pause with optional full-screen and presentation detection.
@@ -39,13 +39,15 @@ pub fn paused(fullscreen: bool) -> bool {
     value
 }
 
+fn shell_pause(state: QUERY_USER_NOTIFICATION_STATE) -> bool {
+    // The full-monitor overlay itself can trigger QUNS_BUSY. Check foreground bounds below.
+    matches!(state, QUNS_PRESENTATION_MODE | QUNS_RUNNING_D3D_FULL_SCREEN)
+}
+
 fn quiet() -> bool {
     // SAFETY: The shell returns an owned notification state without retaining any data.
     let state = unsafe { SHQueryUserNotificationState() };
-    if matches!(
-        state,
-        Ok(QUNS_PRESENTATION_MODE | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_BUSY)
-    ) {
+    if state.is_ok_and(shell_pause) {
         return true;
     }
     // SAFETY: The foreground handle is borrowed only for immediate metadata queries.
@@ -71,6 +73,16 @@ fn covers(window: RECT, monitor: RECT) -> bool {
         && window.top <= monitor.top
         && window.right >= monitor.right
         && window.bottom >= monitor.bottom
+}
+
+#[test]
+fn shell_does_not_pause_its_own_overlay() {
+    use windows::Win32::UI::Shell::{QUNS_ACCEPTS_NOTIFICATIONS, QUNS_BUSY};
+    for state in [QUNS_BUSY, QUNS_ACCEPTS_NOTIFICATIONS] {
+        assert!(!shell_pause(state));
+    }
+    assert!(shell_pause(QUNS_PRESENTATION_MODE));
+    assert!(shell_pause(QUNS_RUNNING_D3D_FULL_SCREEN));
 }
 
 #[test]
