@@ -58,6 +58,7 @@ impl Panel {
                 SendMessageW(hwnd, BM_SETCHECK, Some(WPARAM(1)), None);
             }
         }
+        super::paint::install(hwnd, usize::from(matches!(row, Row::Switch(_))));
         self.2.push(hwnd);
         Ok(())
     }
