@@ -20,8 +20,9 @@ use windows::Win32::{
 };
 
 thread_local! {
-    static LOCKED:Cell<bool>=const{Cell::new(false)};
-    static OFF:Cell<bool>=const{Cell::new(false)};
+    static LOCKED: Cell<bool> = const { Cell::new(false) };
+    static OFF: Cell<bool> = const { Cell::new(false) };
+    static SUBSCRIBED: Cell<bool> = const { Cell::new(false) };
 }
 
 pub(super) fn sleeping() -> bool {
@@ -49,13 +50,7 @@ impl Notifications {
         })?;
         // SAFETY: Each successful registration transfers one notification handle.
         let power = unsafe { windows::core::Owned::new(power) };
-        // SAFETY: The hidden window receives changes for this session only.
-        unsafe { WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) }.map_err(
-            |source| OverlayError {
-                operation: "WTSRegisterSessionNotification",
-                source,
-            },
-        )?;
+        subscribe(hwnd)?;
         Ok(Self {
             hwnd,
             _power: power,
@@ -63,11 +58,59 @@ impl Notifications {
     }
 }
 
+const SESSION_RETRY: usize = 2;
+fn subscribe(hwnd: HWND) -> Result<(), OverlayError> {
+    use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
+    if SUBSCRIBED.get() {
+        return Ok(());
+    }
+    // SAFETY: The hidden window receives changes for this session only.
+    let result = unsafe { WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) };
+    if let Err(source) = result {
+        // Remote Desktop Services can still be starting during HKCU Run.
+        const RPC_INVALID_BINDING: windows::core::HRESULT =
+            windows::core::HRESULT::from_components(1, 7, 1702);
+        if source.code() == RPC_INVALID_BINDING {
+            // SAFETY: The host owns the named timer and remains alive until teardown.
+            if unsafe { SetTimer(Some(hwnd), SESSION_RETRY, 5000, None) } != 0 {
+                return Ok(());
+            }
+        }
+        return Err(OverlayError {
+            operation: "WTSRegisterSessionNotification",
+            source,
+        });
+    }
+    SUBSCRIBED.set(true);
+    // SAFETY: Only our retry timer is affected. It may never have been needed.
+    let _ = unsafe { KillTimer(Some(hwnd), SESSION_RETRY) };
+    Ok(())
+}
+
+pub(super) fn retry(hwnd: HWND, id: usize) {
+    if id == SESSION_RETRY
+        && let Err(error) = subscribe(hwnd)
+    {
+        // SAFETY: Stop a recurring timer after a permanent failure.
+        let _ = unsafe {
+            windows::Win32::UI::WindowsAndMessaging::KillTimer(Some(hwnd), SESSION_RETRY)
+        };
+        crate::show_error(&error.to_string());
+    }
+}
+
 impl Drop for Notifications {
     fn drop(&mut self) {
         // SAFETY: The registration belongs to this live host on the current thread.
         unsafe {
-            let _ = WTSUnRegisterSessionNotification(self.hwnd);
+            if SUBSCRIBED.replace(false) {
+                let _ = WTSUnRegisterSessionNotification(self.hwnd);
+            } else {
+                let _ = windows::Win32::UI::WindowsAndMessaging::KillTimer(
+                    Some(self.hwnd),
+                    SESSION_RETRY,
+                );
+            }
         }
     }
 }

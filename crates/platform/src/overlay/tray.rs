@@ -106,6 +106,9 @@ pub(super) fn notify(hwnd: HWND, message: u32, id: usize, data: isize) {
     {
         REQUESTED.set(true);
     }
+    if message == WM_TIMER {
+        super::power::retry(hwnd, id);
+    }
     if (message != 0 && message == RESTART.get()) || (message == WM_TIMER && id == RETRY) {
         install(hwnd);
     }
