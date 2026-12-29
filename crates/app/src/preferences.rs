@@ -29,7 +29,12 @@ impl Preferences {
         let path = dir.join("settings.toml");
         let mut timer = PendingSave::new(path.clone());
         let values = match settings::load(&path) {
-            Ok(Loaded::Ready(values)) => values,
+            Ok(Loaded::Ready(values)) => {
+                if let Err(error) = seasons_platform::set_autostart(values.autostart) {
+                    diagnostic(&error);
+                }
+                values
+            }
             Ok(status) => {
                 if let Loaded::Recovered(copy) = status {
                     diagnostic(&format!("invalid TOML, backup {}", copy.display()));
@@ -49,11 +54,27 @@ impl Preferences {
     }
 
     pub(crate) fn poll(&mut self, now: Instant) {
+        if let Some(enabled) = seasons_platform::startup_request() {
+            self.startup(enabled, now);
+        }
         if let Some(timer) = &mut self.pending
             && let Err(error) = timer.poll(now, &self.values)
         {
             diagnostic(&error);
         }
+    }
+
+    fn startup(&mut self, enabled: bool, now: Instant) {
+        let Some(timer) = &mut self.pending else {
+            seasons_platform::show_error("Seasons: настройки недоступны для записи.");
+            return;
+        };
+        if let Err(error) = seasons_platform::set_autostart(enabled) {
+            seasons_platform::show_error(&error.to_string());
+            return;
+        }
+        self.values.autostart = enabled;
+        timer.changed(now);
     }
 
     pub(crate) fn finish(self) {

@@ -19,6 +19,7 @@ use super::{EXIT_HOTKEY_ID, OverlayError, SessionEnd};
 const MAX_TIMEOUT_MILLISECONDS: u32 = u32::MAX - 1;
 
 thread_local! {
+    static MANUAL: Cell<bool> = const { Cell::new(false) };
     static DISPLAY_CHANGED: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -40,6 +41,7 @@ pub fn wait(timeout: Duration) -> Result<Option<SessionEnd>, OverlayError> {
     let start = Instant::now();
     let mut message = MSG::default();
     loop {
+        super::tray::poll();
         // SAFETY: message is writable, and no HWND or message range limits the queue.
         if unsafe { PeekMessageW(&raw mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
             if is_exit(&message) {
@@ -81,7 +83,24 @@ fn is_exit(message: &MSG) -> bool {
             && message.wParam.0 == EXIT_HOTKEY_ID as usize)
 }
 
+/// User pause state shared by all displays on the current thread.
+#[must_use]
+pub fn manually_paused() -> bool {
+    MANUAL.get()
+}
+
+pub(super) fn toggle() {
+    MANUAL.set(!MANUAL.get());
+}
+
 fn dispatch(message: &MSG) {
+    if message.hwnd.is_invalid()
+        && message.message == WM_HOTKEY
+        && message.wParam.0 == super::hotkeys::PAUSE_ID as usize
+    {
+        toggle();
+        return;
+    }
     // SAFETY: PeekMessageW retrieved an initialized message from the calling thread's queue.
     let _ = unsafe { TranslateMessage(message) };
     // SAFETY: PeekMessageW retrieved an initialized message from the calling thread's queue.
@@ -94,4 +113,25 @@ fn repeated_display_notifications_request_one_rebuild() {
     display_changed();
     assert_eq!(pending_change(), Some(SessionEnd::DisplaysChanged));
     assert_eq!(pending_change(), None);
+}
+
+#[test]
+fn manual_pause_survives_automatic_resume_and_toggles_back() {
+    use windows::Win32::Foundation::WPARAM;
+    let key = MSG {
+        message: WM_HOTKEY,
+        wParam: WPARAM(super::hotkeys::PAUSE_ID as usize),
+        ..Default::default()
+    };
+    assert!(!is_exit(&key));
+    dispatch(&key);
+    assert!(super::paused(false));
+    super::power::notify(
+        windows::Win32::UI::WindowsAndMessaging::WM_WTSSESSION_CHANGE,
+        WPARAM(windows::Win32::UI::WindowsAndMessaging::WTS_SESSION_UNLOCK as usize),
+        super::LPARAM(0),
+    );
+    assert!(super::paused(false));
+    dispatch(&key);
+    assert!(!super::paused(false));
 }

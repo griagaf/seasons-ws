@@ -38,10 +38,16 @@ fn main() -> ExitCode {
 }
 
 fn launch() -> Result<(), effects_overlay::RunError> {
+    let Some(_instance) = seasons_platform::Instance::acquire()? else {
+        return Ok(());
+    };
     let mut preferences = preferences::Preferences::open();
-    let result = seasons_platform::with_overlays(|overlays| {
-        effects_overlay::run(overlays, &mut preferences)
-    });
+    let pause_hotkey = preferences.values.pause_hotkey.clone();
+    let result = seasons_platform::with_overlays(
+        preferences.values.emergency_exit,
+        &pause_hotkey,
+        |overlays| effects_overlay::run(overlays, &mut preferences),
+    );
     preferences.finish();
     result
 }

@@ -100,9 +100,9 @@ pub fn run(
     }
     let mut tracker = WindowTracker::new(overlays)?;
 
-    let start = Instant::now();
-    let mut last_frame = start;
+    let mut last_frame = Instant::now();
     let mut next_frame = last_frame;
+    let mut elapsed = Duration::ZERO;
     loop {
         if let Some(end) =
             seasons_platform::wait(next_frame.saturating_duration_since(Instant::now()))?
@@ -111,16 +111,30 @@ pub fn run(
         }
         let now = Instant::now();
         preferences.poll(now);
+        if seasons_platform::paused(preferences.values.pause_fullscreen) {
+            group.suspend();
+            if let Some(end) = idle_until_resume(preferences)? {
+                return Ok(end);
+            }
+            for screen in &group.screens {
+                screen.overlay.set_visible(true);
+            }
+            last_frame = Instant::now();
+            next_frame = last_frame;
+            continue;
+        }
         if now < next_frame {
             continue;
         }
 
+        let step = now.duration_since(last_frame).min(FRAME_INTERVAL * 6);
+        elapsed += step;
         if let Some(snapshot) = tracker.refresh()? {
             for screen in &mut group.screens {
-                screen.sync(snapshot, now.duration_since(start));
+                screen.sync(snapshot, elapsed);
             }
         }
-        let dt = now.duration_since(last_frame).as_secs_f32();
+        let dt = step.as_secs_f32();
         let frame = group.present(dt, &preferences.values);
         last_frame = now;
         next_frame = match frame {
@@ -129,6 +143,18 @@ pub fn run(
             Err(error) => return Err(error.into()),
         };
     }
+}
+
+fn idle_until_resume(
+    preferences: &mut crate::preferences::Preferences,
+) -> Result<Option<SessionEnd>, RunError> {
+    while seasons_platform::paused(preferences.values.pause_fullscreen) {
+        preferences.poll(Instant::now());
+        if let Some(end) = seasons_platform::wait(DEVICE_RETRY)? {
+            return Ok(Some(end));
+        }
+    }
+    Ok(None)
 }
 
 fn mold_key() -> MoldKey {
@@ -188,6 +214,14 @@ fn configure(mut effects: Effects, settings: &Settings) -> Effects {
 }
 
 impl ScreenGroup<'_> {
+    fn suspend(&mut self) {
+        self.pointer = Pointer::default();
+        for screen in &mut self.screens {
+            screen.effects.mold(None);
+            screen.overlay.set_visible(false);
+        }
+    }
+
     fn present(&mut self, dt: f32, settings: &Settings) -> Result<(), RenderError> {
         let input = self.sample(dt, settings);
         self.screens

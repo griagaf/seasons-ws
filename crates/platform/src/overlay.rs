@@ -10,10 +10,7 @@ use windows::{
         System::LibraryLoader::GetModuleHandleW,
         UI::{
             HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext},
-            Input::KeyboardAndMouse::{
-                GetAsyncKeyState, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey,
-                UnregisterHotKey, VK_ESCAPE, VK_F10, VK_SHIFT,
-            },
+            Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE, VK_SHIFT},
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, HWND_TOPMOST,
                 LWA_ALPHA, PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_SHOWWINDOW,
@@ -27,8 +24,18 @@ use windows::{
     core::{Error as WinError, PCWSTR, w},
 };
 
+mod hotkeys;
+mod instance;
+pub use instance::Instance;
+mod menu;
+pub(crate) use menu::startup;
+pub use menu::startup_request;
 mod messages;
 mod monitors;
+mod pause;
+mod power;
+mod tray;
+pub use pause::paused;
 
 const WINDOW_CLASS: PCWSTR = w!("Seasons.Overlay");
 const EXIT_HOTKEY_ID: i32 = 1;
@@ -66,6 +73,14 @@ impl Overlay<'_> {
         self.window.0
     }
 
+    /// Hides the last composed frame or restores it without taking focus.
+    pub fn set_visible(&self, visible: bool) {
+        use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNA, ShowWindow};
+        let mode = if visible { SW_SHOWNA } else { SW_HIDE };
+        // SAFETY: The borrowed window is live on this thread. Return value is previous visibility.
+        let _ = unsafe { ShowWindow(self.hwnd(), mode) };
+    }
+
     /// Client width and height in physical pixels.
     #[must_use]
     pub fn size(&self) -> [u32; 2] {
@@ -89,7 +104,7 @@ impl Overlay<'_> {
     }
 }
 
-pub use messages::wait;
+pub use messages::{manually_paused, wait};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// State of the rolling gesture keys during a single input sample.
@@ -141,6 +156,8 @@ pub enum SessionEnd {
 /// # Errors
 /// Propagates native startup errors and failures returned by the callback.
 pub fn with_overlays<E: From<OverlayError>>(
+    emergency_exit: bool,
+    pause_hotkey: &str,
     mut run: impl FnMut(&[Overlay<'_>]) -> Result<SessionEnd, E>,
 ) -> Result<(), E> {
     // SAFETY: Sets the process default without dereferencing any pointers.
@@ -151,7 +168,16 @@ pub fn with_overlays<E: From<OverlayError>>(
         },
     )?;
     let class = WindowClass::register()?;
-    let _hotkey = ExitHotkey::register()?;
+    let host = instance::host(&class)?;
+    let _tray = tray::Tray::new(host.0);
+    let _notifications = power::Notifications::new(host.0)?;
+    let _exit = (cfg!(debug_assertions) || emergency_exit)
+        .then(hotkeys::Hotkey::exit)
+        .transpose()?;
+    let _pause = hotkeys::Hotkey::pause(pause_hotkey).unwrap_or_else(|error| {
+        crate::show_error(&error.to_string());
+        None
+    });
     loop {
         let Ok(bounds) = monitors::enumerate() else {
             // A topology transition can briefly leave the desktop without a display.
@@ -310,40 +336,14 @@ impl Drop for Window {
     }
 }
 
-struct ExitHotkey;
-
-impl ExitHotkey {
-    fn register() -> Result<Self, OverlayError> {
-        // SAFETY: The hotkey targets this thread and the ID is in the application range.
-        unsafe {
-            RegisterHotKey(
-                None,
-                EXIT_HOTKEY_ID,
-                MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT,
-                u32::from(VK_F10.0),
-            )
-        }
-        .map_err(|source| OverlayError {
-            operation: "RegisterHotKey (Ctrl+Alt+Shift+F10)",
-            source,
-        })?;
-        Ok(Self)
-    }
-}
-
-impl Drop for ExitHotkey {
-    fn drop(&mut self) {
-        // SAFETY: Registration succeeded, and the registering thread is still live.
-        let _ = unsafe { UnregisterHotKey(None, EXIT_HOTKEY_ID) };
-    }
-}
-
 unsafe extern "system" fn window_proc(
     hwnd: HWND,
     message: u32,
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    tray::notify(hwnd, message, wparam.0, lparam.0);
+    power::notify(message, wparam, lparam);
     if matches!(message, WM_DISPLAYCHANGE | WM_DPICHANGED) {
         messages::display_changed();
         return LRESULT(0);
