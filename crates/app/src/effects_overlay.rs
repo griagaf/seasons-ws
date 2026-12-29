@@ -76,7 +76,9 @@ pub(crate) enum RunError {
     Render(#[from] RenderError),
 }
 
+mod configure;
 mod idle;
+use configure::configure;
 /// Runs the Windows message pump and draws the current display configuration.
 ///
 /// # Errors
@@ -87,12 +89,18 @@ pub fn run(
 ) -> Result<SessionEnd, RunError> {
     preferences.count = u32::try_from(overlays.len()).unwrap_or_default();
     preferences.rebuild = false;
-    let mut group = ScreenGroup::new(overlays, &preferences.values);
+    let group = ScreenGroup::new(overlays, &preferences.values);
     if group.screens.is_empty() {
         return idle::disabled(preferences);
     }
-    let mut tracker = WindowTracker::new(overlays)?;
+    animate(group, WindowTracker::new(overlays)?, preferences)
+}
 
+fn animate(
+    mut group: ScreenGroup<'_>,
+    mut tracker: WindowTracker,
+    preferences: &mut crate::preferences::Preferences,
+) -> Result<SessionEnd, RunError> {
     let mut last_frame = Instant::now();
     let mut next_frame = last_frame;
     let mut elapsed = Duration::ZERO;
@@ -125,13 +133,8 @@ pub fn run(
 
         let step = now.duration_since(last_frame).min(FRAME_INTERVAL * 6);
         elapsed += step;
-        if let Some(snapshot) = tracker.refresh()? {
-            for screen in &mut group.screens {
-                screen.sync(snapshot, elapsed);
-            }
-        }
-        let dt = step.as_secs_f32();
-        let frame = group.present(dt, &preferences.values);
+        group.sync(&mut tracker, elapsed)?;
+        let frame = group.present(step.as_secs_f32(), &preferences.values);
         last_frame = now;
         next_frame = match frame {
             Ok(()) => (next_frame + FRAME_INTERVAL).max(now),
@@ -186,17 +189,6 @@ impl<'a> ScreenGroup<'a> {
     }
 }
 
-fn configure(mut effects: Effects, settings: &Settings) -> Effects {
-    if let Some(values) = settings.parameters.get(&settings.effect) {
-        for (key, &value) in values {
-            if let Ok(value) = i32::try_from(value) {
-                effects.set_param(0, key, value);
-            }
-        }
-    }
-    effects
-}
-
 impl ScreenGroup<'_> {
     fn controls(&mut self, preferences: &mut crate::preferences::Preferences, now: Instant) {
         if let Some((spec, value)) = preferences.poll(now) {
@@ -204,6 +196,15 @@ impl ScreenGroup<'_> {
                 screen.effects.set_param(0, spec.key(), value);
             }
         }
+    }
+
+    fn sync(&mut self, tracker: &mut WindowTracker, elapsed: Duration) -> Result<(), RunError> {
+        if let Some(snapshot) = tracker.refresh()? {
+            for screen in &mut self.screens {
+                screen.sync(snapshot, elapsed);
+            }
+        }
+        Ok(())
     }
 
     fn suspend(&mut self) {
@@ -256,19 +257,4 @@ impl ScreenGroup<'_> {
             self.pointer.contact(index, screen.effects.mold(local));
         }
     }
-}
-
-#[test]
-fn desktop_uses_only_selected_screens_and_configured_controls()
--> Result<(), seasons_settings::Error> {
-    let mut settings = Settings::parse("version=1\nscreens=[2]\n[parameters.snow]\ncount=149")?;
-    settings.normalize();
-    assert!(!selected(&settings, 0));
-    assert!(selected(&settings, 1));
-    let mut scene = configure(seasons_core::default_scene(800, 600), &settings);
-    scene.frame(0., None);
-    assert_eq!(scene.sprites().len(), 150);
-    settings.enabled = false;
-    assert!(!selected(&settings, 1));
-    Ok(())
 }
