@@ -13,6 +13,10 @@ pub enum Page {
     Advanced,
     /// Require a second action before applying a reset.
     Confirm,
+    /// Capture one keyboard chord.
+    Recording,
+    /// Recover from registration or persistence failure.
+    Failed,
     /// First display number on the current page.
     Displays(u32),
 }
@@ -47,13 +51,21 @@ impl Flyout {
         match page {
             Page::Basic => view.basic(values, effect, specs)?,
             Page::Displays(first) => view.displays(values, first, count)?,
+            Page::Recording => {
+                view.add(labels::RECORD, Row::Button, Command::Show(Page::Advanced))?;
+                view.add(labels::CLEAR, Row::Button, Command::Shortcut(String::new()))?;
+                view.window.record();
+            }
+            Page::Failed => {
+                view.add(labels::FAILURE, Row::Button, Command::Show(Page::Advanced))?;
+            }
             Page::Advanced => view.advanced(values)?,
             Page::Confirm => {
                 view.add(labels::CANCEL, Row::Button, Command::Show(Page::Basic))?;
                 view.add(labels::CONFIRM, Row::Button, Command::Reset)?;
             }
         }
-        if page != Page::Confirm {
+        if !matches!(page, Page::Confirm | Page::Recording | Page::Failed) {
             view.add(labels::RESET, Row::Button, Command::Show(Page::Confirm))?;
             view.add(labels::EXIT, Row::Button, Command::Exit)?;
         }
@@ -115,6 +127,15 @@ impl Flyout {
             Row::Button,
             Command::Show(Page::Displays(1)),
         )?;
+        let key = if values.pause_hotkey.is_empty() {
+            labels::NONE[self.language]
+        } else {
+            &values.pause_hotkey
+        };
+        let caption = format!("{}   {key}", labels::KEY[self.language]);
+        self.window.push(&caption, Row::Button, self.top)?;
+        self.rows.push(Command::Show(Page::Recording));
+        self.top += 40;
         for (caption, value, action) in [
             (labels::WIND, values.cursor_wind, Command::Wind),
             (labels::BALLS, values.snowballs, Command::Snowballs),
@@ -149,6 +170,9 @@ impl Flyout {
     /// Takes the next requested action, including live drag updates.
     #[must_use]
     pub fn poll(&self) -> Option<Command> {
+        if let Some(key) = self.window.shortcut() {
+            return Some(Command::Shortcut(key));
+        }
         if let Some(id) = self.window.click() {
             return self.rows.get(id.checked_sub(1)?).cloned();
         }

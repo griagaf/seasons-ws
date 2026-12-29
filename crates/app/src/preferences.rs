@@ -94,6 +94,14 @@ impl Preferences {
             self.show(page);
             return None;
         }
+        if self.pending.is_none() {
+            self.show(seasons_ui::Page::Failed);
+            return None;
+        }
+        if let Command::Shortcut(value) = command {
+            self.shortcut(value, now);
+            return None;
+        }
         self.apply(&command, now)
     }
 
@@ -108,6 +116,28 @@ impl Preferences {
         )
         .map_err(|error| diagnostic(&error))
         .ok();
+    }
+
+    fn shortcut(&mut self, key: String, now: Instant) {
+        let mut candidate = self.values.clone();
+        candidate.pause_hotkey.clone_from(&key);
+        candidate.normalize();
+        if key != candidate.pause_hotkey {
+            self.show(seasons_ui::Page::Failed);
+            return;
+        }
+        if key != self.values.pause_hotkey {
+            if let Err(error) = seasons_platform::replace_pause(&key) {
+                diagnostic(&error);
+                self.show(seasons_ui::Page::Failed);
+                return;
+            }
+            self.values.pause_hotkey = key;
+            if let Some(timer) = &mut self.pending {
+                timer.changed(now);
+            }
+        }
+        self.show(seasons_ui::Page::Advanced);
     }
 
     fn apply(
@@ -152,12 +182,14 @@ impl Preferences {
                     && let Err(error) = seasons_platform::set_autostart(false)
                 {
                     diagnostic(&error);
+                    self.show(seasons_ui::Page::Failed);
                     return None;
                 }
                 if !self.values.pause_hotkey.is_empty()
                     && let Err(error) = seasons_platform::replace_pause("")
                 {
                     diagnostic(&error);
+                    self.show(seasons_ui::Page::Failed);
                     return None;
                 }
                 defaults.emergency_exit = self.values.emergency_exit;
@@ -168,6 +200,7 @@ impl Preferences {
                 let enabled = !self.values.autostart;
                 if let Err(error) = seasons_platform::set_autostart(enabled) {
                     diagnostic(&error);
+                    self.show(seasons_ui::Page::Failed);
                     return None;
                 }
                 self.values.autostart = enabled;
