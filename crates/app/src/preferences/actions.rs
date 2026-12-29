@@ -66,3 +66,30 @@ fn unchanged_ticks_do_not_schedule_writes() {
         assert_eq!(parameter(i64::from(min), spec, i32::MAX), Some(max));
     }
 }
+
+pub(super) fn save_tick(
+    values: &mut Settings,
+    spec: seasons_core::ParamSpec,
+    value: i32,
+) -> Option<(seasons_core::ParamSpec, i32)> {
+    let group = values.parameters.get_mut(&values.effect)?;
+    let saved = group.get_mut(spec.key())?;
+    let value = parameter(*saved, spec, value)?;
+    *saved = i64::from(value);
+    Some((spec, value))
+}
+
+#[test]
+fn live_controls_use_the_persisted_grid() -> Result<(), seasons_settings::Error> {
+    let mut values = Settings::default();
+    values.normalize();
+    for &spec in seasons_core::Snow::PARAMS {
+        let max = spec.limits()[1];
+        let start = spec.limits()[0];
+        let changed = if spec.initial() == max { start } else { max };
+        assert_eq!(save_tick(&mut values, spec, changed), Some((spec, changed)));
+        assert_eq!(save_tick(&mut values, spec, changed), None);
+    }
+    assert_eq!(Settings::parse(&values.encode()?)?, values);
+    Ok(())
+}

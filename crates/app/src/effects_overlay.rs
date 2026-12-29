@@ -78,6 +78,9 @@ pub(crate) enum RunError {
 
 mod configure;
 mod idle;
+mod key;
+use key::mold_key;
+
 use configure::configure;
 /// Runs the Windows message pump and draws the current display configuration.
 ///
@@ -116,12 +119,8 @@ fn animate(
             return Ok(SessionEnd::DisplaysChanged);
         }
         if seasons_platform::paused(preferences.values.pause_fullscreen) {
-            group.suspend();
-            if let Some(end) = idle::paused(preferences, &mut group)? {
+            if let Some(end) = group.pause(preferences)? {
                 return Ok(end);
-            }
-            for screen in &group.screens {
-                screen.overlay.set_visible(true);
             }
             last_frame = Instant::now();
             next_frame = last_frame;
@@ -141,14 +140,6 @@ fn animate(
             Err(error) if is_device_lost(&error) => Instant::now() + DEVICE_RETRY,
             Err(error) => return Err(error.into()),
         };
-    }
-}
-
-fn mold_key() -> MoldKey {
-    match seasons_platform::mold_key() {
-        seasons_platform::MoldKey::Released => MoldKey::Released,
-        seasons_platform::MoldKey::Held => MoldKey::Held,
-        seasons_platform::MoldKey::Cancelled => MoldKey::Cancelled,
     }
 }
 
@@ -205,6 +196,20 @@ impl ScreenGroup<'_> {
             }
         }
         Ok(())
+    }
+
+    fn pause(
+        &mut self,
+        preferences: &mut crate::preferences::Preferences,
+    ) -> Result<Option<SessionEnd>, RunError> {
+        self.suspend();
+        if let Some(end) = idle::paused(preferences, self)? {
+            return Ok(Some(end));
+        }
+        for screen in &self.screens {
+            screen.overlay.set_visible(true);
+        }
+        Ok(None)
     }
 
     fn suspend(&mut self) {

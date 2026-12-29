@@ -177,11 +177,7 @@ impl Preferences {
                 }
             }
             Command::Parameter(spec, value) => {
-                let group = self.values.parameters.get_mut(&self.values.effect)?;
-                let saved = group.get_mut(spec.key())?;
-                let value = actions::parameter(*saved, spec, value)?;
-                *saved = i64::from(value);
-                update = Some((spec, value));
+                update = Some(actions::save_tick(&mut self.values, spec, value)?);
             }
             Command::Wind => self.values.cursor_wind = !self.values.cursor_wind,
             Command::Snowballs => self.values.snowballs = !self.values.snowballs,
