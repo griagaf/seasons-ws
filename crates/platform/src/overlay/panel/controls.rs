@@ -73,7 +73,7 @@ impl Panel {
         let text = HSTRING::from(label);
         let id = self.2.len() + 1;
         // SAFETY: Parent owns the child. The system copies the temporary title on creation.
-        unsafe {
+        let control = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE::default(),
                 class,
@@ -92,6 +92,8 @@ impl Panel {
         .map_err(|source| OverlayError {
             operation: "CreateWindowExW (control)",
             source,
-        })
+        })?;
+        self.3.attach(control, self.2.is_empty());
+        Ok(control)
     }
 }
