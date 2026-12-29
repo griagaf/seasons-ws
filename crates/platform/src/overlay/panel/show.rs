@@ -4,7 +4,8 @@ use crate::OverlayError;
 use windows::Win32::UI::{
     Input::KeyboardAndMouse::{GetFocus, SetFocus},
     WindowsAndMessaging::{
-        HWND_TOPMOST, SW_SHOW, SWP_NOACTIVATE, SetForegroundWindow, SetWindowPos, ShowWindow,
+        HWND_TOPMOST, SW_SHOW, SWP_NOACTIVATE, SendMessageW, SetForegroundWindow, SetWindowPos,
+        ShowWindow, UIS_INITIALIZE, WM_CHANGEUISTATE,
     },
 };
 
@@ -23,6 +24,12 @@ impl Panel {
                     source,
                 },
             )?;
+            SendMessageW(
+                self.0,
+                WM_CHANGEUISTATE,
+                Some(super::WPARAM(UIS_INITIALIZE as usize)),
+                None,
+            );
             let _ = ShowWindow(self.0, SW_SHOW);
         }
         self.activate(focus);
