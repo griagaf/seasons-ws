@@ -80,7 +80,7 @@ impl Flyout {
         effect: labels::Pair,
         specs: &[ParamSpec],
     ) -> Result<(), OverlayError> {
-        self.add(effect, Row::Button, Command::Effect(values.effect.clone()))?;
+        self.add(effect, Row::Segment, Command::Effect(values.effect.clone()))?;
         for &spec in specs {
             let value = spec.initial();
             self.add(

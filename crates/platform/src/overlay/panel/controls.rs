@@ -20,6 +20,8 @@ use windows::{
 pub enum Row {
     /// Momentary action.
     Button,
+    /// A selected effect segment.
+    Segment,
     /// Two-state checkbox.
     Switch(bool),
     /// Steps from zero through the inclusive maximum, with the displayed value.
@@ -41,6 +43,7 @@ impl Panel {
     pub fn push(&mut self, label: &str, row: Row, top: i32) -> Result<(), OverlayError> {
         let style = match row {
             Row::Button => 0,
+            Row::Segment => windows::Win32::UI::WindowsAndMessaging::BS_AUTORADIOBUTTON,
             Row::Switch(_) => BS_AUTOCHECKBOX,
             Row::Slider(max, position, value) => {
                 return self.slider(label, top, [max, position], value);
@@ -52,13 +55,20 @@ impl Panel {
             style | WS_TABSTOP.0.cast_signed(),
             [20, top, 320, 32],
         )?;
-        if matches!(row, Row::Switch(true)) {
+        if matches!(row, Row::Switch(true) | Row::Segment) {
             // SAFETY: This child is a live checkbox. The state is BST_CHECKED.
             unsafe {
                 SendMessageW(hwnd, BM_SETCHECK, Some(WPARAM(1)), None);
             }
         }
-        super::paint::install(hwnd, usize::from(matches!(row, Row::Switch(_))));
+        super::paint::install(
+            hwnd,
+            match row {
+                Row::Switch(_) => 1,
+                Row::Segment => 2,
+                _ => 0,
+            },
+        );
         self.2.push(hwnd);
         Ok(())
     }
